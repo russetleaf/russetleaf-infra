@@ -1,0 +1,26 @@
+name: ci
+
+# The checks every RussetLeaf repo runs, through the reusable workflows in russetleaf-docs,
+# all pinned to the same commit (the uses lines and standard-ref change together).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bash:
+    uses: russetleaf/russetleaf-docs/.github/workflows/bash-checks.yml@7584ea94cd6113941bbc3586d37e3b33caddfa12
+    with:
+      standard-ref: 7584ea94cd6113941bbc3586d37e3b33caddfa12
+  docs:
+    uses: russetleaf/russetleaf-docs/.github/workflows/doc-checks.yml@7584ea94cd6113941bbc3586d37e3b33caddfa12
+    with:
+      standard-ref: 7584ea94cd6113941bbc3586d37e3b33caddfa12
+  security:
+    uses: russetleaf/russetleaf-docs/.github/workflows/security-checks.yml@7584ea94cd6113941bbc3586d37e3b33caddfa12
+    permissions:
+      contents: read
+      security-events: write

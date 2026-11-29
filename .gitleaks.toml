@@ -1,0 +1,8 @@
+# gitleaks: the default rules, plus the exemptions this repo needs, each with its reason.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public signing-key fingerprints (40 hex characters) pinned by the setup scripts: public by design"
+regexTarget = "line"
+regexes = ['''_KEY_FPR="[0-9A-F]{40}"''']

@@ -1,10 +1,16 @@
 # Pre-commit hooks for russetleaf-infra: the same checks as CI, run on each commit.
 # Install once per clone with: pre-commit install
-# The tools come from russetleaf-docs/scripts/workstation/setup-ubuntu.sh, so the hooks are "system"
-# hooks: nothing is downloaded. Vale needs its style package once per clone: vale sync.
+# The tools come from russetleaf-docs/scripts/workstation/setup-ubuntu.sh and, for gitleaks, from this
+# repo's .mise.toml (mise install), so the hooks are "system" hooks: nothing is
+# downloaded. Vale needs its style package once per clone: vale sync.
 repos:
   - repo: local
     hooks:
+      - id: gitleaks
+        name: secret scan of the staged changes (gitleaks)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+        language: system
+        pass_filenames: false
       - id: shellcheck
         name: shellcheck
         entry: shellcheck -x
