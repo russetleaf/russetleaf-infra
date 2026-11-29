@@ -1,0 +1,22 @@
+# OpenTofu
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Cluster credentials
+kubeconfig
+*.kubeconfig
+talosconfig
+
+# Local secrets
+.env
+.env.*
+
+# Tools
+.vale/styles/Google/
+__pycache__/
+
+# This repo
+*.tfplan
+crash.log
+crash.*.log
