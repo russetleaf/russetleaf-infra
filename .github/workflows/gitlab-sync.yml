@@ -1,6 +1,7 @@
 # Mirrors main to the repo's private GitLab project in the russetleaf group.
 # Setup: https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/gitlab-group/
-# Secrets: GITLAB_URL (https://gitlab.com/russetleaf/<repo>.git), GITLAB_USERNAME,
+# Secrets, in the gitlab-sync environment (only main can use it; deployment: false, so no
+# deployment is recorded): GITLAB_URL (https://gitlab.com/russetleaf/<repo>.git), GITLAB_USERNAME,
 # GITLAB_PAT (a fine-grained personal access token named after the repo,
 # limited to the mirror project with Repository > Code: Push, expiring after one year).
 # Never set the action's force_push input: with it at its default (false), and
@@ -20,6 +21,9 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    environment:
+      name: gitlab-sync
+      deployment: false
     steps:
       - name: "Run gitlab-sync"
         uses: kujov/gitlab-sync@311f54eeafe287d1e336b226fbf59e2a0217302e # main as of 2026-11-03
