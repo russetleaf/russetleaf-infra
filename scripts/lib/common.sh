@@ -153,3 +153,5 @@ function enable_trace() {
   PS4='+ ${BASH_SOURCE[0]##*/}:${LINENO}: '
   set -x
 }
+
+# edited copy (step 1.1 test)

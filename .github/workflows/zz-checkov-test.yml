@@ -1,0 +1,9 @@
+# Step 1.1 test only, in a pull request that is closed without merging: Checkov must fail this workflow
+name: checkov test
+on: workflow_dispatch
+permissions: write-all
+jobs:
+  noop:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "never run"
