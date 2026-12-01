@@ -1,4 +1,5 @@
 Actuals
+AICPA(?:'s)?
 ALBs?
 Alertmanager
 Altis
@@ -22,6 +23,7 @@ cookieless
 Crossplane
 Deepfence
 Dex
+DORA(?:'s)?
 EFS
 EKS
 Ente
@@ -78,6 +80,7 @@ MLOps
 Moto
 mypy
 mysqlnd
+New York
 Omada
 OPcache
 Opengrep
