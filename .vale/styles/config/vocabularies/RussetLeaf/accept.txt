@@ -16,6 +16,7 @@ CAs
 Ceph
 Chainguard
 Checkov
+CISA(?:'s)?
 cloudflared
 CNIs?
 commenters?
@@ -108,6 +109,7 @@ Scully
 Semgrep
 shfmt
 showback
+Sidero
 Sigstore
 SLIs?
 Spacelift
@@ -124,6 +126,7 @@ Tekton
 Tetragon
 tflint
 tfsec
+Timewarrior
 Toxiproxy
 triages?
 unoptimized
@@ -204,6 +207,7 @@ Security Reference Architecture
 Security Tooling
 Site Editor
 Slack
+Slackbot
 Tempo
 Terraform
 Trivy Operator
@@ -237,3 +241,4 @@ LEDs
 [Pp]reshared
 Ventoy
 Secure Boot
+Forecasted
