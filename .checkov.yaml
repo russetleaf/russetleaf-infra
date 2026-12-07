@@ -1,3 +1,4 @@
 # Checkov: what this repo scans. Every skip names its check ID and gives a reason.
 framework:
   - github_actions
+  - terraform
