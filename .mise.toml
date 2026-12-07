@@ -3,7 +3,7 @@
 [tools]
 uv = "0.13.8"
 gitleaks = "8.30.1"
-"pipx:checkov" = "3.4.5"
+"pipx:checkov" = "3.4.14"
 "pipx:zizmor" = "1.32.0"
 # The Talos nodes and local Talos-in-Docker clusters; talosctl pinned to the cluster's Talos
 # version, kubectl within one minor version of the clusters
