@@ -8,24 +8,25 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 - `providers.tf`: the AWS provider, limited to the management account, with the project's default tags.
 - `organization.tf`: the Organization and its service control policies, with the policy documents in `policies/`.
 - `identity-center.tf`: the operator's user, the permission sets and the account assignments.
-- `imports.tf`: present only until the first apply; it imports what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console, looking up each ID, so no ID is written in the repo.
 - `org.tfvars.example`: the variables that are kept out of Git. Copy it to `org.tfvars`, which Git ignores, and fill it in.
 
 ## State
 
-The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git. OpenTofu refuses to write it, or a saved plan, unencrypted (`enforced = true`). If it is lost before step 2.1, the resources are imported again with the import blocks of `imports.tf`, which look up every ID.
+The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git. OpenTofu refuses to write it, or a saved plan, unencrypted (`enforced = true`). If it is lost before step 2.1, the resources are imported again: restore `imports.tf` from the pull request that first imported them, russetleaf-infra #12 (`git fetch origin pull/12/head`, then `git show e269374:envs/org/imports.tf > imports.tf`), a file of import blocks that look up every ID, for what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console; add import blocks for anything created since, plan and apply, then delete the file again.
 
 ## Running it
 
-In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired). Unlock Bitwarden first, on its own, since it asks for the master password:
+In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired). Point the Bitwarden CLI at the project's account and unlock it first, on its own, since it asks for the master password:
 
 ```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
 export BW_SESSION="$(bw unlock --raw)"
 ```
 
 Then set the profile and the passphrase, without showing it:
 
 ```bash
+bw sync
 export AWS_PROFILE=rl-mgmt-admin
 export TF_VAR_state_passphrase="$(bw get password 'AWS Org - State Passphrase')"
 tofu init
