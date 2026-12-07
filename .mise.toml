@@ -9,3 +9,7 @@ gitleaks = "8.30.1"
 # version, kubectl within one minor version of the clusters
 talosctl = "1.14.7"
 kubectl = "1.37.3"
+# OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
+# IAM Identity Center (aws configure sso, aws sso login)
+opentofu = "1.13.11"
+awscli = "2.43.3"

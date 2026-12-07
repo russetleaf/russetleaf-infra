@@ -1,0 +1,10 @@
+# Copy to org.tfvars (ignored by Git) and fill in. The values are private: the
+# management account's ID and the operator's name and Workspace address.
+management_account_id = "<12-digit management account ID>"
+
+operator = {
+  user_name    = "<name>@russetleaf.dev"
+  display_name = "<First> <Last>"
+  given_name   = "<First>"
+  family_name  = "<Last>"
+}

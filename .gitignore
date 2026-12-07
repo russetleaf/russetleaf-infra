@@ -2,6 +2,10 @@
 *.tfstate
 *.tfstate.*
 .terraform/
+# Variable values: account IDs and the operator's name stay out of Git (see each
+# env's *.tfvars.example)
+*.tfvars
+!*.tfvars.example
 
 # Cluster credentials
 kubeconfig
