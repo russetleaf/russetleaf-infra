@@ -1,0 +1,62 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EnforceOrgIdentities",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": [
+        "s3:*",
+        "sts:AssumeRole",
+        "sts:DecodeAuthorizationMessage",
+        "sts:GetAccessKeyInfo",
+        "sts:GetFederationToken",
+        "sts:GetServiceBearerToken",
+        "sts:GetSessionToken",
+        "sts:SetContext",
+        "kms:*",
+        "sqs:*",
+        "secretsmanager:*",
+        "logs:*",
+        "sns:*",
+        "events:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:PrincipalOrgID": "${org_id}"
+        },
+        "BoolIfExists": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    },
+    {
+      "Sid": "EnforceTrustedOIDCTenants",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Resource": "*",
+      "Condition": {
+        "StringNotLikeIfExists": {
+          "token.actions.githubusercontent.com:sub": "repo:russetleaf/*"
+        },
+        "Null": {
+          "token.actions.githubusercontent.com:sub": "false"
+        }
+      }
+    },
+    {
+      "Sid": "EnforceTrustedOIDCProviders",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Resource": "*",
+      "Condition": {
+        "Null": {
+          "token.actions.githubusercontent.com:sub": "true"
+        }
+      }
+    }
+  ]
+}

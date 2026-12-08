@@ -6,7 +6,8 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 
 - `versions.tf`: the OpenTofu and AWS provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the AWS provider, limited to the management account, with the project's default tags.
-- `organization.tf`: the Organization, centralized root access, the OUs and the service control policies, with the policy documents in `policies/`.
+- `organization.tf`: the Organization, its policy types, centralized root access and the OUs.
+- `scps.tf` and `rcps.tf`: the service control policies and the resource control policies, attached to the Policy Staging OU first, with the policy documents in `policies/`. Each document starts from AWS's example policies, and the comments in these files say where it differs.
 - `identity-center.tf`: the operator's user, the permission sets and the account assignments.
 - `org.tfvars.example`: the variables that are kept out of Git. Copy it to `org.tfvars`, which Git ignores, and fill it in.
 
