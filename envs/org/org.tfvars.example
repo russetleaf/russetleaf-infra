@@ -8,3 +8,6 @@ operator = {
   given_name   = "<First>"
   family_name  = "<Last>"
 }
+
+# The consolidated budget's alerts: the management account's group address
+budget_alert_email = "<management-account-group>@<domain>"
