@@ -30,7 +30,7 @@ variable "operator" {
 }
 
 variable "budget_alert_email" {
-  description = "Where the consolidated budget's alerts go: the management account's group address; kept out of Git, in org.tfvars."
+  description = "Where the consolidated budget's alerts and the cost anomaly alerts go: the management account's group address; kept out of Git, in org.tfvars."
   type        = string
 
   validation {

@@ -1,15 +1,12 @@
 # The consolidated budget and the cost allocation tags (Phase 1 step 2.0 spec).
 #
 # The budget was created by hand in step 0.1 (AWS management account setup guide,
-# Part 1), before OpenTofu could sign in, so a build from scratch imports it here; the
-# import block looks up nothing but the management account's ID, and does nothing
-# once the budget is in the state. It covers every account in the Organization
-# (consolidated billing). The per-account budgets follow with the accounts.
-
-import {
-  to = aws_budgets_budget.monthly
-  id = "${var.management_account_id}:RussetLeaf Monthly Cost Budget"
-}
+# Part 1, step 13) as a bridge: a cost guardrail from the account's first day, before
+# OpenTofu could sign in. It was imported once, in step 2.0 (Part 2, step 11; the
+# import block is in russetleaf-infra #17, `git show 7683706:envs/org/budgets.tf`),
+# and is managed only here since. If it is deleted, an apply creates it again. It
+# covers every account in the Organization (consolidated billing). The per-account
+# budgets follow with the accounts.
 
 resource "aws_budgets_budget" "monthly" {
   name         = "RussetLeaf Monthly Cost Budget"
@@ -54,4 +51,44 @@ resource "aws_ce_cost_allocation_tag" "this" {
 
   tag_key = each.key
   status  = "Active"
+}
+
+# Cost Anomaly Detection: the monitor of AWS services and its daily alert
+# subscription, which AWS set up when Cost Explorer was first opened in step 0.1
+# (Part 1, step 14), with the thresholds set by hand there ($10 and 20% above
+# expected spend; an alert needs both). Like the budget, they were a bridge until
+# OpenTofu could sign in, and were imported once in step 2.0 (the import blocks are in
+# russetleaf-infra #18's description, as the ARNs are looked up, not written here).
+resource "aws_ce_anomaly_monitor" "services" {
+  name              = "Default-Services-Monitor"
+  monitor_type      = "DIMENSIONAL"
+  monitor_dimension = "SERVICE"
+}
+
+resource "aws_ce_anomaly_subscription" "daily" {
+  name             = "Default-Services-Subscription"
+  frequency        = "DAILY"
+  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+
+  subscriber {
+    type    = "EMAIL"
+    address = var.budget_alert_email
+  }
+
+  threshold_expression {
+    and {
+      dimension {
+        key           = "ANOMALY_TOTAL_IMPACT_ABSOLUTE"
+        match_options = ["GREATER_THAN_OR_EQUAL"]
+        values        = ["10"]
+      }
+    }
+    and {
+      dimension {
+        key           = "ANOMALY_TOTAL_IMPACT_PERCENTAGE"
+        match_options = ["GREATER_THAN_OR_EQUAL"]
+        values        = ["20"]
+      }
+    }
+  }
 }
