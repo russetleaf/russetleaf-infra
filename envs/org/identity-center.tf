@@ -7,6 +7,37 @@ data "aws_ssoadmin_instances" "this" {}
 locals {
   instance_arn      = one(data.aws_ssoadmin_instances.this.arns)
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
+
+  # The step 2.0 spec's permission sets, each assigned to the operator on every
+  # account; MFA is required at every sign-in (setup guide, Part 2)
+  permission_sets = {
+    "admin" = {
+      description      = "Day-to-day administration"
+      managed_policy   = "arn:aws:iam::aws:policy/AdministratorAccess"
+      session_duration = "PT4H"
+    }
+    "break-glass" = {
+      description      = "Only when admin cannot be used; every use is alerted"
+      managed_policy   = "arn:aws:iam::aws:policy/AdministratorAccess"
+      session_duration = "PT1H"
+    }
+    "read-only" = {
+      description      = "Reading configuration and data, changing nothing"
+      managed_policy   = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+      session_duration = "PT4H"
+    }
+  }
+
+  # Every account the operator is assigned to; the member accounts join this map
+  # when they are created
+  account_ids = {
+    "russetleaf-management" = var.management_account_id
+  }
+
+  assignments = {
+    for pair in setproduct(keys(local.permission_sets), keys(local.account_ids)) :
+    "${pair[0]}/${pair[1]}" => { permission_set = pair[0], account = pair[1] }
+  }
 }
 
 resource "aws_identitystore_user" "operator" {
@@ -26,25 +57,50 @@ resource "aws_identitystore_user" "operator" {
   }
 }
 
-# Day-to-day administration; the read-only and break-glass sets follow
-resource "aws_ssoadmin_permission_set" "admin" {
-  name             = "admin"
+resource "aws_ssoadmin_permission_set" "this" {
+  for_each = local.permission_sets
+
+  name             = each.key
+  description      = each.value.description
   instance_arn     = local.instance_arn
-  session_duration = "PT4H"
+  session_duration = each.value.session_duration
 }
 
-resource "aws_ssoadmin_managed_policy_attachment" "admin" {
-  # checkov:skip=CKV_AWS_274:The admin and break-glass permission sets grant AdministratorAccess by design (step 2.0 spec, decisions of 2026-12-03); MFA is always required and sessions last 4 hours
+resource "aws_ssoadmin_managed_policy_attachment" "this" {
+  # checkov:skip=CKV_AWS_274:The admin and break-glass permission sets grant AdministratorAccess by design (step 2.0 spec, decisions of 2026-12-03); MFA is always required, and sessions last 4 hours (admin) or 1 hour (break-glass)
+  for_each = local.permission_sets
+
   instance_arn       = local.instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.admin.arn
-  managed_policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+  permission_set_arn = aws_ssoadmin_permission_set.this[each.key].arn
+  managed_policy_arn = each.value.managed_policy
 }
 
-resource "aws_ssoadmin_account_assignment" "operator_admin_management" {
+resource "aws_ssoadmin_account_assignment" "operator" {
+  for_each = local.assignments
+
   instance_arn       = local.instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.admin.arn
+  permission_set_arn = aws_ssoadmin_permission_set.this[each.value.permission_set].arn
   principal_id       = aws_identitystore_user.operator.user_id
   principal_type     = "USER"
-  target_id          = var.management_account_id
+  target_id          = local.account_ids[each.value.account]
   target_type        = "AWS_ACCOUNT"
+
+  # A permission set's policy is attached before it is assigned
+  depends_on = [aws_ssoadmin_managed_policy_attachment.this]
+}
+
+# The imported admin resources, renamed when the permission sets became a map
+moved {
+  from = aws_ssoadmin_permission_set.admin
+  to   = aws_ssoadmin_permission_set.this["admin"]
+}
+
+moved {
+  from = aws_ssoadmin_managed_policy_attachment.admin
+  to   = aws_ssoadmin_managed_policy_attachment.this["admin"]
+}
+
+moved {
+  from = aws_ssoadmin_account_assignment.operator_admin_management
+  to   = aws_ssoadmin_account_assignment.operator["admin/russetleaf-management"]
 }
