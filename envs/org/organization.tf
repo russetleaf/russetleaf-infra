@@ -4,14 +4,22 @@
 resource "aws_organizations_organization" "this" {
   feature_set = "ALL"
 
+  # Trusted access is enabled before the policy types that need it, in its own apply:
+  # AWS says "You must enable trusted access for Amazon EC2" for its declarative
+  # policies, and "Enabling the tag policy type does not enable trusted access"
   aws_service_access_principals = [
+    "ec2.amazonaws.com", # declarative policies for EC2
     "iam.amazonaws.com", # centralized root access for member accounts
     "sso.amazonaws.com",
+    "tagpolicies.tag.amazonaws.com", # organization-wide tag compliance reports
   ]
 
   enabled_policy_types = [
+    "AISERVICES_OPT_OUT_POLICY",
+    "DECLARATIVE_POLICY_EC2",
     "RESOURCE_CONTROL_POLICY",
     "SERVICE_CONTROL_POLICY",
+    "TAG_POLICY",
   ]
 }
 
