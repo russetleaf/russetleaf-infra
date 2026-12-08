@@ -28,3 +28,13 @@ variable "operator" {
     family_name  = string
   })
 }
+
+variable "budget_alert_email" {
+  description = "Where the consolidated budget's alerts go: the management account's group address; kept out of Git, in org.tfvars."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+@[a-z0-9.-]+$", var.budget_alert_email))
+    error_message = "The budget alert address is a plain lower-case address."
+  }
+}
