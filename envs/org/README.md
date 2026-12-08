@@ -7,7 +7,7 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 - `versions.tf`: the OpenTofu and AWS provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the AWS provider, limited to the management account, with the project's default tags.
 - `organization.tf`: the Organization, its policy types, centralized root access and the OUs.
-- `budgets.tf`: the consolidated budget, imported from step 0.1, and the cost allocation tags.
+- `budgets.tf`: the consolidated budget and Cost Anomaly Detection's monitor and alert subscription, made by hand in step 0.1 and imported once in step 2.0, and the cost allocation tags.
 - `policies.tf`: the declarative policy for EC2, the AI services opt-out and the tag policy, attached to the Policy Staging OU first.
 - `scps.tf` and `rcps.tf`: the service control policies and the resource control policies, attached to the Policy Staging OU first, with the policy documents in `policies/`. Each document starts from AWS's example policies, and the comments in these files say where it differs.
 - `identity-center.tf`: the operator's user, the permission sets and the account assignments.
@@ -15,7 +15,7 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 
 ## State
 
-The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git. OpenTofu refuses to write it, or a saved plan, unencrypted (`enforced = true`). If it is lost before step 2.1, the resources are imported again: restore `imports.tf` from the pull request that first imported them, russetleaf-infra #12 (`git fetch origin pull/12/head`, then `git show e269374:envs/org/imports.tf > imports.tf`), a file of import blocks that look up every ID, for what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console; add import blocks for anything created since, plan and apply, then delete the file again.
+The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git. OpenTofu refuses to write it, or a saved plan, unencrypted (`enforced = true`). If it is lost before step 2.1, the resources are imported again: restore `imports.tf` from the pull request that first imported them, russetleaf-infra #12 (`git fetch origin pull/12/head`, then `git show e269374:envs/org/imports.tf > imports.tf`), a file of import blocks that look up every ID, for what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console; add the consolidated budget's import block from russetleaf-infra #17 (`git show 7683706:envs/org/budgets.tf`, the `import` block at its top), the Cost Anomaly Detection import blocks from russetleaf-infra #18's description (their ARNs from `aws ce get-anomaly-monitors` and `aws ce get-anomaly-subscriptions`), and import blocks for anything created since, plan and apply, then delete the file again.
 
 ## Running it
 
