@@ -5,12 +5,45 @@ resource "aws_organizations_organization" "this" {
   feature_set = "ALL"
 
   aws_service_access_principals = [
+    "iam.amazonaws.com", # centralized root access for member accounts
     "sso.amazonaws.com",
   ]
 
   enabled_policy_types = [
     "SERVICE_CONTROL_POLICY",
   ]
+}
+
+# Centralized root access (ADR 1019): enabled before any member account exists, so
+# the accounts are created without root credentials; root tasks in a member account
+# use a short root session from the management account (aws sts assume-root).
+resource "aws_iam_organizations_features" "root_access" {
+  enabled_features = [
+    "RootCredentialsManagement",
+    "RootSessions",
+  ]
+
+  depends_on = [aws_organizations_organization.this]
+}
+
+# The OUs (ADR 1019): Security, Infrastructure and Workloads from the Security
+# Reference Architecture, and the procedural Policy Staging and Suspended OUs from
+# AWS's guide "Organizing your AWS environment using multiple accounts".
+locals {
+  organizational_units = {
+    infrastructure = "Infrastructure"
+    policy_staging = "Policy Staging"
+    security       = "Security"
+    suspended      = "Suspended"
+    workloads      = "Workloads"
+  }
+}
+
+resource "aws_organizations_organizational_unit" "this" {
+  for_each = local.organizational_units
+
+  name      = each.value
+  parent_id = aws_organizations_organization.this.roots[0].id
 }
 
 # Created by the console with the Organization, and not attached anywhere yet; it is
