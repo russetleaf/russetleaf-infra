@@ -1,0 +1,86 @@
+# Service control policies (ADR 1019; the design's "Guardrails"). Each starts from
+# AWS's example in github.com/aws-samples/service-control-policy-examples, changed
+# only where the comment in this file says. SCPs never apply to the management
+# account. Every SCP is attached to the Policy Staging OU first and tested in the
+# policy test account; a second change attaches them to the real OUs.
+
+locals {
+  service_control_policies = {
+    # Every action by a member account's root user, except in a short root session
+    # from the management account (sts:AssumeRoot, centralized root access)
+    deny_root_user = {
+      name        = "DenyMemberRootUser"
+      description = "Denies the member accounts' root users, except centralized root sessions"
+      file        = "scp-deny-root-user.json"
+    }
+    # No IAM users or access keys; no IAM user passwords, password policy changes or
+    # service-specific credentials, except in root sessions. The on-premises
+    # cluster's scoped keys (users under /rl-onprem-cluster/ in russetleaf-onprem,
+    # until step 9.1) are excepted by that account's ID, added with the account.
+    deny_iam_users = {
+      name        = "DenyIAMUsers"
+      description = "Denies IAM users, access keys and their sign-in credentials"
+      file        = "scp-deny-iam-users.json"
+    }
+    # Identity Center's SAML provider in each account cannot be changed or deleted
+    protect_identity_center_saml = {
+      name        = "ProtectIdentityCenterSAML"
+      description = "Denies changing or deleting IAM Identity Center's SAML providers"
+      file        = "scp-protect-identity-center-saml.json"
+    }
+    # CloudTrail, GuardDuty, Config, Security Hub and Access Analyzer: AWS's five
+    # examples, CloudTrail's widened from one trail to all; the operator's admin and
+    # break-glass sessions are the privileged roles the examples except, as they
+    # set the services up (step 2.0b)
+    protect_security_services = {
+      name        = "ProtectSecurityServices"
+      description = "Denies disabling or changing CloudTrail, GuardDuty, Config, Security Hub and Access Analyzer"
+      file        = "scp-protect-security-services.json"
+    }
+    # us-east-1 and us-west-2 only; AWS's list of global services, less config:* and
+    # kms:* (regional services here), and no privileged-role exception; Regions
+    # cannot be enabled or disabled
+    restrict_regions = {
+      name        = "RestrictRegions"
+      description = "Denies requests outside us-east-1 and us-west-2, except to global services"
+      file        = "scp-restrict-regions.json"
+    }
+  }
+
+  # What the Policy Staging OU gets: the SCPs above and the one the console created
+  policy_staging_scps = merge(
+    { for key, policy in aws_organizations_policy.scp : key => policy.id },
+    { deny_leave_and_close_account = aws_organizations_policy.deny_leave_and_close_account.id },
+  )
+}
+
+resource "aws_organizations_policy" "scp" {
+  for_each = local.service_control_policies
+
+  name        = each.value.name
+  description = each.value.description
+  type        = "SERVICE_CONTROL_POLICY"
+  # Minified: AWS limits an SCP to 10,240 characters, whitespace included
+  content = jsonencode(jsondecode(file("${path.module}/policies/${each.value.file}")))
+}
+
+resource "aws_organizations_policy_attachment" "scp_policy_staging" {
+  for_each = local.policy_staging_scps
+
+  policy_id = each.value
+  target_id = aws_organizations_organizational_unit.this["policy_staging"].id
+}
+
+# The Suspended OU: everything denied. Moving a compromised account here is the first
+# containment step (ADR 1019); the OU is empty until then, so it is attached at once.
+resource "aws_organizations_policy" "deny_all" {
+  name        = "DenyAll"
+  description = "Denies every action; for the Suspended OU"
+  type        = "SERVICE_CONTROL_POLICY"
+  content     = jsonencode(jsondecode(file("${path.module}/policies/scp-deny-all.json")))
+}
+
+resource "aws_organizations_policy_attachment" "deny_all_suspended" {
+  policy_id = aws_organizations_policy.deny_all.id
+  target_id = aws_organizations_organizational_unit.this["suspended"].id
+}
