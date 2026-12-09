@@ -31,7 +31,7 @@ Then set the profile and the passphrase, without showing it:
 ```bash
 bw sync
 export AWS_PROFILE=rl-mgmt-admin
-export TF_VAR_state_passphrase="$(bw get password 'OpenTofu - state passphrase')"
+export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
 tofu init
 tofu plan -var-file=org.tfvars -out=org.tfplan
 ```
