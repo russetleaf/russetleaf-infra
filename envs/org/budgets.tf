@@ -6,10 +6,10 @@
 # import block is in russetleaf-infra #17, `git show 7683706:envs/org/budgets.tf`),
 # and is managed only here since. If it is deleted, an apply creates it again. It
 # covers every account in the Organization (consolidated billing). The per-account
-# budgets follow with the accounts.
+# budgets follow with the accounts. Names follow ADR 1065 (the AWS naming convention).
 
 resource "aws_budgets_budget" "monthly" {
-  name         = "RussetLeaf Monthly Cost Budget"
+  name         = "rl-budget-org"
   budget_type  = "COST"
   limit_amount = "50.0"
   limit_unit   = "USD"
@@ -34,6 +34,10 @@ resource "aws_budgets_budget" "monthly" {
   }
 
   lifecycle {
+    # The provider replaces a budget whose name changes: the new one is created
+    # before the old one is deleted, so spending is never unwatched.
+    create_before_destroy = true
+
     # The console set metrics = ["UnblendedCost"] when it created the budget in step
     # 0.1. The provider accepts metrics only with a filter_expression, which would
     # change the budget, and without it would remove the metric; so OpenTofu leaves
@@ -59,16 +63,24 @@ resource "aws_ce_cost_allocation_tag" "this" {
 # expected spend; an alert needs both). Like the budget, they were a bridge until
 # OpenTofu could sign in, and were imported once in step 2.0 (the import blocks are in
 # russetleaf-infra #18's description, as the ARNs are looked up, not written here).
+# The import keeps AWS's default names until the code's names (ADR 1065) are applied:
+# the monitor is renamed in place, and the subscription replaced.
 resource "aws_ce_anomaly_monitor" "services" {
-  name              = "Default-Services-Monitor"
+  name              = "rl-anomaly-services"
   monitor_type      = "DIMENSIONAL"
   monitor_dimension = "SERVICE"
 }
 
 resource "aws_ce_anomaly_subscription" "daily" {
-  name             = "Default-Services-Subscription"
+  name             = "rl-anomaly-daily"
   frequency        = "DAILY"
   monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+
+  # The provider replaces a subscription whose name changes, so the new one is
+  # created first.
+  lifecycle {
+    create_before_destroy = true
+  }
 
   subscriber {
     type    = "EMAIL"
