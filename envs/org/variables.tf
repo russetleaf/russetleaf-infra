@@ -1,5 +1,5 @@
 variable "state_passphrase" {
-  description = "Encrypts the state and saved plans (ADR 1054): the Bitwarden item \"OpenTofu - state passphrase\", passed as TF_VAR_state_passphrase."
+  description = "Encrypts the state and saved plans (ADR 1054): the Bitwarden item \"OpenTofu russetleaf - state passphrase\", passed as TF_VAR_state_passphrase."
   type        = string
   sensitive   = true
 
