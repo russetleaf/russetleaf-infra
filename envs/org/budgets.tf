@@ -9,7 +9,7 @@
 # budgets follow with the accounts. Names follow ADR 1065 (the AWS naming convention).
 
 resource "aws_budgets_budget" "monthly" {
-  name         = "rl-budget-org"
+  name         = "rl-org-budget"
   budget_type  = "COST"
   limit_amount = "50.0"
   limit_unit   = "USD"
@@ -66,13 +66,13 @@ resource "aws_ce_cost_allocation_tag" "this" {
 # The import keeps AWS's default names until the code's names (ADR 1065) are applied:
 # the monitor is renamed in place, and the subscription replaced.
 resource "aws_ce_anomaly_monitor" "services" {
-  name              = "rl-anomaly-services"
+  name              = "rl-org-anomaly-services"
   monitor_type      = "DIMENSIONAL"
   monitor_dimension = "SERVICE"
 }
 
 resource "aws_ce_anomaly_subscription" "daily" {
-  name             = "rl-anomaly-daily"
+  name             = "rl-org-anomaly-daily"
   frequency        = "DAILY"
   monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
 
