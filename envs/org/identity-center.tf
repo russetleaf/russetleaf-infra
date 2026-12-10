@@ -28,6 +28,12 @@ locals {
     }
   }
 
+  # The console page every permission set opens: Identity Center does not keep the
+  # last Region between sign-ins ("The last-visited Region doesn't persist across
+  # IAM Identity Center sessions"), and a relay state URL with the Region in it starts
+  # every session in us-east-1, where the project's Region-bound services run
+  relay_state = "https://us-east-1.console.aws.amazon.com/console/home?region=us-east-1"
+
   # Every account the operator is assigned to; the member accounts join this map
   # when they are created
   account_ids = {
@@ -64,6 +70,30 @@ resource "aws_ssoadmin_permission_set" "this" {
   description      = each.value.description
   instance_arn     = local.instance_arn
   session_duration = each.value.session_duration
+  relay_state      = local.relay_state
+}
+
+# Every permission set in the instance, including any made outside this code (in the
+# console, or by another tool), must open the console in us-east-1: every plan warns
+# about one that does not. Permission sets made here get the relay state above.
+data "aws_ssoadmin_permission_sets" "all" {
+  instance_arn = local.instance_arn
+}
+
+data "aws_ssoadmin_permission_set" "all" {
+  for_each = toset(data.aws_ssoadmin_permission_sets.all.arns)
+
+  instance_arn = local.instance_arn
+  arn          = each.value
+}
+
+check "permission_sets_open_us_east_1" {
+  assert {
+    condition = alltrue([
+      for ps in data.aws_ssoadmin_permission_set.all : ps.relay_state == local.relay_state
+    ])
+    error_message = "These permission sets do not open the console in us-east-1: ${join(", ", [for ps in data.aws_ssoadmin_permission_set.all : ps.name if ps.relay_state != local.relay_state])}. Add them to local.permission_sets, or set their relay state to local.relay_state."
+  }
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "this" {
