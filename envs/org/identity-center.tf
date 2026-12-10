@@ -73,6 +73,29 @@ resource "aws_ssoadmin_permission_set" "this" {
   relay_state      = local.relay_state
 }
 
+# Every permission set in the instance, including any made outside this code (in the
+# console, or by another tool), must open the console in us-east-1: every plan warns
+# about one that does not. Permission sets made here get the relay state above.
+data "aws_ssoadmin_permission_sets" "all" {
+  instance_arn = local.instance_arn
+}
+
+data "aws_ssoadmin_permission_set" "all" {
+  for_each = toset(data.aws_ssoadmin_permission_sets.all.arns)
+
+  instance_arn = local.instance_arn
+  arn          = each.value
+}
+
+check "permission_sets_open_us_east_1" {
+  assert {
+    condition = alltrue([
+      for ps in data.aws_ssoadmin_permission_set.all : ps.relay_state == local.relay_state
+    ])
+    error_message = "These permission sets do not open the console in us-east-1: ${join(", ", [for ps in data.aws_ssoadmin_permission_set.all : ps.name if ps.relay_state != local.relay_state])}. Add them to local.permission_sets, or set their relay state to local.relay_state."
+  }
+}
+
 resource "aws_ssoadmin_managed_policy_attachment" "this" {
   # checkov:skip=CKV_AWS_274:The admin and break-glass permission sets grant AdministratorAccess by design (step 2.0 spec, decisions of 2026-12-03); MFA is always required, and sessions last 4 hours (admin) or 1 hour (break-glass)
   for_each = local.permission_sets
