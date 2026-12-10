@@ -7,6 +7,12 @@
 # detached. Attached to the Policy Staging OU first, as the SCPs are.
 
 locals {
+  # The russetleaf GitHub organization's ID. Its repositories use GitHub's immutable
+  # OIDC subject format (repositories created after 2026-07-15), so every token's sub
+  # starts with repo:russetleaf@<organization ID>/<repo>@<repository ID>. Read it with:
+  # gh api repos/russetleaf/russetleaf-infra/actions/oidc/customization/sub
+  github_org_id = "356014208"
+
   resource_control_policies = {
     # Only the Organization's identities, AWS services, and GitHub Actions runs in
     # the russetleaf organization (OIDC) can reach the Organization's resources.
@@ -40,7 +46,8 @@ resource "aws_organizations_policy" "rcp" {
   # The Organization's ID comes from the state, not the repo; minified, as AWS limits
   # an RCP to 5,120 characters, whitespace included
   content = jsonencode(jsondecode(templatefile("${path.module}/policies/${each.value.file}", {
-    org_id = aws_organizations_organization.this.id
+    org_id        = aws_organizations_organization.this.id
+    github_org_id = local.github_org_id
   })))
 
   depends_on = [aws_organizations_organization.this]
