@@ -28,6 +28,12 @@ locals {
     }
   }
 
+  # The console page every permission set opens: Identity Center does not keep the
+  # last Region between sign-ins ("The last-visited Region doesn't persist across
+  # IAM Identity Center sessions"), and a relay state URL with the Region in it starts
+  # every session in us-east-1, where the project's Region-bound services run
+  relay_state = "https://us-east-1.console.aws.amazon.com/console/home?region=us-east-1"
+
   # Every account the operator is assigned to; the member accounts join this map
   # when they are created
   account_ids = {
@@ -64,6 +70,7 @@ resource "aws_ssoadmin_permission_set" "this" {
   description      = each.value.description
   instance_arn     = local.instance_arn
   session_duration = each.value.session_duration
+  relay_state      = local.relay_state
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "this" {
