@@ -39,7 +39,7 @@
       "Resource": "*",
       "Condition": {
         "StringNotLikeIfExists": {
-          "token.actions.githubusercontent.com:sub": "repo:russetleaf/*"
+          "token.actions.githubusercontent.com:sub": "repo:russetleaf@${github_org_id}/*"
         },
         "Null": {
           "token.actions.githubusercontent.com:sub": "false"
