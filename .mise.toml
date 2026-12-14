@@ -8,7 +8,7 @@ gitleaks = "8.30.1"
 # The Talos nodes and local Talos-in-Docker clusters; talosctl pinned to the cluster's Talos
 # version, kubectl within one minor version of the clusters
 talosctl = "1.14.7"
-kubectl = "1.37.3"
+kubectl = "1.37.4"
 # OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
 # IAM Identity Center (aws configure sso, aws sso login)
 opentofu = "1.13.11"
