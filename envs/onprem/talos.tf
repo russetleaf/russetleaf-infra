@@ -29,8 +29,10 @@ locals {
   # source is in these subnets", whatever the default action, so a port must appear
   # in exactly one rule, listing every source allowed to reach it: in two rules, each
   # rule's drop applies and nothing gets through. Traffic on lo (KubePrism's 7445) is
-  # always allowed. Pods reach the nodes with their own addresses, since Cilium's eBPF
-  # masquerading leaves pod traffic to the cluster nodes alone (decision 5).
+  # always allowed. A pod reaches its own node with its pod address, but another node
+  # with its node's address (Cilium's masquerading in tunnel mode), so the rules for
+  # the pod subnet cover only a pod's own node; the Cilium policy in manifests.tf keeps
+  # pods off the control ports of every node (decision 5).
   firewall_rules = {
     "rl-onprem-kube-apiserver" = {
       # The API server: the admins, and pods through the kubernetes Service.
