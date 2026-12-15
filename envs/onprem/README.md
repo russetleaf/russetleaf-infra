@@ -172,4 +172,12 @@ unset BW_SESSION TF_VAR_state_passphrase
 
 Talos turns each `NetworkRuleConfig` into a drop of its ports from every source outside its subnets, whatever the default action, so each port is in exactly one rule, with every source allowed to reach it; a precondition refuses a port in two rules. The kubelet (10250) accepts only the nodes and pods, so its certificate is checked from the cluster (`kubectl top nodes`, with metrics-server verifying it), not from the workstation.
 
-`firewall_default_action` is `accept` until the rules have been checked from the WireGuard subnet, between the nodes and from a pod, with a pod's DNS lookups, which CoreDNS sends to the router, `10.10.0.1`, not to Talos's host DNS on the node (spec 2.2); then it is set to `block` in `variables.tf`, planned and applied.
+`firewall_default_action` is `block`. It was `accept` until every rule had been checked from the WireGuard subnet, between the nodes and from a pod, with pods' DNS lookups going to the router, `10.10.0.1` (spec 2.2). The switch was tried first in Talos's try mode, which rolls back on its own unless the config is applied again:
+
+```bash
+printf 'apiVersion: v1alpha1\nkind: NetworkDefaultActionConfig\ningress: block\n' > /dev/shm/fw-block.yaml
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 patch machineconfig --mode=try --timeout=5m --patch @/dev/shm/fw-block.yaml
+rm /dev/shm/fw-block.yaml
+```
+
+The checks are then run within the five minutes (`kubectl get nodes`, `talosctl etcd members`, a test pod's connections, DNS and the internet, `kubectl top nodes`, Hubble, `cilium-health status --probe`), and the default is changed here and applied. A new rule on a rebuilt cluster is checked the same way.

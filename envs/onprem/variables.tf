@@ -5,9 +5,9 @@ variable "state_passphrase" {
 }
 
 variable "firewall_default_action" {
-  description = "The host firewall's default ingress action: accept until the rules are checked from the WireGuard subnet, between the nodes and from a pod, then block (spec 2.2)."
+  description = "The host firewall's default ingress action: block, since 2026-12-15, once the rules were checked from the WireGuard subnet, between the nodes and from a pod with block in Talos's try mode (spec 2.2). accept only while a new rule is checked on a rebuilt cluster."
   type        = string
-  default     = "accept"
+  default     = "block"
 
   validation {
     condition     = contains(["accept", "block"], var.firewall_default_action)
