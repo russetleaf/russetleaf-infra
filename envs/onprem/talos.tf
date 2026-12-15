@@ -29,8 +29,8 @@ locals {
   # source is in these subnets", whatever the default action, so a port must appear
   # in exactly one rule, listing every source allowed to reach it: in two rules, each
   # rule's drop applies and nothing gets through. Traffic on lo (KubePrism's 7445) is
-  # always allowed. Pods reach the nodes with their own addresses, since Cilium does
-  # not masquerade pod traffic to the nodes (decision 5).
+  # always allowed. Pods reach the nodes with their own addresses, since Cilium's eBPF
+  # masquerading leaves pod traffic to the cluster nodes alone (decision 5).
   firewall_rules = {
     "rl-onprem-kube-apiserver" = {
       # The API server: the admins, and pods through the kubernetes Service.
@@ -62,17 +62,6 @@ locals {
       ports    = [8472, 51871]
       protocol = "udp"
       subnets  = local.node_subnets
-    }
-    "rl-onprem-dns-from-pods-udp" = {
-      # CoreDNS forwards to Talos's host DNS on the node (forwardKubeDNSToHost).
-      ports    = [53]
-      protocol = "udp"
-      subnets  = [local.pod_subnet]
-    }
-    "rl-onprem-dns-from-pods-tcp" = {
-      ports    = [53]
-      protocol = "tcp"
-      subnets  = [local.pod_subnet]
     }
   }
 
@@ -165,6 +154,10 @@ locals {
       apiVersion  = "v1alpha1"
       kind        = "ResolverConfig"
       nameservers = [{ address = local.gateway }]
+      # CoreDNS asks the router directly: Talos's forwarding of cluster DNS to the
+      # host's resolver breaks CoreDNS with Cilium's eBPF masquerading (Sidero Labs'
+      # Cilium guide).
+      hostDNS = { forwardKubeDNSToHost = false }
     }),
     yamlencode({
       apiVersion = "v1alpha1"
