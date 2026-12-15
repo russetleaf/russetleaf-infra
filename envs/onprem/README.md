@@ -106,7 +106,16 @@ shred -u "${bundle_dir}"/* && rmdir "${bundle_dir}"
 tofu state list
 ```
 
-Expected: `talos_machine_secrets.this`.
+Expected, in full (the import also reads the data sources into the state, which hold no resources):
+
+```text
+data.helm_template.argocd
+data.helm_template.cilium
+data.helm_template.metrics_server
+data.http.cert_approver
+data.talos_client_configuration.this
+talos_machine_secrets.this
+```
 
 **To restore the state after a loss,** read the parts back into a new folder in memory and import that file: `umask 077`, `bundle_dir="$(mktemp -d -p /dev/shm)"`, set `total` to the number of parts the item names show (`bw list items --search 'rl-onprem - Talos secrets bundle' | jq -r '.[].name'`), run the read-back block's first five lines, check the file is not empty (`[ -s "${bundle_dir}/readback.yaml" ]`), then `tofu import talos_machine_secrets.this "${bundle_dir}/readback.yaml"`, and shred the folder.
 
@@ -130,7 +139,7 @@ done
 shred -u "${configs_dir}"/* && rmdir "${configs_dir}"
 ```
 
-Expected: `rl-onprem-cp01.yaml is valid for metal mode`, and the same for the other two.
+Expected: `/dev/shm/tmp.<random>/rl-onprem-cp01.yaml is valid for metal mode`, and the same for the other two.
 
 ### Part 4: Plan
 
@@ -160,5 +169,7 @@ unset BW_SESSION TF_VAR_state_passphrase
 ```
 
 ## The host firewall
+
+Talos turns each `NetworkRuleConfig` into a drop of its ports from every source outside its subnets, whatever the default action, so each port is in exactly one rule, with every source allowed to reach it; a precondition refuses a port in two rules. The kubelet (10250) accepts only the nodes and pods, so its certificate is checked from the cluster (`kubectl top nodes`, with metrics-server verifying it), not from the workstation.
 
 `firewall_default_action` is `accept` until the rules have been checked from the WireGuard subnet, between the nodes and from a pod, including a pod's DNS lookups, which CoreDNS forwards to Talos's host DNS on the node (port 53, allowed from the pod subnet) (spec 2.2); then it is set to `block` in `variables.tf`, planned and applied.
