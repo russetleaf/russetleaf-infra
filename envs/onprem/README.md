@@ -15,7 +15,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 
 ## State
 
-The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git, with the same passphrase as `envs/org`. It holds the cluster's CA keys. The machine secrets are generated with `talosctl`, stored in Bitwarden as `rl-onprem - Talos secrets bundle, part 1 of 2` and `part 2 of 2` (a Bitwarden note holds at most 10,000 encrypted characters, and the bundle is about 9,000 plain ones), and imported, so that Bitwarden holds the bundle itself. If the state is lost, the bundle is imported again (Part 2, from the step that reads it back).
+The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git, with the same passphrase as `envs/org`. It holds the cluster's CA keys. The machine secrets are generated with `talosctl`, stored in Bitwarden as `rl-onprem - Talos secrets bundle, part <n> of <total>` (a Bitwarden note holds at most 10,000 encrypted characters, and the bundle is about 9,000 plain ones), and imported, so that Bitwarden holds the bundle itself. If the state is lost, the bundle is imported again (Part 2, from the step that reads it back).
 
 ## Running it
 
@@ -46,39 +46,69 @@ tofu init
 
 ### Part 2: The machine secrets (once)
 
-First check that the bundle is not stored already (a second copy would break the read-back, since `bw get notes` refuses a name that matches two items):
+First check that no bundle is stored already (a second copy would break the read-back, since `bw get notes` refuses a name that matches two items) and that the state is empty:
 
 ```bash
 bw list items --search 'rl-onprem - Talos secrets bundle' | jq length
 tofu state list
 ```
 
-Expected: `0`, and no `talos_machine_secrets.this` in the state. If the items exist, the bundle was made before: restore it instead (the end of this part). Generate the bundle in memory (`/dev/shm`), store it in Bitwarden in two parts split at a line, read it back and compare it, then import it:
+Expected: `0`, and no `talos_machine_secrets.this` in the state. If items exist but the state is empty, an earlier run stopped before the import; delete them for good (they hold key material) and start again:
+
+```bash
+bw list items --search 'rl-onprem - Talos secrets bundle' | jq -r '.[].id' \
+  | while read -r id; do bw delete item "${id}" --permanent; done
+bw sync
+```
+
+Generate the bundle in memory (`/dev/shm`), and split it into parts of at most 6,500 bytes without breaking a line: a Bitwarden note holds at most 10,000 encrypted characters, about 7,500 plain ones, and the bundle is about 9,000. The sizes are shown, never the contents:
 
 ```bash
 umask 077
 bundle_dir="$(mktemp -d -p /dev/shm)"
 talosctl gen secrets --talos-version v1.14.8 -o "${bundle_dir}/secrets.yaml"
-split -n l/2 -d "${bundle_dir}/secrets.yaml" "${bundle_dir}/part-"
-for i in 1 2; do
-  bw get template item \
-    | jq --rawfile notes "${bundle_dir}/part-0$((i - 1))" --arg name "rl-onprem - Talos secrets bundle, part ${i} of 2" \
-      '.type = 2 | .secureNote = {type: 0} | .login = null | .name = $name | .notes = $notes' \
-    | bw encode | bw create item >/dev/null && echo "Part ${i} stored" || echo "Part ${i} not stored"
-done
-bw sync
-{ bw get notes 'rl-onprem - Talos secrets bundle, part 1 of 2'; bw get notes 'rl-onprem - Talos secrets bundle, part 2 of 2'; } > "${bundle_dir}/readback.yaml"
-cmp "${bundle_dir}/secrets.yaml" "${bundle_dir}/readback.yaml" && echo "Bitwarden copy matches"
+split -C 6500 -d "${bundle_dir}/secrets.yaml" "${bundle_dir}/part-"
+wc -c "${bundle_dir}"/part-*
 ```
 
-Expected: `Part 1 stored`, `Part 2 stored` and `Bitwarden copy matches`. Only then import it, and delete the files:
+Expected: two or three parts, none over 6,500 bytes. Store each as a **Note** item named `rl-onprem - Talos secrets bundle, part <n> of <total>`:
 
 ```bash
-tofu import talos_machine_secrets.this "${bundle_dir}/readback.yaml"
-shred -u "${bundle_dir}"/* && rmdir "${bundle_dir}"
+parts=("${bundle_dir}"/part-*)
+total=${#parts[@]}
+for i in $(seq 1 "${total}"); do
+  bw get template item \
+    | jq --rawfile notes "${parts[$((i - 1))]}" --arg name "rl-onprem - Talos secrets bundle, part ${i} of ${total}" \
+      '.type = 2 | .secureNote = {type: 0} | .login = null | .name = $name | .notes = $notes' \
+    | bw encode | bw create item >/dev/null && echo "Part ${i} of ${total} stored" || echo "Part ${i} of ${total} not stored"
+done
+bw sync
 ```
 
-To restore the state after a loss, run only the read-back line and the import, with `bundle_dir="$(mktemp -d -p /dev/shm)"` and `umask 077` first.
+Expected: every part `stored`. Then read the parts back, and import the bundle only if the read-back is not empty and matches it byte for byte (the provider crashes on an empty file). The parts are picked by their exact names with `jq`, since `bw get notes <name>` searches, and "part 1 of 2" also finds "part 2 of 2"; `jq -j` prints each note exactly, adding no newline:
+
+```bash
+items="$(bw list items --search 'rl-onprem - Talos secrets bundle')"
+for i in $(seq 1 "${total}"); do
+  jq -j --arg n "rl-onprem - Talos secrets bundle, part ${i} of ${total}" \
+    '[.[] | select(.name == $n)] | if length == 1 then .[0].notes else error("expected exactly one item named " + $n) end' <<< "${items}"
+done > "${bundle_dir}/readback.yaml"
+unset items
+[ -s "${bundle_dir}/readback.yaml" ] && cmp "${bundle_dir}/secrets.yaml" "${bundle_dir}/readback.yaml" \
+  && echo "Bitwarden copy matches" \
+  && tofu import talos_machine_secrets.this "${bundle_dir}/secrets.yaml"
+```
+
+Expected: `Bitwarden copy matches`, then `Import successful!`. Then delete the files and check the state:
+
+```bash
+shred -u "${bundle_dir}"/* && rmdir "${bundle_dir}"
+tofu state list
+```
+
+Expected: `talos_machine_secrets.this`.
+
+**To restore the state after a loss,** read the parts back into a new folder in memory and import that file: `umask 077`, `bundle_dir="$(mktemp -d -p /dev/shm)"`, set `total` to the number of parts the item names show (`bw list items --search 'rl-onprem - Talos secrets bundle' | jq -r '.[].name'`), run the read-back block's first five lines, check the file is not empty (`[ -s "${bundle_dir}/readback.yaml" ]`), then `tofu import talos_machine_secrets.this "${bundle_dir}/readback.yaml"`, and shred the folder.
 
 ### Part 3: Validate the machine configs
 
