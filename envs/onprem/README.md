@@ -1,0 +1,134 @@
+# envs/onprem: the Talos cluster rl-onprem
+
+The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the virtual IP `10.10.0.10`, Cilium, Argo CD and its root Application ([Phase 1 step 2.2](https://docs.russetleaf.dev/phase-1-russetleaf-dev/plan/#step-22-talos-cluster-three-control-plane-nodes), [spec](https://docs.russetleaf.dev/specs/phase-1/2.2-talos-cluster/)). It is applied from the workstation over WireGuard, with no AWS profile, once the nodes have been prepared with the [Talos nodes setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/talos-nodes/) and wait in maintenance mode.
+
+## Files
+
+- `versions.tf`: the OpenTofu and provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
+- `providers.tf`: the Talos and Helm providers, with no settings.
+- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, and where the kubeconfig and talosconfig are written.
+- `locals.tf`: the versions, the addresses and each node's interface and system disk.
+- `image.tf`: the Image Factory schematic and the Secure Boot installer image.
+- `manifests.tf`: the inline manifests, rendered from the charts: Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
+- `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
+- `outputs.tf`: the schematic, the installer image and the rendered machine configs.
+
+## State
+
+The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git, with the same passphrase as `envs/org`. It holds the cluster's CA keys. The machine secrets are generated with `talosctl`, stored in Bitwarden as `rl-onprem - Talos secrets bundle, part 1 of 2` and `part 2 of 2` (a Bitwarden note holds at most 10,000 encrypted characters, and the bundle is about 9,000 plain ones), and imported, so that Bitwarden holds the bundle itself. If the state is lost, the bundle is imported again (Part 2, from the step that reads it back).
+
+## Running it
+
+### Part 1: Prerequisites
+
+In a terminal in this folder, on the branch being applied, with the WireGuard tunnel up and the three nodes in maintenance mode:
+
+```bash
+git branch --show-current
+nmcli connection up rl-onprem-vpn
+for n in 11 12 13; do talosctl get securitystate --insecure --nodes 10.10.0.$n; done
+```
+
+Each node answers with `SECUREBOOT` `true`. Then unlock the Bitwarden CLI for the project's account, on its own, since it asks for the master password:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+export BW_SESSION="$(bw unlock --raw)"
+```
+
+Then the passphrase, without showing it:
+
+```bash
+bw sync
+export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
+tofu init
+```
+
+### Part 2: The machine secrets (once)
+
+First check that the bundle is not stored already (a second copy would break the read-back, since `bw get notes` refuses a name that matches two items):
+
+```bash
+bw list items --search 'rl-onprem - Talos secrets bundle' | jq length
+tofu state list
+```
+
+Expected: `0`, and no `talos_machine_secrets.this` in the state. If the items exist, the bundle was made before: restore it instead (the end of this part). Generate the bundle in memory (`/dev/shm`), store it in Bitwarden in two parts split at a line, read it back and compare it, then import it:
+
+```bash
+umask 077
+bundle_dir="$(mktemp -d -p /dev/shm)"
+talosctl gen secrets --talos-version v1.14.8 -o "${bundle_dir}/secrets.yaml"
+split -n l/2 -d "${bundle_dir}/secrets.yaml" "${bundle_dir}/part-"
+for i in 1 2; do
+  bw get template item \
+    | jq --rawfile notes "${bundle_dir}/part-0$((i - 1))" --arg name "rl-onprem - Talos secrets bundle, part ${i} of 2" \
+      '.type = 2 | .secureNote = {type: 0} | .login = null | .name = $name | .notes = $notes' \
+    | bw encode | bw create item >/dev/null && echo "Part ${i} stored" || echo "Part ${i} not stored"
+done
+bw sync
+{ bw get notes 'rl-onprem - Talos secrets bundle, part 1 of 2'; bw get notes 'rl-onprem - Talos secrets bundle, part 2 of 2'; } > "${bundle_dir}/readback.yaml"
+cmp "${bundle_dir}/secrets.yaml" "${bundle_dir}/readback.yaml" && echo "Bitwarden copy matches"
+```
+
+Expected: `Part 1 stored`, `Part 2 stored` and `Bitwarden copy matches`. Only then import it, and delete the files:
+
+```bash
+tofu import talos_machine_secrets.this "${bundle_dir}/readback.yaml"
+shred -u "${bundle_dir}"/* && rmdir "${bundle_dir}"
+```
+
+To restore the state after a loss, run only the read-back line and the import, with `bundle_dir="$(mktemp -d -p /dev/shm)"` and `umask 077` first.
+
+### Part 3: Validate the machine configs
+
+Render the three configs without touching the nodes (the `-target` limits the run to the schematic, which Image Factory returns unchanged for the same extensions, and the config data), and check each with Talos's own validator, in memory:
+
+```bash
+tofu apply -target=talos_image_factory_schematic.this -target=data.talos_machine_configuration.node
+```
+
+Expected: a plan that creates only `talos_image_factory_schematic.this`; answer `yes`. Then:
+
+```bash
+configs_dir="$(mktemp -d -p /dev/shm)"
+tofu output -json machine_configs > "${configs_dir}/all.json"
+for n in rl-onprem-cp01 rl-onprem-cp02 rl-onprem-cp03; do
+  jq -r --arg n "${n}" '.[$n]' "${configs_dir}/all.json" > "${configs_dir}/${n}.yaml"
+  talosctl validate --config "${configs_dir}/${n}.yaml" --mode metal --strict
+done
+shred -u "${configs_dir}"/* && rmdir "${configs_dir}"
+```
+
+Expected: `rl-onprem-cp01.yaml is valid for metal mode`, and the same for the other two.
+
+### Part 4: Plan
+
+```bash
+tofu plan -out=onprem.tfplan
+tofu show -no-color onprem.tfplan > <scratchpad>/onprem-plan.txt
+```
+
+The plan creates one `talos_machine_configuration_apply` per node, the bootstrap, the kubeconfig and the two credential files, and never replaces `talos_machine_secrets`.
+
+### Part 5: Apply
+
+```bash
+tofu apply onprem.tfplan
+rm onprem.tfplan
+```
+
+Each node installs Talos on its system disk from the Secure Boot installer image, restarts from the disk, and joins; `rl-onprem-cp03` bootstraps etcd. The kubeconfig and talosconfig are written to `~/.kube/config` and `~/.talos/config` with mode 600. The apply waits up to 20 minutes for each node and 30 for the bootstrap and the kubeconfig; if one still times out, run `tofu plan` and `tofu apply` again, which picks up where it stopped. The talosconfig's endpoints are the nodes' own addresses, never the VIP, which depends on etcd and the API server (Talos's VIP guide).
+
+### Part 6: Finish
+
+Lock Bitwarden and clear the passphrase from the shell:
+
+```bash
+bw lock
+unset BW_SESSION TF_VAR_state_passphrase
+```
+
+## The host firewall
+
+`firewall_default_action` is `accept` until the rules have been checked from the WireGuard subnet, between the nodes and from a pod, including a pod's DNS lookups, which CoreDNS forwards to Talos's host DNS on the node (port 53, allowed from the pod subnet) (spec 2.2); then it is set to `block` in `variables.tf`, planned and applied.
