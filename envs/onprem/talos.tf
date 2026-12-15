@@ -25,21 +25,40 @@ data "talos_client_configuration" "this" {
 
 locals {
   # The host firewall (spec 2.2): Talos's control-plane list for a Cilium cluster,
-  # with Cilium's own ports. Traffic on lo (KubePrism's 7445) is always allowed.
+  # with Cilium's own ports. Talos turns each rule into "drop these ports unless the
+  # source is in these subnets", whatever the default action, so a port must appear
+  # in exactly one rule, listing every source allowed to reach it: in two rules, each
+  # rule's drop applies and nothing gets through. Traffic on lo (KubePrism's 7445) is
+  # always allowed. Pods reach the nodes with their own addresses, since Cilium does
+  # not masquerade pod traffic to the nodes (decision 5).
   firewall_rules = {
-    "rl-onprem-apid-and-api" = {
-      ports    = [6443, 50000]
+    "rl-onprem-kube-apiserver" = {
+      # The API server: the admins, and pods through the kubernetes Service.
+      ports    = [6443]
+      protocol = "tcp"
+      subnets  = [local.lan_subnet, local.wireguard_subnet, local.pod_subnet]
+    }
+    "rl-onprem-apid" = {
+      # Talos's API: the admins only; never pods.
+      ports    = [50000]
       protocol = "tcp"
       subnets  = [local.lan_subnet, local.wireguard_subnet]
     }
+    "rl-onprem-kubelet-and-hubble" = {
+      # The kubelet (the API server, metrics-server) and Hubble's server (Hubble
+      # Relay): the nodes and pods. Step 6.3's Cilium policies decide which pods.
+      ports    = [10250, 4244]
+      protocol = "tcp"
+      subnets  = concat(local.node_subnets, [local.pod_subnet])
+    }
     "rl-onprem-between-nodes-tcp" = {
-      # etcd, trustd, the kubelet, Cilium's health check and Hubble's server
-      ports    = ["2379-2380", 50001, 10250, 4240, 4244]
+      # etcd, trustd and Cilium's health check: the nodes only.
+      ports    = ["2379-2380", 50001, 4240]
       protocol = "tcp"
       subnets  = local.node_subnets
     }
     "rl-onprem-between-nodes-udp" = {
-      # Cilium's VXLAN and WireGuard
+      # Cilium's VXLAN and WireGuard: the nodes only.
       ports    = [8472, 51871]
       protocol = "udp"
       subnets  = local.node_subnets
@@ -55,16 +74,10 @@ locals {
       protocol = "tcp"
       subnets  = [local.pod_subnet]
     }
-    "rl-onprem-from-pods" = {
-      # Cilium does not masquerade pod traffic to the nodes: the API server, the
-      # kubelet (metrics-server) and Hubble's server (Hubble Relay); never apid,
-      # trustd or etcd (spec 2.2, decision 5). Step 6.3's Cilium policies decide
-      # which pods may use them.
-      ports    = [6443, 10250, 4244]
-      protocol = "tcp"
-      subnets  = [local.pod_subnet]
-    }
   }
+
+  # A port in two rules of the same protocol would be unreachable (see above).
+  firewall_ports = flatten([for rule in values(local.firewall_rules) : [for port in rule.ports : "${rule.protocol}/${port}"]])
 
   # The documents every node shares.
   common_patches = [
@@ -279,6 +292,10 @@ resource "talos_machine_configuration_apply" "node" {
     precondition {
       condition     = !strcontains(local.machine_configs[each.key], "node-role.kubernetes.io/control-plane: NoSchedule")
       error_message = "The control-plane taint is still in the machine config."
+    }
+    precondition {
+      condition     = length(local.firewall_ports) == length(distinct(local.firewall_ports))
+      error_message = "A port appears in two firewall rules of the same protocol; Talos would then drop it from every source."
     }
     precondition {
       condition     = strcontains(local.machine_configs[each.key], "- ${local.pod_subnet}")
