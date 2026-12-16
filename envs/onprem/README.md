@@ -168,6 +168,27 @@ bw lock
 unset BW_SESSION TF_VAR_state_passphrase
 ```
 
+## Handing Cilium and Argo CD over to Argo CD
+
+A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_inline_manifests=true`, so Talos installs Cilium, Argo CD and the root Application. Once Argo CD manages them (`russetleaf-gitops`, step 3.1), they are handed over by Talos's documented procedure, since `talosctl upgrade-k8s` would otherwise delete every object that has left the inline manifests:
+
+1. Plan and apply with the default, `bootstrap_inline_manifests = false`, which removes the three inline manifests from the machine configs (it deletes nothing).
+2. Save a dry run's output in memory; it holds the full content of the objects it would prune, Secrets included, so it is never printed:
+
+    ```bash
+    talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8 --dry-run > /dev/shm/upgrade-k8s-dry-run.txt 2>&1
+    grep -c '< Pruned' /dev/shm/upgrade-k8s-dry-run.txt
+    ```
+
+3. List, then make, the changes: the objects' entries in the inventory ConfigMap `kube-system/talos-bootstrap-manifests-inventory`, and their `config.k8s.io/owning-inventory` annotations, removed (`tools/talos_handover.py` in `russetleaf-gitops`, which reads only the dry run's `< Pruned` lines):
+
+    ```bash
+    python3 ~/GitHub/russetleaf-gitops/tools/talos_handover.py /dev/shm/upgrade-k8s-dry-run.txt
+    python3 ~/GitHub/russetleaf-gitops/tools/talos_handover.py /dev/shm/upgrade-k8s-dry-run.txt --apply
+    ```
+
+4. Sync the `argocd`, `cilium` and `root` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. If it lists a hook Job Argo CD recreated (such as `argocd-redis-secret-init`), run step 3 again on the new output. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
+
 ## The host firewall
 
 Talos turns each `NetworkRuleConfig` into a drop of its ports from every source outside its subnets, whatever the default action, so each port is in exactly one rule, with every source allowed to reach it; a precondition refuses a port in two rules. The kubelet (10250) accepts only the nodes and pods, so its certificate is checked from the cluster (`kubectl top nodes`, with metrics-server verifying it), not from the workstation.
