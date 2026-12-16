@@ -16,9 +16,9 @@ variable "firewall_default_action" {
 }
 
 variable "bootstrap_inline_manifests" {
-  description = "Whether Talos applies Cilium and Argo CD as inline manifests (ADR 1039). Step 3.1 sets it to false once Argo CD manages them."
+  description = "Whether Talos applies Cilium, Argo CD and the root Application as inline manifests (ADR 1039): true only for a fresh bootstrap (a rebuild, the disaster drill), set with -var; false once Argo CD manages them (step 3.1, from 2026-12-16), after Talos's hand-over procedure (envs/onprem README)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "kubeconfig_path" {
