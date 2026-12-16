@@ -9,7 +9,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, and where the kubeconfig and talosconfig are written.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
-- `manifests.tf`: the inline manifests, rendered from the charts: Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
+- `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `outputs.tf`: the schematic, the installer image and the rendered machine configs.
 

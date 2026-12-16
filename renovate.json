@@ -2,5 +2,16 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>russetleaf/russetleaf-docs//renovate/default"
+  ],
+  "customManagers": [
+    {
+      "description": "The russetleaf-gitops commit whose Cilium and Argo CD values envs/onprem renders for a fresh bootstrap (gitops_values_ref in envs/onprem/locals.tf; step 3.1)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^envs/onprem/locals\\.tf$/"],
+      "matchStrings": ["gitops_values_ref = \"(?<currentDigest>[0-9a-f]{40})\" # (?<currentValue>\\S+)"],
+      "depNameTemplate": "russetleaf-gitops",
+      "packageNameTemplate": "https://github.com/russetleaf/russetleaf-gitops",
+      "datasourceTemplate": "git-refs"
+    }
   ]
 }

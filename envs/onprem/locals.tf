@@ -17,6 +17,11 @@ locals {
   metrics_server_version = "3.14.0" # chart 3.14.0 is metrics-server 0.9.0
   cert_approver_version  = "v0.12.1"
 
+  # The commit of russetleaf-gitops whose Cilium and Argo CD values the bootstrap
+  # renders (step 3.1, decision 2): the same files Argo CD applies, so a fresh
+  # bootstrap and Argo CD never differ. Renovate updates it to main's latest commit.
+  gitops_values_ref = "3f464784b2f1c22fd276e37b2d6a80a5775f5c29" # main
+
   lan_subnet       = "10.10.0.0/24"
   wireguard_subnet = "10.10.99.0/24"
   gateway          = "10.10.0.1"
