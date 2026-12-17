@@ -32,3 +32,34 @@ variable "talosconfig_path" {
   type        = string
   default     = "~/.talos/config"
 }
+
+variable "cloudflare_account_id" {
+  description = "The Cloudflare account russetleaf's ID: not secret, but kept out of the repo, in the Account ID field of the Bitwarden item Cloudflare russetleaf - rl-onprem-opentofu API token (README, Part 1)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{32}$", var.cloudflare_account_id))
+    error_message = "cloudflare_account_id must be the account's 32-character hexadecimal ID."
+  }
+}
+
+variable "cloudflare_zone_id" {
+  description = "The zone russetleaf.dev's ID, kept with the account ID in the Zone ID field of the same Bitwarden item: the token's DNS permission can read a zone by its ID, but not list zones by name (README, Part 1)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{32}$", var.cloudflare_zone_id))
+    error_message = "cloudflare_zone_id must be the zone's 32-character hexadecimal ID."
+  }
+}
+
+variable "operator_email" {
+  description = "The operator's Workspace address, the only one Cloudflare Access's policy allows; kept out of the public repo, read from the Bitwarden item Google Workspace russetleaf - operator login (README, Part 1)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("@russetleaf\\.dev$", var.operator_email))
+    error_message = "operator_email must be an address on russetleaf.dev."
+  }
+}

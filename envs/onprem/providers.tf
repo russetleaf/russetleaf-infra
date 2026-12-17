@@ -5,3 +5,7 @@
 provider "talos" {}
 
 provider "helm" {}
+
+# The Cloudflare provider reads the account API token rl-onprem-opentofu from
+# CLOUDFLARE_API_TOKEN (README, Part 1), never from a file or a variable.
+provider "cloudflare" {}
