@@ -13,3 +13,14 @@ output "machine_configs" {
   value       = local.machine_configs
   sensitive   = true
 }
+
+output "tunnel_id" {
+  description = "The Cloudflare Tunnel rl-onprem's ID, the target of its DNS records."
+  value       = cloudflare_zero_trust_tunnel_cloudflared.this.id
+}
+
+output "tunnel_token" {
+  description = "The token cloudflared runs the tunnel with, piped into the Secret cloudflared-tunnel-token by the operator (README); never printed."
+  value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
+  sensitive   = true
+}

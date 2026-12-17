@@ -1,17 +1,18 @@
 # envs/onprem: the Talos cluster rl-onprem
 
-The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the virtual IP `10.10.0.10`, Cilium, Argo CD and its root Application ([Phase 1 step 2.2](https://docs.russetleaf.dev/phase-1-russetleaf-dev/plan/#step-22-talos-cluster-three-control-plane-nodes), [spec](https://docs.russetleaf.dev/specs/phase-1/2.2-talos-cluster/)). It is applied from the workstation over WireGuard, with no AWS profile, once the nodes have been prepared with the [Talos nodes setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/talos-nodes/) and wait in maintenance mode.
+The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the virtual IP `10.10.0.10`, Cilium, Argo CD and its root Application, and its Cloudflare Tunnel, DNS records and Access ([step 4.3](https://docs.russetleaf.dev/specs/phase-1/4.3-gateway-and-tunnel/); [Cloudflare](#cloudflare) below) ([Phase 1 step 2.2](https://docs.russetleaf.dev/phase-1-russetleaf-dev/plan/#step-22-talos-cluster-three-control-plane-nodes), [spec](https://docs.russetleaf.dev/specs/phase-1/2.2-talos-cluster/)). It is applied from the workstation over WireGuard, with no AWS profile, once the nodes have been prepared with the [Talos nodes setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/talos-nodes/) and wait in maintenance mode.
 
 ## Files
 
 - `versions.tf`: the OpenTofu and provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
-- `providers.tf`: the Talos and Helm providers, with no settings.
-- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, and where the kubeconfig and talosconfig are written.
+- `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`).
+- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID and the operator's address for Access.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
-- `outputs.tf`: the schematic, the installer image and the rendered machine configs.
+- `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
+- `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
 
 ## State
 
@@ -36,13 +37,24 @@ export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
 export BW_SESSION="$(bw unlock --raw)"
 ```
 
-Then the passphrase, without showing it:
+Then the passphrase, the Cloudflare token, the Cloudflare account's ID and the operator's address, without showing them:
 
 ```bash
 bw sync
 export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
+cf_item='Cloudflare russetleaf - rl-onprem-opentofu API token'
+export CLOUDFLARE_API_TOKEN="$(bw get password "${cf_item}")"
+export TF_VAR_cloudflare_account_id="$(bw get item "${cf_item}" | jq -r '.fields[]? | select(.name == "Account ID") | .value')"
+export TF_VAR_cloudflare_zone_id="$(bw get item "${cf_item}" | jq -r '.fields[]? | select(.name == "Zone ID") | .value')"
+export TF_VAR_operator_email="$(bw get username 'Google Workspace russetleaf - operator login')"
+unset cf_item
+for v in TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email; do
+  [ -n "${!v}" ] && echo "${v} set" || echo "${v} EMPTY"
+done
 tofu init
 ```
+
+Expected: each of the five names followed by `set`.
 
 ### Part 2: The machine secrets (once)
 
@@ -161,11 +173,11 @@ Each node installs Talos on its system disk from the Secure Boot installer image
 
 ### Part 6: Finish
 
-Lock Bitwarden and clear the passphrase from the shell:
+Lock Bitwarden and clear the secrets from the shell:
 
 ```bash
 bw lock
-unset BW_SESSION TF_VAR_state_passphrase
+unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email
 ```
 
 ## Handing Cilium and Argo CD over to Argo CD
@@ -203,3 +215,67 @@ rm /dev/shm/fw-block.yaml
 ```
 
 The checks are then run within the five minutes (`kubectl get nodes`, `talosctl etcd members`, a test pod's connections, DNS and the internet, `kubectl top nodes`, Hubble, `cilium-health status --probe`), and the default is changed here and applied. A new rule on a rebuilt cluster is checked the same way.
+
+## Cloudflare
+
+The tunnel, its routes, the DNS records, the Zero Trust organization, the one-time PIN login and the Access applications ([step 4.3 spec](https://docs.russetleaf.dev/specs/phase-1/4.3-gateway-and-tunnel/)). The organization and the token `rl-onprem-opentofu` are made by hand first ([Cloudflare Zero Trust setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/cloudflare-zero-trust/)); the organization is then imported by the `import` block in `cloudflare.tf`.
+
+### Check the records the tunnel replaces (read-only)
+
+A `CNAME` cannot share a name with other address records, so before the first apply, list the zone's records for the four hostnames, in the terminal of Part 1 (the token goes only into the request's header):
+
+```bash
+for host in russetleaf.dev www.russetleaf.dev deploy.russetleaf.dev network.russetleaf.dev; do
+  printf 'Authorization: Bearer %s\n' "${CLOUDFLARE_API_TOKEN}" \
+    | curl -s "https://api.cloudflare.com/client/v4/zones/${TF_VAR_cloudflare_zone_id}/dns_records?name=${host}" --header @- \
+    | jq -r 'if .success then (.result[] | [.name, .type, .content, (.proxied | tostring), (.comment // "")] | @tsv) else "refused: \(.errors)" end'
+done
+```
+
+Expected: at `russetleaf.dev`, the Google Workspace `MX` and `TXT` records, and a proxied `CNAME` to `domain-placeholder.cloudflare-ui.com`, which Cloudflare adds when it registers a domain, to show its parking page; nothing for the other three names. Any other `A`, `AAAA` or `CNAME` listed is reported before going further, since what it serves decides how it is removed.
+
+The placeholder serves nothing the project needs, but a `CNAME` cannot share its name, so it is deleted after the plan has been read and just before the apply, in the same terminal (the API's Delete DNS Record accepts the token's DNS Write); it deletes only that record, and only if it is listed once:
+
+```bash
+api="https://api.cloudflare.com/client/v4/zones/${TF_VAR_cloudflare_zone_id}/dns_records"
+rec_id="$(printf 'Authorization: Bearer %s\n' "${CLOUDFLARE_API_TOKEN}" \
+  | curl -s "${api}?name=russetleaf.dev&type=CNAME" --header @- \
+  | jq -r '.result[] | select(.content == "domain-placeholder.cloudflare-ui.com") | .id')"
+if [ "$(printf '%s' "${rec_id}" | wc -w)" -eq 1 ]; then
+  printf 'Authorization: Bearer %s\n' "${CLOUDFLARE_API_TOKEN}" \
+    | curl -s -X DELETE "${api}/${rec_id}" --header @- | jq '{success}'
+else
+  echo "Placeholder record not found exactly once: nothing deleted"
+fi
+unset api rec_id
+```
+
+Expected: `{ "success": true }`. Done on 2026-12-17.
+
+### Plan and apply
+
+Run Part 4 and Part 5 as for any change, and read the saved plan's text before deleting the placeholder and applying. The plan creates the tunnel, its configuration, four `CNAME` records, the identity provider, the policy and two Access applications (`1 to import, 10 to add, 1 to change, 0 to destroy` on 2026-12-17); imports the organization; and changes nothing in Talos. The policy's `include` may show only as `(sensitive value)`, since it holds the operator's address.
+
+The import may also update the organization in place: settings not in `cloudflare.tf` go back to the provider's defaults (its `false` switches, and no session duration). Read that update in the plan: a change to `name` (the display name) is expected; a change to `auth_domain` means the team domain was not renamed, so stop; any other setting the dashboard holds and should keep is added to the resource first.
+
+After the apply, check that the Google Workspace mail records still answer beside the new `CNAME` at the apex:
+
+```bash
+dig +short MX russetleaf.dev @1.1.1.1
+dig +short TXT russetleaf.dev @1.1.1.1 | grep -c spf1
+```
+
+Expected: `10 smtp.google.com.`, then `1`.
+
+### The tunnel token in the cluster
+
+cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`, which Argo CD does not manage until External Secrets has its AWS store (step 4.2). After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
+
+```bash
+kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
+tofu output -raw tunnel_token \
+  | kubectl -n cloudflared create secret generic cloudflared-tunnel-token --from-file=token=/dev/stdin
+kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.token}' | wc -c
+```
+
+Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
