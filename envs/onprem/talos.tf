@@ -59,6 +59,17 @@ locals {
       protocol = "tcp"
       subnets  = local.node_subnets
     }
+    "rl-onprem-metrics" = {
+      # Metrics on the host network, for Prometheus (step 4.4): node-exporter (9100),
+      # Cilium's agent (9962), operator (9963), Envoy (9964, the gateway's requests)
+      # and Hubble (9965). etcd, the controller manager and the scheduler stay on
+      # localhost (CIS Kubernetes Benchmark 1.3.7 and 1.4.2), scraped by the Prometheus
+      # agent on each node. The nodes and pods; step 6.3's Cilium policies narrow it to
+      # Prometheus.
+      ports    = [9100, 9962, 9963, 9964, 9965]
+      protocol = "tcp"
+      subnets  = concat(local.node_subnets, [local.pod_subnet])
+    }
     "rl-onprem-between-nodes-udp" = {
       # Cilium's VXLAN and WireGuard: the nodes only.
       ports    = [8472, 51871]
@@ -140,6 +151,23 @@ locals {
           lockToState = true
         }]
       }
+    }),
+    # The control plane's metrics for Prometheus (step 4.4): etcd's on 127.0.0.1:2381
+    # over HTTP; the controller manager and the scheduler keep Talos's
+    # --bind-address=127.0.0.1 (CIS Kubernetes Benchmark 1.3.7 and 1.4.2). A
+    # Prometheus agent on each node's host network scrapes all three on localhost
+    # (russetleaf-gitops, platform/monitoring/base/control-plane-agent.yaml).
+    yamlencode({
+      cluster = {
+        etcd = { extraArgs = { "listen-metrics-urls" = "http://127.0.0.1:2381" } }
+      }
+    }),
+    # The scheduler ignores --profiling=false when it has a config file, which Talos
+    # always gives it, so profiling is turned off in the file (CIS 1.4.1).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeSchedulerConfig"
+      config     = { enableProfiling = false }
     }),
     # Cilium replaces Flannel and kube-proxy.
     yamlencode({

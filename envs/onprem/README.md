@@ -279,3 +279,64 @@ kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.t
 ```
 
 Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
+
+## The control plane's metrics
+
+Prometheus (step 4.4, [spec](https://docs.russetleaf.dev/specs/phase-1/4.4-monitoring/)) reads etcd's, the controller manager's and the scheduler's metrics through a Prometheus agent on each node's host network, which scrapes them on localhost, so all three stay bound to `127.0.0.1` (CIS Kubernetes Benchmark 1.3.7 and 1.4.2); node-exporter's and Cilium's (agent, operator, Envoy, Hubble) metrics are scraped on the nodes' addresses. `talos.tf` turns on etcd's metrics address on `127.0.0.1:2381`, turns off the scheduler's profiling in its configuration file (CIS 1.4.1; the scheduler ignores `--profiling=false` when it has one), and adds the firewall rule `rl-onprem-metrics` for 9100, 9962, 9963, 9964 and 9965 from the nodes and pods.
+
+The scheduler restarts at once with the new configuration; etcd reads its arguments only when it starts (Talos does not restart it on a configuration change), so its metrics address takes effect when each node is rebooted, one at a time, after the apply. A wrong firewall rule could cut a node off, so the change is tried first in Talos's try mode, which rolls back on its own unless the config is applied again, then applied with OpenTofu. With the WireGuard tunnel up and the operator's talosconfig and kubeconfig, first check that the cluster is healthy (`kubectl get nodes` shows three nodes `Ready`; `talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status` shows three members and one leader). Then run Part 1 without its maintenance-mode check, and Part 4, and read the saved plan before the try starts its ten minutes: it changes only the three machine configs, and adds the Access application, tunnel route and DNS record of `monitoring.russetleaf.dev`. Then:
+
+```bash
+cat > /dev/shm/metrics-patch.yaml <<'PATCH'
+cluster:
+  etcd:
+    extraArgs:
+      listen-metrics-urls: http://127.0.0.1:2381
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+config:
+  enableProfiling: false
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: rl-onprem-metrics
+portSelector:
+  ports: [9100, 9962, 9963, 9964, 9965]
+  protocol: tcp
+ingress:
+  - subnet: 10.10.0.11/32
+  - subnet: 10.10.0.12/32
+  - subnet: 10.10.0.13/32
+  - subnet: 10.244.0.0/16
+PATCH
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 patch machineconfig --mode=try --timeout=10m --patch @/dev/shm/metrics-patch.yaml
+rm /dev/shm/metrics-patch.yaml
+```
+
+Within the ten minutes, check that the nodes, etcd and the schedulers are healthy:
+
+```bash
+kubectl get nodes
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status
+kubectl -n kube-system get pods -l k8s-app=kube-scheduler -o wide
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get schedulerconfigs -o yaml | grep -E '^node:|bind-address|enableProfiling'
+```
+
+Expected: three nodes `Ready`; three etcd members with one leader and no errors; three `kube-scheduler` pods `Running` and `1/1`; and for each node `--bind-address=127.0.0.1` and `enableProfiling: false` (Talos keeps two scheduler resources per node, the configuration and the final one with the arguments, so `node:` and `enableProfiling` lines appear twice per node). Anything else: let the try mode roll back, and delete the saved plan. Otherwise run Part 5 within the ten minutes, applying the saved plan, which makes the configuration permanent.
+
+Then reboot the nodes one at a time, so etcd starts with its metrics address, checking etcd after each:
+
+```bash
+talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait
+kubectl wait --for=condition=Ready node/rl-onprem-cp01 --timeout=10m
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status
+```
+
+Expected: the reboot ends with `post check passed`, `node/rl-onprem-cp01 condition met`, and three members agreeing on one leader, with no errors. Repeat for 10.10.0.12 (`rl-onprem-cp02`, with `-e 10.10.0.13` on the status line) and then 10.10.0.13 (`rl-onprem-cp03`). Then check that the three components listen on loopback only:
+
+```bash
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 netstat -l -t | grep -E 'NODE|:2381|:10257|:10259'
+```
+
+Expected: for each node, `127.0.0.1:2381`, `127.0.0.1:10257` and `127.0.0.1:10259` in `LISTEN`, and no other address on those ports. A node rebooted a minute earlier may not list 10257 and 10259 yet, until its controller manager and scheduler have started; run the line again. Prometheus's targets confirm the metrics once the agents run (step 4.4's acceptance tests).
