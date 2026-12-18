@@ -329,7 +329,14 @@ Then reboot the nodes one at a time, so etcd starts with its metrics address, ch
 
 ```bash
 talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait
+kubectl wait --for=condition=Ready node/rl-onprem-cp01 --timeout=10m
 talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status
 ```
 
-Expected: the reboot ends with the node back, and three members with one leader. Repeat for 10.10.0.12 (with `-e 10.10.0.13` on the status line) and then 10.10.0.13. Prometheus's targets confirm the metrics once the agents run (step 4.4's acceptance tests).
+Expected: the reboot ends with `post check passed`, `node/rl-onprem-cp01 condition met`, and three members agreeing on one leader, with no errors. Repeat for 10.10.0.12 (`rl-onprem-cp02`, with `-e 10.10.0.13` on the status line) and then 10.10.0.13 (`rl-onprem-cp03`). Then check that the three components listen on loopback only:
+
+```bash
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 netstat -l -t | grep -E 'NODE|:2381|:10257|:10259'
+```
+
+Expected: for each node, `127.0.0.1:2381`, `127.0.0.1:10257` and `127.0.0.1:10259` in `LISTEN`, and no other address on those ports. A node rebooted a minute earlier may not list 10257 and 10259 yet, until its controller manager and scheduler have started; run the line again. Prometheus's targets confirm the metrics once the agents run (step 4.4's acceptance tests).
