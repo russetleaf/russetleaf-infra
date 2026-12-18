@@ -9,7 +9,7 @@ locals {
   # The public hostnames and the admin hostnames behind Access, named for the
   # service, not the software (naming standard).
   site_hostnames  = ["russetleaf.dev", "www.russetleaf.dev"]
-  admin_hostnames = ["deploy.russetleaf.dev", "network.russetleaf.dev"]
+  admin_hostnames = ["deploy.russetleaf.dev", "monitoring.russetleaf.dev", "network.russetleaf.dev"]
 
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
   # in the Gateway's namespace), and its HTTP listener's port. TLS ends at Cloudflare.
