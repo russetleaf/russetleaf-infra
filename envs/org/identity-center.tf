@@ -34,12 +34,6 @@ locals {
   # every session in us-east-1, where the project's Region-bound services run
   relay_state = "https://us-east-1.console.aws.amazon.com/console/home?region=us-east-1"
 
-  # Every account the operator is assigned to; the member accounts join this map
-  # when they are created
-  account_ids = {
-    "russetleaf-management" = var.management_account_id
-  }
-
   assignments = {
     for pair in setproduct(keys(local.permission_sets), keys(local.account_ids)) :
     "${pair[0]}/${pair[1]}" => { permission_set = pair[0], account = pair[1] }

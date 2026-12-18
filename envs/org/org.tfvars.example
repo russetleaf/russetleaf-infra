@@ -11,3 +11,13 @@ operator = {
 
 # The consolidated budget's alerts: the management account's group address
 budget_alert_email = "<management-account-group>@<domain>"
+
+# Each member account's root email: a Google group named by its address
+account_emails = {
+  "russetleaf-backup"           = "russetleaf-backup@<domain>"
+  "russetleaf-shared-services"  = "russetleaf-shared-services@<domain>"
+  "russetleaf-log-archive"      = "russetleaf-log-archive@<domain>"
+  "russetleaf-onprem"           = "russetleaf-onprem@<domain>"
+  "russetleaf-policy-test"      = "russetleaf-policy-test@<domain>"
+  "russetleaf-security-tooling" = "russetleaf-security-tooling@<domain>"
+}

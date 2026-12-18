@@ -7,6 +7,7 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 - `versions.tf`: the OpenTofu and AWS provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the AWS provider, limited to the management account, with the project's default tags.
 - `organization.tf`: the Organization, its policy types, centralized root access and the OUs.
+- `accounts.tf`: the member accounts, each in its OU, with its root email from `org.tfvars`; the first four until AWS raises the account quota ([step 2.0 spec](https://docs.russetleaf.dev/specs/phase-1/2.0-aws-organization/#accounts-in-two-batches-what-to-finish-when-the-quota-is-raised)).
 - `budgets.tf`: the consolidated budget and Cost Anomaly Detection's monitor and alert subscription, made by hand in step 0.1 and imported once in step 2.0, and the cost allocation tags.
 - `policies.tf`: the declarative policy for EC2, the AI services opt-out and the tag policy, attached to the Policy Staging OU first.
 - `scps.tf` and `rcps.tf`: the service control policies and the resource control policies, attached to the Policy Staging OU first, with the policy documents in `policies/`. Each document starts from AWS's example policies, and the comments in these files say where it differs.
