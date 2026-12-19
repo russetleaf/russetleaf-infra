@@ -38,3 +38,22 @@ variable "budget_alert_email" {
     error_message = "The budget alert address is a plain lower-case address."
   }
 }
+
+variable "account_emails" {
+  description = "Each member account's root email, a Google group named by its address; kept out of Git, in org.tfvars."
+  type        = map(string)
+
+  # All six member accounts' addresses, one for each account in accounts.tf
+  validation {
+    condition = toset(keys(var.account_emails)) == toset([
+      "russetleaf-backup", "russetleaf-log-archive", "russetleaf-shared-services",
+      "russetleaf-onprem", "russetleaf-policy-test", "russetleaf-security-tooling",
+    ])
+    error_message = "account_emails needs exactly one address for each of the six member accounts."
+  }
+
+  validation {
+    condition     = alltrue([for email in values(var.account_emails) : can(regex("^[a-z0-9-]+@[a-z0-9.-]+$", email))])
+    error_message = "Each root email is a plain lower-case address."
+  }
+}
