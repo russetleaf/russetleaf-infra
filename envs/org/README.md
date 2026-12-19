@@ -9,6 +9,7 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 - `organization.tf`: the Organization, its policy types, centralized root access and the OUs.
 - `accounts.tf`: the member accounts, each in its OU, with its root email from `org.tfvars`.
 - `budgets.tf`: the consolidated budget and Cost Anomaly Detection's monitor and alert subscription, made by hand in step 0.1 and imported once in step 2.0, the cost allocation tags, and one budget for each member account.
+- `delegated-admins.tf`: Security Tooling as the delegated administrator for CloudTrail, Config and IAM Access Analyzer (GuardDuty and Security Hub CSPM follow in step 2.0b).
 - `contacts.tf`: the Billing, Operations and Security alternate contacts on every account; the management account's, set by hand in step 0.1, imported once in step 2.0.
 - `policies.tf`: the declarative policy for EC2, the AI services opt-out and the tag policy, attached to the Policy Staging OU first.
 - `scps.tf` and `rcps.tf`: the service control policies and the resource control policies, attached to the Policy Staging OU first, with the policy documents in `policies/`. Each document starts from AWS's example policies, and the comments in these files say where it differs.

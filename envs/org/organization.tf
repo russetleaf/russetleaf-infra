@@ -8,9 +8,13 @@ resource "aws_organizations_organization" "this" {
   # AWS says "You must enable trusted access for Amazon EC2" for its declarative
   # policies, and "Enabling the tag policy type does not enable trusted access"
   aws_service_access_principals = [
-    "account.amazonaws.com", # alternate contacts on member accounts (contacts.tf)
-    "ec2.amazonaws.com",     # declarative policies for EC2
-    "iam.amazonaws.com",     # centralized root access for member accounts
+    "access-analyzer.amazonaws.com",          # delegated administrator (delegated-admins.tf)
+    "account.amazonaws.com",                  # alternate contacts on member accounts (contacts.tf)
+    "cloudtrail.amazonaws.com",               # delegated administrator
+    "config-multiaccountsetup.amazonaws.com", # delegated administrator
+    "config.amazonaws.com",                   # delegated administrator
+    "ec2.amazonaws.com",                      # declarative policies for EC2
+    "iam.amazonaws.com",                      # centralized root access for member accounts
     "sso.amazonaws.com",
     "tagpolicies.tag.amazonaws.com", # organization-wide tag compliance reports
   ]
