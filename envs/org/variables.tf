@@ -39,6 +39,26 @@ variable "budget_alert_email" {
   }
 }
 
+variable "alternate_contact" {
+  description = "The person named as every account's Billing, Operations and Security contact: name, title and phone number; kept out of Git, in org.tfvars."
+  type = object({
+    name         = string
+    title        = string
+    phone_number = string
+  })
+
+  # AWS's limits: a name of 1 to 64 characters, a title of 1 to 50, and a phone number
+  # of up to 25 digits, spaces and "+-()" (PutAlternateContact)
+  validation {
+    condition = (
+      length(var.alternate_contact.name) >= 1 && length(var.alternate_contact.name) <= 64 &&
+      length(var.alternate_contact.title) >= 1 && length(var.alternate_contact.title) <= 50 &&
+      can(regex("^[0-9 ()+-]{1,25}$", var.alternate_contact.phone_number))
+    )
+    error_message = "The contact needs a name of 1 to 64 characters, a title of 1 to 50, and a phone number of up to 25 digits, spaces and \"+-()\"."
+  }
+}
+
 variable "account_emails" {
   description = "Each member account's root email, a Google group named by its address; kept out of Git, in org.tfvars."
   type        = map(string)
