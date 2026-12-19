@@ -43,8 +43,7 @@ variable "account_emails" {
   description = "Each member account's root email, a Google group named by its address; kept out of Git, in org.tfvars."
   type        = map(string)
 
-  # All six member accounts' addresses; accounts.tf creates the first batch of four
-  # until the account quota is raised (step 2.0 spec, "Accounts in two batches").
+  # All six member accounts' addresses, one for each account in accounts.tf
   validation {
     condition = toset(keys(var.account_emails)) == toset([
       "russetleaf-backup", "russetleaf-log-archive", "russetleaf-shared-services",

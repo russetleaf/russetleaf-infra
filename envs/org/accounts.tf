@@ -7,16 +7,14 @@
 # counting toward its account quota, for the 90-day post-closure period. prevent_destroy stops a plan from closing or removing one.
 
 locals {
-  # The first batch (decision log, 2026-12-18): the Organization's account quota is
-  # still 5, so russetleaf-backup ("infrastructure") and russetleaf-policy-test
-  # ("policy_staging") join this map when AWS raises it, and the map is then the
-  # same six accounts a build from scratch creates (step 2.0 spec, "Accounts in two
-  # batches").
+  # The member accounts and their OUs (organization.tf)
   accounts = {
+    "russetleaf-backup"           = "infrastructure"
     "russetleaf-shared-services"  = "infrastructure"
     "russetleaf-log-archive"      = "security"
-    "russetleaf-onprem"           = "workloads"
     "russetleaf-security-tooling" = "security"
+    "russetleaf-policy-test"      = "policy_staging"
+    "russetleaf-onprem"           = "workloads"
   }
 
   # Every account the operator is assigned to, the management account included
