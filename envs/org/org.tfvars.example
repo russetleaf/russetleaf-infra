@@ -9,7 +9,8 @@ operator = {
   family_name  = "<Last>"
 }
 
-# The consolidated budget's alerts: the management account's group address
+# The consolidated budget's alerts and the management account's alternate contacts:
+# the management account's group address
 budget_alert_email = "<management-account-group>@<domain>"
 
 # Each member account's root email: a Google group named by its address
@@ -20,4 +21,11 @@ account_emails = {
   "russetleaf-onprem"           = "russetleaf-onprem@<domain>"
   "russetleaf-policy-test"      = "russetleaf-policy-test@<domain>"
   "russetleaf-security-tooling" = "russetleaf-security-tooling@<domain>"
+}
+
+# Every account's Billing, Operations and Security contact (contacts.tf)
+alternate_contact = {
+  name         = "<First> <Last>"
+  title        = "Operator"
+  phone_number = "<+1 phone number, digits, spaces and +-() only>"
 }

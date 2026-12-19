@@ -5,8 +5,8 @@
 # OpenTofu could sign in. It was imported once, in step 2.0 (Part 2, step 11; the
 # import block is in russetleaf-infra #17, `git show 7683706:envs/org/budgets.tf`),
 # and is managed only here since. If it is deleted, an apply creates it again. It
-# covers every account in the Organization (consolidated billing). The per-account
-# budgets follow with the accounts. Names follow ADR 1065 (the AWS naming convention).
+# covers every account in the Organization (consolidated billing); the per-account
+# budgets are below. Names follow ADR 1065 (the AWS naming convention).
 
 resource "aws_budgets_budget" "monthly" {
   name         = "rl-org-budget"
@@ -102,5 +102,59 @@ resource "aws_ce_anomaly_subscription" "daily" {
         values        = ["20"]
       }
     }
+  }
+}
+
+# One budget per member account, within the consolidated one (step 2.0 spec,
+# decisions): $15 for russetleaf-onprem and russetleaf-security-tooling, $5 for each
+# of the others, with the same two alerts to the account's group address. A budget
+# in the management account filtered to a member account tracks that account's
+# costs: "a management account can create a budget that tracks a specific member
+# account's cost". The filter is a filter_expression, which needs metrics, rather
+# than cost_filter, whose API field (CostFilters) AWS marks deprecated. Forecast
+# alerts stay silent until AWS has about five weeks of an account's usage. Budgets
+# without actions are free.
+locals {
+  account_budgets = {
+    "russetleaf-backup"           = { code = "backup", limit = "5.0" }
+    "russetleaf-shared-services"  = { code = "shared", limit = "5.0" }
+    "russetleaf-log-archive"      = { code = "logs", limit = "5.0" }
+    "russetleaf-security-tooling" = { code = "security", limit = "15.0" }
+    "russetleaf-policy-test"      = { code = "policytest", limit = "5.0" }
+    "russetleaf-onprem"           = { code = "onprem", limit = "15.0" }
+  }
+}
+
+resource "aws_budgets_budget" "account" {
+  for_each = local.account_budgets
+
+  name         = "rl-${each.value.code}-budget"
+  budget_type  = "COST"
+  limit_amount = each.value.limit
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+  metrics      = ["UnblendedCost"]
+
+  filter_expression {
+    dimensions {
+      key    = "LINKED_ACCOUNT"
+      values = [aws_organizations_account.this[each.key].id]
+    }
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    notification_type          = "ACTUAL"
+    threshold                  = 85
+    threshold_type             = "PERCENTAGE"
+    subscriber_email_addresses = [var.account_emails[each.key]]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    notification_type          = "FORECASTED"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    subscriber_email_addresses = [var.account_emails[each.key]]
   }
 }
