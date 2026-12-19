@@ -4,8 +4,10 @@
 #
 # The management account sets its own contacts without an account ID: "The
 # management account can't specify its own AccountId; it must call the operation in
-# standalone context" (PutAlternateContact). It set them by hand in step 0.1 (AWS
-# management account setup guide, Part 1, step 11), and they are imported below.
+# standalone context" (PutAlternateContact). Its contacts were set by hand in step 0.1
+# (AWS management account setup guide, Part 1, step 11) and imported once in step
+# 2.0, by import blocks with the IDs BILLING, OPERATIONS and SECURITY (russetleaf-infra
+# #36: `git fetch origin pull/36/head`, then `git show f23060f:envs/org/contacts.tf`).
 # Member accounts' contacts need trusted access for AWS Account Management
 # (organization.tf): "you must first enable integration between AWS Account
 # Management and Organizations".
@@ -40,12 +42,4 @@ resource "aws_account_alternate_contact" "member" {
   phone_number           = var.alternate_contact.phone_number
 
   depends_on = [aws_organizations_organization.this]
-}
-
-# The management account's contacts, set by hand in step 0.1; removed after the
-# first apply that imports them.
-import {
-  for_each = local.contact_types
-  to       = aws_account_alternate_contact.management[each.key]
-  id       = each.key
 }
