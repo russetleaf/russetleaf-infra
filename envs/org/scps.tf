@@ -15,12 +15,13 @@ locals {
     }
     # No IAM users or access keys; no IAM user passwords, password policy changes or
     # service-specific credentials, except in root sessions. The on-premises
-    # cluster's scoped keys (users under /rl-onprem-cluster/ in russetleaf-onprem,
-    # until step 9.1) are excepted by that account's ID, added with the account.
+    # cluster's scoped keys (users under the path /rl-onprem-cluster/ in
+    # russetleaf-onprem, until step 9.1) are excepted by NotResource, with that
+    # account's ID from the state, never from the repo.
     deny_iam_users = {
       name        = "DenyIAMUsers"
       description = "Denies IAM users, access keys and their sign-in credentials"
-      file        = "scp-deny-iam-users.json"
+      file        = "scp-deny-iam-users.json.tftpl"
     }
     # Identity Center's SAML provider in each account cannot be changed or deleted
     protect_identity_center_saml = {
@@ -60,8 +61,11 @@ resource "aws_organizations_policy" "scp" {
   name        = each.value.name
   description = each.value.description
   type        = "SERVICE_CONTROL_POLICY"
-  # Minified: AWS limits an SCP to 10,240 characters, whitespace included
-  content = jsonencode(jsondecode(file("${path.module}/policies/${each.value.file}")))
+  # Minified: AWS limits an SCP to 10,240 characters, whitespace included. Files
+  # without a placeholder render unchanged.
+  content = jsonencode(jsondecode(templatefile("${path.module}/policies/${each.value.file}", {
+    onprem_account_id = aws_organizations_account.this["russetleaf-onprem"].id
+  })))
 }
 
 resource "aws_organizations_policy_attachment" "scp_policy_staging" {

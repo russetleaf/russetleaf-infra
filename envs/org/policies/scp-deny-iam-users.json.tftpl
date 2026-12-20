@@ -8,7 +8,7 @@
         "iam:CreateUser",
         "iam:CreateAccessKey"
       ],
-      "Resource": "*"
+      "NotResource": "arn:aws:iam::${onprem_account_id}:user/rl-onprem-cluster/*"
     },
     {
       "Sid": "DenyIAMUserSignInCredentials",
