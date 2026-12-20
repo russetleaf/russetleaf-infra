@@ -6,12 +6,13 @@
 # temporarily associate the policy changes to a single account in the intended OU.
 # If the changes are ultimately targeting an OU, apply the changes to the intended
 # OU and remove the changes from the account only after you have validated that the
-# changes are working as intended." So this first stage attaches each policy to one
+# changes are working as intended." So the first stage attached each policy to one
 # account in each real OU, and the management policies also to the management
-# account, which SCPs and RCPs never affect but they do. The next stage attaches
+# account, which SCPs and RCPs never affect but they do. The second stage attaches
 # the SCPs and RCPs to the OUs and the management policies to the root, which also
-# covers the management account (decision log, 2026-12-20), and the last removes
-# these account attachments.
+# covers the management account (decision log, 2026-12-20); the account
+# attachments stay until the OU attachments are tested, and the last stage removes
+# them.
 
 locals {
   # One account in each real OU: Infrastructure, Security and Workloads
@@ -25,6 +26,30 @@ locals {
   rollout_management_accounts = merge(local.rollout_accounts, {
     "russetleaf-management" = var.management_account_id
   })
+
+  # The second stage: the SCPs and RCPs on the real OUs, the management policies on
+  # the root, which covers the management account and every OU
+  rollout_ous = {
+    infrastructure = aws_organizations_organizational_unit.this["infrastructure"].id
+    security       = aws_organizations_organizational_unit.this["security"].id
+    workloads      = aws_organizations_organizational_unit.this["workloads"].id
+  }
+
+  rollout_ou_scps = {
+    for pair in setproduct(keys(local.policy_staging_scps), keys(local.rollout_ous)) :
+    "${pair[0]}/${pair[1]}" => {
+      policy_id = local.policy_staging_scps[pair[0]]
+      target_id = local.rollout_ous[pair[1]]
+    }
+  }
+
+  rollout_ou_rcps = {
+    for pair in setproduct(keys(local.resource_control_policies), keys(local.rollout_ous)) :
+    "${pair[0]}/${pair[1]}" => {
+      policy_id = aws_organizations_policy.rcp[pair[0]].id
+      target_id = local.rollout_ous[pair[1]]
+    }
+  }
 
   rollout_scps = {
     for pair in setproduct(keys(local.policy_staging_scps), keys(local.rollout_accounts)) :
@@ -70,4 +95,25 @@ resource "aws_organizations_policy_attachment" "management_policy_rollout" {
 
   policy_id = each.value.policy_id
   target_id = each.value.target_id
+}
+
+resource "aws_organizations_policy_attachment" "scp_ou" {
+  for_each = local.rollout_ou_scps
+
+  policy_id = each.value.policy_id
+  target_id = each.value.target_id
+}
+
+resource "aws_organizations_policy_attachment" "rcp_ou" {
+  for_each = local.rollout_ou_rcps
+
+  policy_id = each.value.policy_id
+  target_id = each.value.target_id
+}
+
+resource "aws_organizations_policy_attachment" "management_policy_root" {
+  for_each = aws_organizations_policy.management
+
+  policy_id = each.value.id
+  target_id = aws_organizations_organization.this.roots[0].id
 }
