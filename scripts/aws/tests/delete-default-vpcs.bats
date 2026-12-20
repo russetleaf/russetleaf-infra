@@ -4,7 +4,7 @@
 # delete-default-vpcs.bats
 #
 # Tests for delete-default-vpcs.sh. A stub aws command answers the describe calls
-# from STUB_VPC, STUB_ENIS, STUB_IGWS and STUB_SUBNETS, and records every call in
+# from STUB_REGIONS, STUB_VPC, STUB_ENIS, STUB_IGWS and STUB_SUBNETS, and records every call in
 # aws.log, so nothing reaches AWS.
 #
 # This program is licensed under the terms of the GNU General Public License v3.0.
@@ -21,7 +21,7 @@ function setup() {
   make_isolated_bin
   LOG="${BATS_TEST_TMPDIR}/aws.log"
   export LOG
-  export STUB_VPC="vpc-0abc" STUB_ENIS="0" STUB_IGWS="igw-1" STUB_SUBNETS="subnet-a subnet-b"
+  export STUB_REGIONS="us-east-1 us-west-2 eu-west-1" STUB_VPC="vpc-0abc" STUB_ENIS="0" STUB_IGWS="igw-1" STUB_SUBNETS="subnet-a subnet-b"
   # The stub records its profile, Region and command, then answers the describe calls.
   # Its body is written for the stub, so nothing in it expands here.
   # shellcheck disable=SC2016
@@ -37,6 +37,7 @@ while [[ $# -gt 0 ]]; do
 done
 echo "${profile} ${region} ${args[*]}" >>"${LOG}"
 case "${args[1]}" in
+  describe-regions) echo "${STUB_REGIONS}" ;;
   describe-vpcs) echo "${STUB_VPC}" ;;
   describe-network-interfaces) echo "${STUB_ENIS}" ;;
   describe-internet-gateways) echo "${STUB_IGWS}" ;;
@@ -64,15 +65,25 @@ esac
   [[ "${output}" == *"--profile needs a value"* ]]
 }
 
-@test "by default it looks in all seven accounts' admin profiles in both Regions" {
+@test "by default it looks in every enabled Region of all seven accounts' admin profiles" {
   STUB_VPC="" run_isolated "${SCRIPT}" --no-color
   [ "${status}" -eq 0 ]
-  [ "$(grep -c 'describe-vpcs' "${LOG}")" -eq 14 ]
+  [ "$(grep -c 'describe-regions' "${LOG}")" -eq 7 ]
+  [ "$(grep -c 'describe-vpcs' "${LOG}")" -eq 21 ]
   for profile in rl-mgmt-admin rl-backup-admin rl-logs-admin rl-onprem-admin rl-policytest-admin \
     rl-security-admin rl-shared-admin; do
-    grep -q "^${profile} us-east-1 ec2 describe-vpcs" "${LOG}"
-    grep -q "^${profile} us-west-2 ec2 describe-vpcs" "${LOG}"
+    grep -q "^${profile} us-east-1 ec2 describe-regions" "${LOG}"
+    for region in us-east-1 us-west-2 eu-west-1; do
+      grep -q "^${profile} ${region} ec2 describe-vpcs" "${LOG}"
+    done
   done
+}
+
+@test "--region replaces the enabled Regions, which are then not listed" {
+  STUB_VPC="" run_isolated "${SCRIPT}" --no-color --profile p --region r1 --region r2
+  [ "${status}" -eq 0 ]
+  run ! grep -q 'describe-regions' "${LOG}"
+  [ "$(grep -c 'describe-vpcs' "${LOG}")" -eq 2 ]
 }
 
 @test "with no default VPC it reports so and deletes nothing" {

@@ -5,9 +5,10 @@ set -Eeuo pipefail
 # delete-default-vpcs.sh
 #
 # Deletes the default VPC that AWS creates in every Region of every new account, in
-# every account's us-east-1 and us-west-2, the management account included (Phase 1
-# step 2.0; AWS's startup security baseline: default VPCs "introduce risk of
-# unintended exposure of resources"). For each account profile and Region it finds the VPC AWS marks as the
+# every Region enabled in each account, the management account included (Phase 1
+# step 2.0; AWS's startup security baseline, ACCT.09: "delete them in each Region,
+# including Regions where you do not plan to deploy workloads", since they
+# "introduce risk of unintended exposure of resources"). For each account profile and Region it finds the VPC AWS marks as the
 # default, refuses it if any network interface is in it, those managed by AWS
 # services included (something is using it), then deletes its subnets, detaches and
 # deletes its internet gateways, and deletes the VPC, in the order of AWS's "Delete
@@ -33,7 +34,8 @@ function init_script() {
   readonly SCRIPT_NAME="${0##*/}"
   readonly DEFAULT_PROFILES=(rl-mgmt-admin rl-backup-admin rl-logs-admin rl-onprem-admin
     rl-policytest-admin rl-security-admin rl-shared-admin)
-  readonly DEFAULT_REGIONS=(us-east-1 us-west-2)
+  # The Region the enabled Regions are listed from
+  readonly LIST_REGION="us-east-1"
 
   # Exit codes (any other non-zero code is that of a failed command)
   readonly ERR_USAGE=64  # Invalid option or missing argument
@@ -98,9 +100,6 @@ function parse_params() {
   if [[ ${#profiles[@]} -eq 0 ]]; then
     profiles=("${DEFAULT_PROFILES[@]}")
   fi
-  if [[ ${#regions[@]} -eq 0 ]]; then
-    regions=("${DEFAULT_REGIONS[@]}")
-  fi
 }
 
 ########################################
@@ -125,8 +124,8 @@ Available options:
                      seven accounts' admin profiles, rl-mgmt-admin,
                      rl-backup-admin, rl-logs-admin, rl-onprem-admin,
                      rl-policytest-admin, rl-security-admin and rl-shared-admin)
-  --region REGION    A Region to work in; repeat for more (default: us-east-1 and
-                     us-west-2)
+  --region REGION    A Region to work in; repeat for more (default: every Region
+                     enabled in the account)
   -n|--no-color      Turn off text colors (also off when NO_COLOR is set, or the
                      output is not a terminal)
   -v|--verbose       Trace every command
@@ -220,6 +219,7 @@ function delete_default_vpc() {
 ########################################
 function main() {
   local profile region
+  local -a profile_regions
 
   init_script
   # shellcheck source=../lib/common.sh
@@ -235,7 +235,13 @@ function main() {
     log_warn "report only: run with --apply to delete"
   fi
   for profile in "${profiles[@]}"; do
-    for region in "${regions[@]}"; do
+    if [[ ${#regions[@]} -gt 0 ]]; then
+      profile_regions=("${regions[@]}")
+    else
+      read -r -a profile_regions <<<"$(aws_in "${profile}" "${LIST_REGION}" ec2 describe-regions \
+        --query 'Regions[].RegionName')"
+    fi
+    for region in "${profile_regions[@]}"; do
       delete_default_vpc "${profile}" "${region}"
     done
   done
