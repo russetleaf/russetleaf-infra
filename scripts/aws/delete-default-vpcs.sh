@@ -8,9 +8,10 @@ set -Eeuo pipefail
 # every account's us-east-1 and us-west-2, the management account included (Phase 1
 # step 2.0; AWS's startup security baseline: default VPCs "introduce risk of
 # unintended exposure of resources"). For each account profile and Region it finds the VPC AWS marks as the
-# default, refuses it if any network interface is in it (something is using it),
-# then detaches and deletes its internet gateways, deletes its subnets, and deletes
-# the VPC. Without --apply it only reports what it would delete.
+# default, refuses it if any network interface is in it, those managed by AWS
+# services included (something is using it), then deletes its subnets, detaches and
+# deletes its internet gateways, and deletes the VPC, in the order of AWS's "Delete
+# your VPC" page for the command line. Without --apply it only reports what it would delete.
 #
 # Signed in through IAM Identity Center first (aws sso login --sso-session
 # russetleaf), with the rl-<code>-admin profiles of the AWS management account setup
@@ -114,7 +115,7 @@ function usage() {
 Usage: ${SCRIPT_NAME} [-h|--help] [--apply] [--profile PROFILE]... [--region REGION]...
        [-n|--no-color] [-v|--verbose]
 
-Deletes the default VPC, with its internet gateways and subnets, in each account
+Deletes the default VPC, with its subnets and internet gateways, in each account
 profile and Region. Without --apply it only reports what it would delete.
 
 Available options:
@@ -182,7 +183,7 @@ function delete_default_vpc() {
   fi
 
   interfaces="$(aws_in "${profile}" "${region}" ec2 describe-network-interfaces \
-    --filters "Name=vpc-id,Values=${vpc}" --query 'length(NetworkInterfaces)')"
+    --include-managed-resources --filters "Name=vpc-id,Values=${vpc}" --query 'length(NetworkInterfaces)')"
   if [[ "${interfaces}" != "0" ]]; then
     log_warn "${vpc} has ${interfaces} network interface(s): something uses it, so it is left alone"
     in_use=$((in_use + 1))
@@ -200,13 +201,13 @@ function delete_default_vpc() {
     return 0
   fi
 
+  for subnet in "${subnets[@]}"; do
+    aws_in "${profile}" "${region}" ec2 delete-subnet --subnet-id "${subnet}"
+  done
   for gateway in "${gateways[@]}"; do
     aws_in "${profile}" "${region}" ec2 detach-internet-gateway \
       --internet-gateway-id "${gateway}" --vpc-id "${vpc}"
     aws_in "${profile}" "${region}" ec2 delete-internet-gateway --internet-gateway-id "${gateway}"
-  done
-  for subnet in "${subnets[@]}"; do
-    aws_in "${profile}" "${region}" ec2 delete-subnet --subnet-id "${subnet}"
   done
   aws_in "${profile}" "${region}" ec2 delete-vpc --vpc-id "${vpc}"
   log_ok "Deleted ${vpc}, ${#gateways[@]} internet gateway(s) and ${#subnets[@]} subnet(s)."

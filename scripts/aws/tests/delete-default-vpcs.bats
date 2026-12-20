@@ -90,21 +90,22 @@ esac
   run ! grep -q 'delete-\|detach-' "${LOG}"
 }
 
-@test "with --apply it detaches and deletes the gateway, then the subnets, then the VPC" {
+@test "with --apply it deletes the subnets, then detaches and deletes the gateway, then the VPC" {
   run_isolated "${SCRIPT}" --no-color --profile p --region r --apply
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"Deleted vpc-0abc, 1 internet gateway(s) and 2 subnet(s)."* ]]
   run grep -o 'detach-internet-gateway.*\|delete-.*' "${LOG}"
-  [ "${lines[0]}" == "detach-internet-gateway --internet-gateway-id igw-1 --vpc-id vpc-0abc" ]
-  [ "${lines[1]}" == "delete-internet-gateway --internet-gateway-id igw-1" ]
-  [ "${lines[2]}" == "delete-subnet --subnet-id subnet-a" ]
-  [ "${lines[3]}" == "delete-subnet --subnet-id subnet-b" ]
+  [ "${lines[0]}" == "delete-subnet --subnet-id subnet-a" ]
+  [ "${lines[1]}" == "delete-subnet --subnet-id subnet-b" ]
+  [ "${lines[2]}" == "detach-internet-gateway --internet-gateway-id igw-1 --vpc-id vpc-0abc" ]
+  [ "${lines[3]}" == "delete-internet-gateway --internet-gateway-id igw-1" ]
   [ "${lines[4]}" == "delete-vpc --vpc-id vpc-0abc" ]
 }
 
 @test "a default VPC with network interfaces is left alone, and it exits 65" {
   STUB_ENIS="2" run_isolated "${SCRIPT}" --no-color --profile p --region r --apply
   [ "${status}" -eq 65 ]
+  grep -q 'describe-network-interfaces --include-managed-resources' "${LOG}"
   [[ "${output}" == *"vpc-0abc has 2 network interface(s)"* ]]
   run ! grep -q 'delete-\|detach-' "${LOG}"
 }
