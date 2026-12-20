@@ -13,7 +13,7 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 - `contacts.tf`: the Billing, Operations and Security alternate contacts on every account; the management account's, set by hand in step 0.1, imported once in step 2.0.
 - `policies.tf`: the declarative policy for EC2, the AI services opt-out and the tag policy, attached to the Policy Staging OU first.
 - `scps.tf` and `rcps.tf`: the service control policies and the resource control policies, attached to the Policy Staging OU first, with the policy documents in `policies/`. Each document starts from AWS's example policies, and the comments in these files say where it differs.
-- `rollout.tf`: the policies' rollout beyond Policy Staging, in stages: first to one account in each real OU (and the management policies also to the management account), then the SCPs and RCPs to the OUs and the management policies to the root, then without the account attachments.
+- `rollout.tf`: the SCPs and RCPs on the real OUs, and the management policies on the root; a new or changed policy goes from Policy Staging to one account in each real OU, then to the OUs or the root, then off the accounts, as the file's comment says.
 - `identity-center.tf`: the operator's user, the permission sets and the account assignments.
 - `org.tfvars.example`: the variables that are kept out of Git. Copy it to `org.tfvars`, which Git ignores, and fill it in.
 
