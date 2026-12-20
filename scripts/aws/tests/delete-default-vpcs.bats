@@ -64,11 +64,11 @@ esac
   [[ "${output}" == *"--profile needs a value"* ]]
 }
 
-@test "by default it looks in the six member accounts' admin profiles in both Regions" {
+@test "by default it looks in all seven accounts' admin profiles in both Regions" {
   STUB_VPC="" run_isolated "${SCRIPT}" --no-color
   [ "${status}" -eq 0 ]
-  [ "$(grep -c 'describe-vpcs' "${LOG}")" -eq 12 ]
-  for profile in rl-backup-admin rl-logs-admin rl-onprem-admin rl-policytest-admin \
+  [ "$(grep -c 'describe-vpcs' "${LOG}")" -eq 14 ]
+  for profile in rl-mgmt-admin rl-backup-admin rl-logs-admin rl-onprem-admin rl-policytest-admin \
     rl-security-admin rl-shared-admin; do
     grep -q "^${profile} us-east-1 ec2 describe-vpcs" "${LOG}"
     grep -q "^${profile} us-west-2 ec2 describe-vpcs" "${LOG}"

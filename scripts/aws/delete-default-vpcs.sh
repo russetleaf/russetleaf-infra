@@ -5,9 +5,9 @@ set -Eeuo pipefail
 # delete-default-vpcs.sh
 #
 # Deletes the default VPC that AWS creates in every Region of every new account, in
-# each member account's us-east-1 and us-west-2 (Phase 1 step 2.0; AWS's startup
-# security baseline: default VPCs "introduce risk of unintended exposure of
-# resources"). For each account profile and Region it finds the VPC AWS marks as the
+# every account's us-east-1 and us-west-2, the management account included (Phase 1
+# step 2.0; AWS's startup security baseline: default VPCs "introduce risk of
+# unintended exposure of resources"). For each account profile and Region it finds the VPC AWS marks as the
 # default, refuses it if any network interface is in it (something is using it),
 # then detaches and deletes its internet gateways, deletes its subnets, and deletes
 # the VPC. Without --apply it only reports what it would delete.
@@ -30,7 +30,7 @@ function init_script() {
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   readonly SCRIPT_DIR
   readonly SCRIPT_NAME="${0##*/}"
-  readonly DEFAULT_PROFILES=(rl-backup-admin rl-logs-admin rl-onprem-admin
+  readonly DEFAULT_PROFILES=(rl-mgmt-admin rl-backup-admin rl-logs-admin rl-onprem-admin
     rl-policytest-admin rl-security-admin rl-shared-admin)
   readonly DEFAULT_REGIONS=(us-east-1 us-west-2)
 
@@ -121,9 +121,9 @@ Available options:
   -h|--help          Display help
   --apply            Delete; without it, report only
   --profile PROFILE  An AWS CLI profile to work in; repeat for more (default: the
-                     six member accounts' admin profiles, rl-backup-admin,
-                     rl-logs-admin, rl-onprem-admin, rl-policytest-admin,
-                     rl-security-admin and rl-shared-admin)
+                     seven accounts' admin profiles, rl-mgmt-admin,
+                     rl-backup-admin, rl-logs-admin, rl-onprem-admin,
+                     rl-policytest-admin, rl-security-admin and rl-shared-admin)
   --region REGION    A Region to work in; repeat for more (default: us-east-1 and
                      us-west-2)
   -n|--no-color      Turn off text colors (also off when NO_COLOR is set, or the
