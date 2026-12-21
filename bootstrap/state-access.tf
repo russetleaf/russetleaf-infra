@@ -55,10 +55,8 @@ resource "aws_iam_role_policy" "state_access_shared" {
   for_each = toset(["plan", "apply"])
 
   name   = "opentofu-state"
-  role   = "rl-shared-github-${each.key}"
+  role   = each.key == "plan" ? module.roles_shared.plan_role_name : module.roles_shared.apply_role_name
   policy = data.aws_iam_policy_document.state_access["shared"].json
-
-  depends_on = [module.roles_shared]
 }
 
 resource "aws_iam_role_policy" "state_access_onprem" {
@@ -66,10 +64,8 @@ resource "aws_iam_role_policy" "state_access_onprem" {
   for_each = toset(["plan", "apply"])
 
   name   = "opentofu-state"
-  role   = "rl-onprem-github-${each.key}"
+  role   = each.key == "plan" ? module.roles_onprem.plan_role_name : module.roles_onprem.apply_role_name
   policy = data.aws_iam_policy_document.state_access["onprem"].json
-
-  depends_on = [module.roles_onprem]
 }
 
 resource "aws_iam_role_policy" "state_access_security" {
@@ -77,10 +73,8 @@ resource "aws_iam_role_policy" "state_access_security" {
   for_each = toset(["plan", "apply"])
 
   name   = "opentofu-state"
-  role   = "rl-security-github-${each.key}"
+  role   = each.key == "plan" ? module.roles_security.plan_role_name : module.roles_security.apply_role_name
   policy = data.aws_iam_policy_document.state_access["security"].json
-
-  depends_on = [module.roles_security]
 }
 
 resource "aws_iam_role_policy" "state_access_logs" {
@@ -88,8 +82,6 @@ resource "aws_iam_role_policy" "state_access_logs" {
   for_each = toset(["plan", "apply"])
 
   name   = "opentofu-state"
-  role   = "rl-logs-github-${each.key}"
+  role   = each.key == "plan" ? module.roles_logs.plan_role_name : module.roles_logs.apply_role_name
   policy = data.aws_iam_policy_document.state_access["logs"].json
-
-  depends_on = [module.roles_logs]
 }

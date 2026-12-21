@@ -107,19 +107,16 @@ module "roles_policytest" {
 }
 
 locals {
-  # The plan and apply roles, which read state and the passphrase. Their ARNs come
-  # from the modules' outputs, so each policy that names a role waits for that role
-  # (KMS and S3 refuse a principal that does not exist yet) without waiting for the
-  # role's own policy, which names the key.
-  role_outputs = {
-    shared   = module.roles_shared
-    onprem   = module.roles_onprem
-    security = module.roles_security
-    logs     = module.roles_logs
-  }
+  # The plan and apply roles, which read state and the passphrase. Their ARNs are
+  # built from the account IDs, so the policies that name them are known at plan
+  # time and checked with Access Analyzer before the apply; each such policy
+  # depends on the role modules, since KMS and S3 refuse a principal that does not
+  # exist yet. The modules take nothing from this module's resources, so no cycle.
   state_roles = merge([for code in keys(local.state_keys) : {
-    "${code}-plan"  = { code = code, arn = local.role_outputs[code].plan_role_arn }
-    "${code}-apply" = { code = code, arn = local.role_outputs[code].apply_role_arn }
+    for kind in ["plan", "apply"] : "${code}-${kind}" => {
+      code = code
+      arn  = "arn:aws:iam::${var.account_ids[code]}:role/rl-${code}-github-${kind}"
+    }
   }]...)
   state_role_list = [for r in values(local.state_roles) : r.arn]
 }

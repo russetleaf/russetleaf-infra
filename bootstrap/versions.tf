@@ -6,7 +6,7 @@
 # lost bucket is rebuilt the same way, from local state.
 
 terraform {
-  # 1.11 or later: write-only arguments (the passphrase secret's value)
+  # The spec needs 1.11 or later (write-only arguments); the repo pins 1.13
   required_version = "~> 1.13.0"
 
   required_providers {

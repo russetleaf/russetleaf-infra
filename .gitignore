@@ -24,3 +24,7 @@ __pycache__/
 *.tfplan
 crash.log
 crash.*.log
+
+# Each backend's partial configuration (bootstrap README): the KMS key ARN holds an
+# account ID
+backend.hcl

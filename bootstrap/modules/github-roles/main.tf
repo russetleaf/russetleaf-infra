@@ -31,6 +31,14 @@ locals {
 
 }
 
+data "aws_caller_identity" "this" {}
+
+locals {
+  # Built from the account, so every trust policy is known at plan time and can be
+  # checked with Access Analyzer before the apply; depends_on keeps the order
+  provider_arn = "arn:aws:iam::${data.aws_caller_identity.this.account_id}:oidc-provider/${local.token}"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://${local.token}"
   client_id_list = ["sts.amazonaws.com"]
@@ -40,6 +48,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 # --- Trust policies ---
 
 data "aws_iam_policy_document" "trust_plan" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
   count = var.plan_and_apply ? 1 : 0
 
   # Pull requests (a job that references no environment)
@@ -48,7 +57,7 @@ data "aws_iam_policy_document" "trust_plan" {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.provider_arn]
     }
     dynamic "condition" {
       for_each = merge(local.common, { "${local.token}:sub" = local.sub_pull_request })
@@ -66,7 +75,7 @@ data "aws_iam_policy_document" "trust_plan" {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.provider_arn]
     }
     dynamic "condition" {
       for_each = merge(local.common, {
@@ -83,6 +92,7 @@ data "aws_iam_policy_document" "trust_plan" {
 }
 
 data "aws_iam_policy_document" "trust_apply" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
   count = var.plan_and_apply ? 1 : 0
 
   # Only jobs in the protected apply environment (a required reviewer, main only)
@@ -91,7 +101,7 @@ data "aws_iam_policy_document" "trust_apply" {
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.provider_arn]
     }
     dynamic "condition" {
       for_each = merge(local.common, { "${local.token}:sub" = local.sub_apply })
@@ -105,13 +115,14 @@ data "aws_iam_policy_document" "trust_apply" {
 }
 
 data "aws_iam_policy_document" "trust_audit" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
   # Prowler on main (step 7.5), by its workflow name only
   statement {
     sid     = "ProwlerOnMain"
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [local.provider_arn]
     }
     dynamic "condition" {
       for_each = merge(local.common, {
@@ -136,6 +147,8 @@ resource "aws_iam_role" "plan" {
   description          = "OpenTofu plans from GitHub Actions: pull requests, and the opentofu-drift workflow on main (read-only)"
   assume_role_policy   = data.aws_iam_policy_document.trust_plan[0].json
   max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
 }
 
 resource "aws_iam_role_policy_attachment" "plan_read_only" {
@@ -153,6 +166,8 @@ resource "aws_iam_role" "apply" {
   description          = "OpenTofu applies from GitHub Actions, only in the apply environment; each environment adds its own permissions (step 2.3 and later)"
   assume_role_policy   = data.aws_iam_policy_document.trust_apply[0].json
   max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
 }
 
 
@@ -161,14 +176,17 @@ resource "aws_iam_role" "audit" {
   description          = "Prowler from GitHub Actions: the prowler workflow on main (read-only)"
   assume_role_policy   = data.aws_iam_policy_document.trust_audit.json
   max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
 }
 
 resource "aws_iam_role_policy_attachment" "audit" {
-  for_each = toset([
-    "arn:aws:iam::aws:policy/SecurityAudit",
-    "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
-    aws_iam_policy.prowler_additions.arn,
-  ])
+  # Fixed keys: the Prowler policy's ARN is only known after it is created
+  for_each = {
+    security_audit    = "arn:aws:iam::aws:policy/SecurityAudit"
+    view_only         = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+    prowler_additions = aws_iam_policy.prowler_additions.arn
+  }
 
   role       = aws_iam_role.audit.name
   policy_arn = each.value

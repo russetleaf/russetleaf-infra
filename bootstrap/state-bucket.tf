@@ -62,6 +62,8 @@ resource "aws_kms_key" "state" {
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.state_key.json
 
+  depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
+
   lifecycle {
     prevent_destroy = true
   }
@@ -144,6 +146,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
       noncurrent_days = 90
     }
 
+    # Each deleted .tflock leaves a delete marker; remove them once nothing is under them
+    expiration {
+      expired_object_delete_marker = true
+    }
+
     abort_incomplete_multipart_upload {
       days_after_initiation = 7
     }
@@ -210,17 +217,24 @@ data "aws_iam_policy_document" "state_bucket" {
     }
   }
 
-  # A same-account role's IAM policy (ReadOnlyAccess) would otherwise read every key
+  # A same-account role's IAM policy (ReadOnlyAccess: s3:Get*) would otherwise read
+  # every key, including old versions. Matched on aws:PrincipalArn, which IAM does
+  # not convert to a role ID, so the Deny still applies to a recreated role.
   dynamic "statement" {
     for_each = local.role_state_objects
     content {
       sid           = "OnlyOwnState${replace(title(replace(statement.key, "-", " ")), " ", "")}"
       effect        = "Deny"
-      actions       = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+      actions       = ["s3:GetObject*", "s3:PutObject*", "s3:DeleteObject*"]
       not_resources = statement.value.objects
       principals {
-        type        = "AWS"
-        identifiers = [statement.value.arn]
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [statement.value.arn]
       }
     }
   }
@@ -232,5 +246,8 @@ resource "aws_s3_bucket_policy" "state" {
   bucket = aws_s3_bucket.state.id
   policy = data.aws_iam_policy_document.state_bucket.json
 
-  depends_on = [aws_s3_bucket_public_access_block.state]
+  depends_on = [
+    aws_s3_bucket_public_access_block.state,
+    module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs,
+  ]
 }

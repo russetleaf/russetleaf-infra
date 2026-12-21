@@ -76,6 +76,8 @@ resource "aws_kms_key" "passphrase" {
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.passphrase_key.json
 
+  depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
+
   lifecycle {
     prevent_destroy = true
   }
@@ -145,6 +147,9 @@ data "aws_iam_policy_document" "passphrase_secret" {
 resource "aws_secretsmanager_secret_policy" "passphrase" {
   provider = aws.shared
 
-  secret_arn = aws_secretsmanager_secret.passphrase.arn
-  policy     = data.aws_iam_policy_document.passphrase_secret.json
+  secret_arn          = aws_secretsmanager_secret.passphrase.arn
+  policy              = data.aws_iam_policy_document.passphrase_secret.json
+  block_public_policy = true
+
+  depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
 }
