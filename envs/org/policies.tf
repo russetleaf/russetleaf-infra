@@ -2,7 +2,7 @@
 # for EC2, the AI services opt-out and the tag policy. Unlike SCPs and RCPs, these
 # apply to the management account too when attached to the root, so they are
 # attached to the Policy Staging OU first and tested in the policy test account, as
-# the SCPs and RCPs are. The chat applications policy follows in step 2.0b, once
+# the SCPs and RCPs are. The chat applications policy follows in step 2.1b, once
 # Amazon Q Developer in chat applications is connected to the Slack workspace and
 # the workspace's ID can be read from its console.
 
