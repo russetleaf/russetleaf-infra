@@ -32,7 +32,7 @@ locals {
     # CloudTrail, GuardDuty, Config, Security Hub and Access Analyzer: AWS's five
     # examples, CloudTrail's widened from one trail to all; the operator's admin and
     # break-glass sessions are the privileged roles the examples except, as they
-    # set the services up (step 2.0b)
+    # set the services up (step 2.1b)
     protect_security_services = {
       name        = "ProtectSecurityServices"
       description = "Denies disabling or changing CloudTrail, GuardDuty, Config, Security Hub and Access Analyzer"

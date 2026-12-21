@@ -2,14 +2,14 @@
 # "The Security Tooling account serves as the administrator account for security
 # services that are managed in an administrator/member structure"). Registration only:
 # the services themselves (the organization trail, Config's aggregator and rules,
-# Access Analyzer's analyzers) are set up from Security Tooling in step 2.0b.
+# Access Analyzer's analyzers) are set up from Security Tooling in step 2.1b.
 #
-# GuardDuty and Security Hub CSPM are registered in step 2.0b instead (decision log,
+# GuardDuty and Security Hub CSPM are registered in step 2.1b instead (decision log,
 # 2026-12-19): their registration APIs also switch the service on in the delegated
 # administrator account ("It also enables Security Hub CSPM in the current AWS Region
 # for the delegated administrator account"; for GuardDuty, "GuardDuty gets enabled
 # automatically only in the current AWS Region"), which would start them with AWS's
-# defaults before step 2.0b configures them.
+# defaults before step 2.1b configures them.
 #
 # Each registration needs its service's trusted access first (organization.tf):
 # "You attempted to register a delegated administrator before you enabled service
@@ -34,7 +34,7 @@ resource "aws_cloudtrail_organization_delegated_admin_account" "security_tooling
 # conformance packs across the Organization, config.amazonaws.com for the aggregator.
 # Access Analyzer: "you must use AWS Organizations APIs to ... register the member
 # account as a delegated administrator". Neither creates a recorder or an analyzer,
-# so neither costs anything until step 2.0b.
+# so neither costs anything until step 2.1b.
 resource "aws_organizations_delegated_administrator" "security_tooling" {
   for_each = toset([
     "access-analyzer.amazonaws.com",
