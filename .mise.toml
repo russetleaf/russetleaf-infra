@@ -11,5 +11,5 @@ talosctl = "1.14.7"
 kubectl = "1.37.4"
 # OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
 # IAM Identity Center (aws configure sso, aws sso login)
-opentofu = "1.13.11"
+opentofu = "1.13.12"
 awscli = "2.43.7"
