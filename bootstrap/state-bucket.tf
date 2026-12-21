@@ -17,7 +17,11 @@ data "aws_caller_identity" "shared" {
 }
 
 locals {
-  shared_root = "arn:aws:iam::${data.aws_caller_identity.shared.account_id}:root"
+  # Built from the suffix, which is applied first, so the bucket policy and the
+  # roles' state policies are known at plan time for Access Analyzer
+  state_bucket_name = "rl-org-opentofu-state-${random_string.state_suffix.result}"
+  state_bucket_arn  = "arn:aws:s3:::${local.state_bucket_name}"
+  shared_root       = "arn:aws:iam::${data.aws_caller_identity.shared.account_id}:root"
   # Identity Center's roles; no Region segment, as the identity source is in us-east-1
   sso_role_arn = "arn:aws:iam::${data.aws_caller_identity.shared.account_id}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO"
 }
@@ -25,6 +29,7 @@ locals {
 # --- The bucket's key ---
 
 data "aws_iam_policy_document" "state_key" {
+  provider = aws.shared
   # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
   # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
   # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
@@ -84,7 +89,7 @@ resource "aws_s3_bucket" "state" {
   # checkov:skip=CKV2_AWS_62:Nothing acts on object events; the trail's data events record every access (step 2.1b)
   provider = aws.shared
 
-  bucket = "rl-org-opentofu-state-${random_string.state_suffix.result}"
+  bucket = local.state_bucket_name
 
   lifecycle {
     prevent_destroy = true
@@ -167,21 +172,22 @@ locals {
     for name, r in local.state_roles : name => {
       arn = r.arn
       objects = flatten([for key in local.state_keys[r.code] : [
-        "${aws_s3_bucket.state.arn}/${key}",
-        "${aws_s3_bucket.state.arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
+        "${local.state_bucket_arn}/${key}",
+        "${local.state_bucket_arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
       ]])
     }
   }
 }
 
 data "aws_iam_policy_document" "state_bucket" {
+  provider = aws.shared
   statement {
     sid     = "DenyInsecureTransport"
     effect  = "Deny"
     actions = ["s3:*"]
     resources = [
-      aws_s3_bucket.state.arn,
-      "${aws_s3_bucket.state.arn}/*",
+      local.state_bucket_arn,
+      "${local.state_bucket_arn}/*",
     ]
     principals {
       type        = "*"
@@ -197,7 +203,7 @@ data "aws_iam_policy_document" "state_bucket" {
   statement {
     sid       = "CiRolesList"
     actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.state.arn]
+    resources = [local.state_bucket_arn]
     principals {
       type        = "AWS"
       identifiers = local.state_role_list

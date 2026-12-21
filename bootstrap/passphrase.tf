@@ -16,6 +16,7 @@ locals {
 # --- The secret's key ---
 
 data "aws_iam_policy_document" "passphrase_key" {
+  provider = aws.shared
   # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
   # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
   # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
@@ -117,6 +118,7 @@ resource "aws_secretsmanager_secret_version" "passphrase" {
 # denies the passphrase to every principal but the CI roles and the operator's
 # admin and break-glass sessions
 data "aws_iam_policy_document" "passphrase_secret" {
+  provider = aws.shared
   statement {
     sid       = "CiRoles"
     actions   = ["secretsmanager:GetSecretValue"]

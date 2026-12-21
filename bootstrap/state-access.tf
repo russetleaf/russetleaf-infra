@@ -5,19 +5,20 @@
 
 data "aws_iam_policy_document" "state_access" {
   for_each = local.state_keys
+  provider = aws.shared
 
   statement {
     sid       = "ListStateBucket"
     actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.state.arn]
+    resources = [local.state_bucket_arn]
   }
 
   statement {
     sid     = "OwnStateObjects"
     actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = flatten([for key in each.value : [
-      "${aws_s3_bucket.state.arn}/${key}",
-      "${aws_s3_bucket.state.arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
+      "${local.state_bucket_arn}/${key}",
+      "${local.state_bucket_arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
     ]])
   }
 
@@ -33,9 +34,10 @@ data "aws_iam_policy_document" "state_access" {
   }
 
   statement {
-    sid       = "StatePassphrase"
-    actions   = ["secretsmanager:GetSecretValue"]
-    resources = [aws_secretsmanager_secret.passphrase.arn]
+    sid     = "StatePassphrase"
+    actions = ["secretsmanager:GetSecretValue"]
+    # The secret's ARN ends in six random characters; AWS's documented wildcard for them
+    resources = ["arn:aws:secretsmanager:us-east-1:${var.account_ids["shared"]}:secret:rl/org/opentofu/state-passphrase-??????"]
   }
 
   statement {

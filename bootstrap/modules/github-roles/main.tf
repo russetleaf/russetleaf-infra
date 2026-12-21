@@ -104,7 +104,12 @@ data "aws_iam_policy_document" "trust_apply" {
       identifiers = [local.provider_arn]
     }
     dynamic "condition" {
-      for_each = merge(local.common, { "${local.token}:sub" = local.sub_apply })
+      # The environment's own rule allows only main; ref checks it here too, as Access
+      # Analyzer recommends when the sub names no branch
+      for_each = merge(local.common, {
+        "${local.token}:sub" = local.sub_apply
+        "${local.token}:ref" = "refs/heads/main"
+      })
       content {
         test     = "StringEquals"
         variable = condition.key
