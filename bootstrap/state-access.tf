@@ -1,0 +1,95 @@
+# The plan and apply roles' own half of their access to state and the passphrase
+# (Phase 1 step 2.1 spec): the bucket policy, the bucket's key policy and the
+# secret's and its key's policies are the other half, as cross-account access
+# requires. One policy per account, since each account has its own provider.
+
+data "aws_iam_policy_document" "state_access" {
+  for_each = local.state_keys
+
+  statement {
+    sid       = "ListStateBucket"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.state.arn]
+  }
+
+  statement {
+    sid     = "OwnStateObjects"
+    actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = flatten([for key in each.value : [
+      "${aws_s3_bucket.state.arn}/${key}",
+      "${aws_s3_bucket.state.arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
+    ]])
+  }
+
+  statement {
+    sid       = "StateKey"
+    actions   = ["kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey"]
+    resources = [aws_kms_key.state.arn]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["s3.us-east-1.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid       = "StatePassphrase"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.passphrase.arn]
+  }
+
+  statement {
+    sid       = "StatePassphraseKey"
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.passphrase.arn]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["secretsmanager.us-east-1.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "state_access_shared" {
+  provider = aws.shared
+  for_each = toset(["plan", "apply"])
+
+  name   = "opentofu-state"
+  role   = "rl-shared-github-${each.key}"
+  policy = data.aws_iam_policy_document.state_access["shared"].json
+
+  depends_on = [module.roles_shared]
+}
+
+resource "aws_iam_role_policy" "state_access_onprem" {
+  provider = aws.onprem
+  for_each = toset(["plan", "apply"])
+
+  name   = "opentofu-state"
+  role   = "rl-onprem-github-${each.key}"
+  policy = data.aws_iam_policy_document.state_access["onprem"].json
+
+  depends_on = [module.roles_onprem]
+}
+
+resource "aws_iam_role_policy" "state_access_security" {
+  provider = aws.security
+  for_each = toset(["plan", "apply"])
+
+  name   = "opentofu-state"
+  role   = "rl-security-github-${each.key}"
+  policy = data.aws_iam_policy_document.state_access["security"].json
+
+  depends_on = [module.roles_security]
+}
+
+resource "aws_iam_role_policy" "state_access_logs" {
+  provider = aws.logs
+  for_each = toset(["plan", "apply"])
+
+  name   = "opentofu-state"
+  role   = "rl-logs-github-${each.key}"
+  policy = data.aws_iam_policy_document.state_access["logs"].json
+
+  depends_on = [module.roles_logs]
+}
