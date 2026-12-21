@@ -1,0 +1,57 @@
+name: prowler
+
+# Phase 1 step 2.1 acceptance test (spec, "Acceptance criteria"), temporary: removed
+# with oidc-claims.yml once the tests pass. It reads only; account IDs come from the
+# repository's Actions secrets, so they are masked in the public logs.
+# Its name is the workflow claim rl-backup-github-audit trusts on main; step 2.4's real prowler
+# workflow replaces it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assume:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: rl-org-opentofu-state-967fm1k3
+      ROLE: ${{ secrets.AWS_ROLE_AUDIT_BACKUP }}
+    steps:
+      - name: Assume the audit role
+        run: |
+          set -euo pipefail
+          # GitHub's OIDC token for AWS, masked, in a file for the AWS CLI
+          token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r .value)"
+          echo "::add-mask::${token}"
+          printf '%s' "${token}" > "${RUNNER_TEMP}/token"
+          # assume <role ARN>: the role's credentials in this shell, or a non-zero status
+          assume() {
+            local out
+            out="$(aws sts assume-role-with-web-identity --role-arn "$1" \
+              --role-session-name "acceptance-${GITHUB_RUN_ID}" \
+              --web-identity-token "file://${RUNNER_TEMP}/token" --duration-seconds 900 \
+              --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)" || return 1
+            read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<<"${out}"
+            echo "::add-mask::${AWS_SECRET_ACCESS_KEY}"
+            echo "::add-mask::${AWS_SESSION_TOKEN}"
+            export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          }
+          # refused <role ARN>: passes only if AWS refuses the role to this token
+          refused() {
+            if (assume "$1") 2> "${RUNNER_TEMP}/err"; then
+              echo "FAIL: $2 was assumed"; return 1
+            fi
+            grep -q 'AccessDenied' "${RUNNER_TEMP}/err"
+            echo "PASS: $2 refused (AccessDenied)"
+          }
+
+          assume "${ROLE}"
+          arn="$(aws sts get-caller-identity --query Arn --output text)"
+          [[ "${arn}" == *":assumed-role/rl-backup-github-audit/"* ]]
+          echo "PASS: workflow prowler on main assumes rl-backup-github-audit"
