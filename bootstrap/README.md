@@ -15,16 +15,31 @@ What every other root module needs before it can run on the S3 backend or from G
 
 ## State
 
-The first apply uses local, encrypted state. The state then moves into the bucket it created, under the key `bootstrap/terraform.tfstate` (`tofu init -migrate-state`), and the local copy is deleted once a plan from the bucket shows no changes. If the bucket is ever lost, this module is applied again from local state, as the first time.
+The first apply used local, encrypted state. The state then moved into the bucket it created, under the key `bootstrap/terraform.tfstate` (`tofu init -migrate-state`), and the local copy was deleted once a plan from the bucket showed no changes. If the bucket is ever lost, this module is applied again from local state, as the first time: without the `backend` block, with import blocks for what still exists, then migrated again.
+
+Each folder on the S3 backend (this one, `envs/org` and `envs/onprem`) needs two things on the workstation, once per clone, before `tofu init`:
+
+- `backend.hcl`, ignored by Git since the key's ARN holds an account ID: the backend's `kms_key_id`, the state key's ARN.
+- `.envrc`, in Git, loaded by direnv once allowed: it gives `tofu init` the backend's profile, `rl-shared-admin`, and `backend.hcl` (`TF_CLI_ARGS_init`), and reads the state passphrase from Secrets Manager into `TF_VAR_state_passphrase`, without showing it. direnv removes both when the terminal leaves the folder.
+
+In the folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired):
+
+```bash
+aws kms describe-key --profile rl-shared-admin \
+  --key-id alias/rl-org-opentofu-state --query KeyMetadata.Arn \
+  --output text | sed 's/.*/kms_key_id = "&"/' > backend.hcl
+direnv allow .
+tofu init
+```
+
+Expected: direnv prints `export +TF_CLI_ARGS_init +TF_VAR_state_passphrase`, and `tofu init` ends `OpenTofu has been successfully initialized!`. CI reaches the bucket with its own OIDC roles instead (step 2.4).
 
 ## Running it
 
-Setup guides and the step's hand-off give the exact commands. In short, in a terminal in this folder, with the CLI signed in, Bitwarden unlocked on its own, and the passphrase read into the terminal without showing it:
+Setup guides and the step's hand-off give the exact commands. In short, in a terminal in this folder, set up as above, with the CLI signed in:
 
 ```bash
-export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
-tofu init
 tofu plan -var-file=bootstrap.tfvars -out=bootstrap.tfplan
 ```
 
-Review the plan, then apply that saved plan (`tofu apply bootstrap.tfplan`), delete it, lock Bitwarden and unset the variable.
+Review the plan, then apply that saved plan (`tofu apply bootstrap.tfplan`) and delete it.

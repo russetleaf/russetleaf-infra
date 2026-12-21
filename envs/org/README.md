@@ -19,23 +19,14 @@ The Organization, its accounts and IAM Identity Center, managed from the managem
 
 ## State
 
-The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git. OpenTofu refuses to write it, or a saved plan, unencrypted (`enforced = true`). If it is lost before step 2.1, the resources are imported again: restore `imports.tf` from the pull request that first imported them, russetleaf-infra #12 (`git fetch origin pull/12/head`, then `git show e269374:envs/org/imports.tf > imports.tf`), a file of import blocks that look up every ID, for what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console; add the consolidated budget's import block from russetleaf-infra #17 (`git show 7683706:envs/org/budgets.tf`, the `import` block at its top), the Cost Anomaly Detection import blocks from russetleaf-infra #18's description (their ARNs from `aws ce get-anomaly-monitors` and `aws ce get-anomaly-subscriptions`), and import blocks for anything created since, plan and apply, then delete the file again.
+The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-services, under the key `envs/org/terraform.tfstate`, with the backend set up on the workstation as the [bootstrap README](../../bootstrap/README.md#state) describes (`backend.hcl` and `.envrc`); the management-account provider keeps its own profile. OpenTofu refuses to write the state, or a saved plan, unencrypted (`enforced = true`). The bucket is versioned, so a damaged state is restored from an earlier version. If the state is ever lost altogether, the resources are imported again: restore `imports.tf` from the pull request that first imported them, russetleaf-infra #12 (`git fetch origin pull/12/head`, then `git show e269374:envs/org/imports.tf > imports.tf`), a file of import blocks that look up every ID, for what Part 2 of the [AWS management account setup guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/aws-management-account/) made in the console; add the consolidated budget's import block from russetleaf-infra #17 (`git show 7683706:envs/org/budgets.tf`, the `import` block at its top), the Cost Anomaly Detection import blocks from russetleaf-infra #18's description (their ARNs from `aws ce get-anomaly-monitors` and `aws ce get-anomaly-subscriptions`), and import blocks for anything created since, plan and apply, then delete the file again.
 
 ## Running it
 
-In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired). Point the Bitwarden CLI at the project's account and unlock it first, on its own, since it asks for the master password:
+In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired) and the backend set up once ([bootstrap README](../../bootstrap/README.md#state)), so that direnv has set the passphrase:
 
 ```bash
-export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
-export BW_SESSION="$(bw unlock --raw)"
-```
-
-Then set the profile and the passphrase, without showing it:
-
-```bash
-bw sync
 export AWS_PROFILE=rl-mgmt-admin
-export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
 tofu init
 tofu plan -var-file=org.tfvars -out=org.tfplan
 ```

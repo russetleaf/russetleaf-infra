@@ -16,7 +16,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 
 ## State
 
-The state is **local** and encrypted until step 2.1 moves it to the S3 backend: `terraform.tfstate` in this folder, ignored by Git, with the same passphrase as `envs/org`. It holds the cluster's CA keys. The machine secrets are generated with `talosctl`, stored in Bitwarden as `rl-onprem - Talos secrets bundle, part <n> of <total>` (a Bitwarden note holds at most 10,000 encrypted characters, and the bundle is about 9,000 plain ones), and imported, so that Bitwarden holds the bundle itself. If the state is lost, the bundle is imported again (Part 2, from the step that reads it back).
+The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-services, under the key `envs/onprem/terraform.tfstate`, encrypted with the same passphrase as `envs/org`, with the backend set up on the workstation as the [bootstrap README](../../bootstrap/README.md#state) describes (`backend.hcl` and `.envrc`, which also sets the passphrase). It holds the cluster's CA keys. The machine secrets are generated with `talosctl`, stored in Bitwarden as `rl-onprem - Talos secrets bundle, part <n> of <total>` (a Bitwarden note holds at most 10,000 encrypted characters, and the bundle is about 9,000 plain ones), and imported, so that Bitwarden holds the bundle itself. If the state is lost, the bundle is imported again (Part 2, from the step that reads it back).
 
 ## Running it
 
@@ -37,11 +37,10 @@ export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
 export BW_SESSION="$(bw unlock --raw)"
 ```
 
-Then the passphrase, the Cloudflare token, the Cloudflare account's ID and the operator's address, without showing them:
+Then the Cloudflare token, the Cloudflare account's ID and the operator's address, without showing them (direnv has set the passphrase):
 
 ```bash
 bw sync
-export TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - state passphrase')"
 cf_item='Cloudflare russetleaf - rl-onprem-opentofu API token'
 export CLOUDFLARE_API_TOKEN="$(bw get password "${cf_item}")"
 export TF_VAR_cloudflare_account_id="$(bw get item "${cf_item}" | jq -r '.fields[]? | select(.name == "Account ID") | .value')"
