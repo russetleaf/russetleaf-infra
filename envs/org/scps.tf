@@ -38,6 +38,18 @@ locals {
       description = "Denies disabling or changing CloudTrail, GuardDuty, Config, Security Hub and Access Analyzer"
       file        = "scp-protect-security-services.json"
     }
+    # Log Archive's buckets (step 2.1b spec, decision 1): no bypass of the trail
+    # bucket's governance-mode retention, no deleted object versions, and no change to
+    # the buckets' Object Lock, lifecycle, policy, versioning, encryption, Block Public
+    # Access or access logging, nor their deletion, by anyone but Log Archive's apply
+    # role (step 2.4). The bucket names carry random suffixes from envs/security, so
+    # they are matched by prefix. Until step 2.4, a change to these buckets from the
+    # workstation means detaching this SCP from the management account first.
+    protect_log_archive_buckets = {
+      name        = "ProtectLogArchiveBuckets"
+      description = "Denies deleting log versions or changing Log Archive's buckets, except to its apply role"
+      file        = "scp-protect-log-archive-buckets.json"
+    }
     # us-east-1 and us-west-2 only; AWS's list of global services, less config:* and
     # kms:* (regional services here), and no privileged-role exception; Regions
     # cannot be enabled or disabled
