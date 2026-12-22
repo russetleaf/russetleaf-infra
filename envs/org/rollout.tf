@@ -23,8 +23,13 @@ locals {
     workloads      = aws_organizations_organizational_unit.this["workloads"].id
   }
 
+  # SCPs still being tried on Policy Staging, kept off the real OUs until their rollout:
+  # ProtectLogArchiveBuckets waits for the trail bucket's Object Lock retention, which
+  # it would otherwise deny (step 2.1b)
+  scps_in_policy_staging_only = ["protect_log_archive_buckets"]
+
   rollout_ou_scps = {
-    for pair in setproduct(keys(local.policy_staging_scps), keys(local.rollout_ous)) :
+    for pair in setproduct(setsubtract(keys(local.policy_staging_scps), local.scps_in_policy_staging_only), keys(local.rollout_ous)) :
     "${pair[0]}/${pair[1]}" => {
       policy_id = local.policy_staging_scps[pair[0]]
       target_id = local.rollout_ous[pair[1]]
