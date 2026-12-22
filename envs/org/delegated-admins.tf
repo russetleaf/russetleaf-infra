@@ -4,12 +4,11 @@
 # the services themselves (the organization trail, Config's aggregator and rules,
 # Access Analyzer's analyzers) are set up from Security Tooling in step 2.1b.
 #
-# GuardDuty and Security Hub CSPM are registered in step 2.1b instead (decision log,
-# 2026-12-19): their registration APIs also switch the service on in the delegated
-# administrator account ("It also enables Security Hub CSPM in the current AWS Region
-# for the delegated administrator account"; for GuardDuty, "GuardDuty gets enabled
-# automatically only in the current AWS Region"), which would start them with AWS's
-# defaults before step 2.1b configures them.
+# GuardDuty and Security Hub CSPM are registered in step 2.1b (decision log,
+# 2026-12-19), at the end of this file: their registration APIs also switch the service
+# on in the delegated administrator account ("It also enables Security Hub CSPM in the
+# current AWS Region for the delegated administrator account"; for GuardDuty,
+# "GuardDuty gets enabled automatically only in the current AWS Region").
 #
 # Each registration needs its service's trusted access first (organization.tf):
 # "You attempted to register a delegated administrator before you enabled service
@@ -44,6 +43,38 @@ resource "aws_organizations_delegated_administrator" "security_tooling" {
 
   account_id        = local.security_tooling_id
   service_principal = each.key
+
+  depends_on = [aws_organizations_organization.this]
+}
+
+# --- Step 2.1b: GuardDuty and Security Hub CSPM, in both Regions ---
+#
+# Each service's own API, from the management account, one Region at a time:
+# "The following AWS CLI command designates a delegated GuardDuty administrator account
+# for your current Region only", and Security Hub CSPM "sets the delegated
+# administrator in the current AWS Region only". Security Hub CSPM must be designated
+# through its own API: "Designating the delegated Security Hub CSPM administrator with
+# Organizations APIs doesn't reflect in Security Hub CSPM." Both also enable their
+# service's trusted access, which organization.tf lists so it is not removed again.
+
+locals {
+  security_regions = toset(["us-east-1", "us-west-2"])
+}
+
+resource "aws_guardduty_organization_admin_account" "security_tooling" {
+  for_each = local.security_regions
+
+  region           = each.key
+  admin_account_id = local.security_tooling_id
+
+  depends_on = [aws_organizations_organization.this]
+}
+
+resource "aws_securityhub_organization_admin_account" "security_tooling" {
+  for_each = local.security_regions
+
+  region           = each.key
+  admin_account_id = local.security_tooling_id
 
   depends_on = [aws_organizations_organization.this]
 }

@@ -14,7 +14,9 @@ resource "aws_organizations_organization" "this" {
     "config-multiaccountsetup.amazonaws.com", # delegated administrator
     "config.amazonaws.com",                   # delegated administrator
     "ec2.amazonaws.com",                      # declarative policies for EC2
+    "guardduty.amazonaws.com",                # delegated administrator (step 2.1b)
     "iam.amazonaws.com",                      # centralized root access for member accounts
+    "securityhub.amazonaws.com",              # delegated administrator (step 2.1b)
     "sso.amazonaws.com",
     "tagpolicies.tag.amazonaws.com", # organization-wide tag compliance reports
   ]
