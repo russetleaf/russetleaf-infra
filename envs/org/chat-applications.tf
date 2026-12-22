@@ -24,3 +24,13 @@ resource "aws_organizations_policy_attachment" "chat_applications_policy_staging
   policy_id = aws_organizations_policy.chat_applications[0].id
   target_id = aws_organizations_organizational_unit.this["policy_staging"].id
 }
+
+# Rollout, stage 1 of 3: Security Tooling, the only account with channel
+# configurations, so the trial shows whether the policy leaves them working; then the
+# root (stage 2), then this attachment removed (stage 3)
+resource "aws_organizations_policy_attachment" "chat_applications_trial" {
+  count = var.slack_team_id != "" ? 1 : 0
+
+  policy_id = aws_organizations_policy.chat_applications[0].id
+  target_id = aws_organizations_account.this["russetleaf-security-tooling"].id
+}
