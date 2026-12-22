@@ -1,0 +1,124 @@
+{
+  "guardduty": {
+    "enablement": {
+      "us-east-1": {
+        "foundational": {
+          "status": {
+            "@@assign": "enabled"
+          }
+        },
+        "s3_data_events": {
+          "status": {
+            "@@assign": "enabled"
+          }
+        },
+        "eks_audit_logs": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "ebs_malware_protection": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "rds_login_events": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "lambda_network_logs": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "runtime_monitoring": {
+          "status": {
+            "@@assign": "disabled"
+          },
+          "additional_configuration": {
+            "eks_addon_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            },
+            "ec2_agent_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            },
+            "ecs_fargate_agent_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            }
+          }
+        },
+        "ai_protection": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        }
+      },
+      "us-west-2": {
+        "foundational": {
+          "status": {
+            "@@assign": "enabled"
+          }
+        },
+        "s3_data_events": {
+          "status": {
+            "@@assign": "enabled"
+          }
+        },
+        "eks_audit_logs": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "ebs_malware_protection": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "rds_login_events": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "lambda_network_logs": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        },
+        "runtime_monitoring": {
+          "status": {
+            "@@assign": "disabled"
+          },
+          "additional_configuration": {
+            "eks_addon_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            },
+            "ec2_agent_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            },
+            "ecs_fargate_agent_management": {
+              "status": {
+                "@@assign": "disabled"
+              }
+            }
+          }
+        },
+        "ai_protection": {
+          "status": {
+            "@@assign": "disabled"
+          }
+        }
+      }
+    }
+  }
+}

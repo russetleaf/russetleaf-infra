@@ -1,0 +1,93 @@
+{
+  "securityhub_cspm": {
+    "cspm_enablement": {
+      "enable_in_regions": {
+        "@@assign": [
+          "us-east-1",
+          "us-west-2"
+        ]
+      },
+      "disable_in_regions": {
+        "@@assign": []
+      }
+    },
+    "cspm_standards_controls": {
+      "default": {
+        "enabled_standards": {
+          "@@assign": [
+            "aws-foundational-security-best-practices/v/1.0.0",
+            "cis-aws-foundations-benchmark/v/5.0.0"
+          ]
+        },
+        "controls_configuration": {
+          "default_control_association_status": {
+            "@@assign": "ENABLED"
+          },
+          "disabled_controls": {
+            "@@assign": [
+              "S3.20",
+              "S3.22",
+              "S3.23",
+              "CloudTrail.5",
+              "IAM.7",
+              "IAM.15",
+              "IAM.16",
+              "Inspector.1",
+              "Inspector.2",
+              "Inspector.3",
+              "Inspector.4",
+              "Macie.1",
+              "SecretsManager.1"
+            ]
+          }
+        }
+      },
+      "us-west-2": {
+        "enabled_standards": {
+          "@@assign": [
+            "aws-foundational-security-best-practices/v/1.0.0",
+            "cis-aws-foundations-benchmark/v/5.0.0"
+          ]
+        },
+        "controls_configuration": {
+          "default_control_association_status": {
+            "@@assign": "ENABLED"
+          },
+          "disabled_controls": {
+            "@@assign": [
+              "S3.20",
+              "S3.22",
+              "S3.23",
+              "Account.1",
+              "IAM.1",
+              "IAM.2",
+              "IAM.3",
+              "IAM.4",
+              "IAM.5",
+              "IAM.6",
+              "IAM.7",
+              "IAM.8",
+              "IAM.9",
+              "IAM.15",
+              "IAM.16",
+              "IAM.18",
+              "IAM.21",
+              "IAM.22",
+              "IAM.26",
+              "IAM.27",
+              "KMS.1",
+              "KMS.2",
+              "CloudTrail.5",
+              "Inspector.1",
+              "Inspector.2",
+              "Inspector.3",
+              "Inspector.4",
+              "Macie.1",
+              "SecretsManager.1"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

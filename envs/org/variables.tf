@@ -77,3 +77,9 @@ variable "account_emails" {
     error_message = "Each root email is a plain lower-case address."
   }
 }
+
+variable "slack_team_id" {
+  description = "The Slack workspace's ID (T…), the only one the chat applications policy allows; empty until the workspace is authorized for Amazon Q Developer (step 2.1b), and the policy is created only once it is set."
+  type        = string
+  default     = ""
+}

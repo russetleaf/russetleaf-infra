@@ -23,8 +23,13 @@ locals {
     workloads      = aws_organizations_organizational_unit.this["workloads"].id
   }
 
+  # SCPs still being tried on Policy Staging, kept off the real OUs until their rollout
+  # (ProtectLogArchiveBuckets waited here for the trail bucket's Object Lock retention,
+  # step 2.1b)
+  scps_in_policy_staging_only = []
+
   rollout_ou_scps = {
-    for pair in setproduct(keys(local.policy_staging_scps), keys(local.rollout_ous)) :
+    for pair in setproduct(setsubtract(keys(local.policy_staging_scps), local.scps_in_policy_staging_only), keys(local.rollout_ous)) :
     "${pair[0]}/${pair[1]}" => {
       policy_id = local.policy_staging_scps[pair[0]]
       target_id = local.rollout_ous[pair[1]]
@@ -59,4 +64,18 @@ resource "aws_organizations_policy_attachment" "management_policy_root" {
 
   policy_id = each.value.id
   target_id = aws_organizations_organization.this.roots[0].id
+}
+
+# --- Step 2.1b's rollout: the OUs (after one account in each, as above; stage 3, on
+# 2026-12-22, removed those account attachments) ---
+# BlockS3PublicAccess on the real OUs and the management account, which no OU holds
+# and which the S3 policy type does affect ("Affects management account: Yes"); not
+# the root, so russetleaf-policy-test keeps its own setting for step 2.0's RCP test
+# (spec, decision 9). ProtectLogArchiveBuckets reaches the real OUs through scp_ou
+# above.
+resource "aws_organizations_policy_attachment" "s3_block_public_access" {
+  for_each = merge(local.rollout_ous, { management = aws_organizations_organization.this.master_account_id })
+
+  policy_id = aws_organizations_policy.s3_block_public_access.id
+  target_id = each.value
 }

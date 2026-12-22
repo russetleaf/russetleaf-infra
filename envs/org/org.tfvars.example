@@ -29,3 +29,6 @@ alternate_contact = {
   title        = "Operator"
   phone_number = "<+1 phone number, digits, spaces and +-() only>"
 }
+
+# The only Slack workspace the chat applications policy allows (step 2.1b)
+slack_team_id = "T00000000"
