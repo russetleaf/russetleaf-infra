@@ -33,6 +33,7 @@ locals {
 # AWS's "Notification permissions" template (AWS-Chatbot-NotificationsOnly-Policy:
 # cloudwatch Describe, Get and List)
 data "aws_iam_policy_document" "chat_trust" {
+  provider = aws.security
   statement {
     actions = ["sts:AssumeRole"]
     principals {
@@ -43,6 +44,7 @@ data "aws_iam_policy_document" "chat_trust" {
 }
 
 data "aws_iam_policy_document" "chat_notifications" {
+  provider = aws.security
   # checkov:skip=CKV_AWS_356:AWS's Notification permissions template, read-only CloudWatch on "*"
   statement {
     actions   = ["cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*"]
