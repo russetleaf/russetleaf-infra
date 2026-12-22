@@ -1,0 +1,37 @@
+{
+  "chatbot": {
+    "platforms": {
+      "slack": {
+        "client": {
+          "@@assign": "enabled"
+        },
+        "workspaces": {
+          "@@assign": ["${slack_team_id}"]
+        },
+        "default": {
+          "supported_channel_types": {
+            "@@assign": ["private"]
+          },
+          "supported_role_settings": {
+            "@@assign": ["channel_role"]
+          }
+        }
+      },
+      "microsoft_teams": {
+        "client": {
+          "@@assign": "disabled"
+        }
+      },
+      "chime": {
+        "client": {
+          "@@assign": "disabled"
+        }
+      }
+    },
+    "default": {
+      "client": {
+        "@@assign": "disabled"
+      }
+    }
+  }
+}
