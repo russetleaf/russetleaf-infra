@@ -38,17 +38,8 @@ resource "aws_organizations_policy_attachment" "guardduty_policy_staging" {
   target_id = local.policy_staging_ou_id
 }
 
-# Step 2.1b's rollout, stage 1 of 3 (envs/org's rollout.tf): one account in each real
-# OU, before the OUs
-resource "aws_organizations_policy_attachment" "guardduty_rollout_trial" {
-  for_each = toset(["backup", "logs", "onprem"])
-  provider = aws.security
-
-  policy_id = aws_organizations_policy.guardduty_protection_plans.id
-  target_id = var.account_ids[each.key]
-}
-
-# Stage 2 of 3: the root, so every account, the management account included (its
+# On the root after a trial on one account in each real OU (removed on 2026-12-22), so
+# every account, the management account included (its
 # service-linked role exists, which the policy needs there), gets the same plans
 resource "aws_organizations_policy_attachment" "guardduty_root" {
   provider = aws.security

@@ -186,3 +186,16 @@ module "support_role_policytest" {
 
   account_code = "policytest"
 }
+
+# russetleaf-policy-test keeps its own account-level S3 Block Public Access, all four
+# settings on, instead of the S3 Organization policy (spec, decision 9): step 2.0's
+# RCP test turns it off for a moment, which "PutPublicAccessBlock ... will return an
+# Access Denied error" forbids while the policy applies
+resource "aws_s3_account_public_access_block" "policytest" {
+  provider = aws.policytest
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}

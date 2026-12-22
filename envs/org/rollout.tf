@@ -66,39 +66,8 @@ resource "aws_organizations_policy_attachment" "management_policy_root" {
   target_id = aws_organizations_organization.this.roots[0].id
 }
 
-# --- Step 2.1b's rollout, stage 1 of 3: one account in each real OU ---
-# ProtectLogArchiveBuckets and BlockS3PublicAccess on russetleaf-backup,
-# russetleaf-log-archive and russetleaf-onprem (GuardDutyProtectionPlans the same, in
-# envs/security), before the OUs (stage 2) and the removal of these account
-# attachments (stage 3).
-
-locals {
-  rollout_trial_accounts = {
-    backup      = aws_organizations_account.this["russetleaf-backup"].id
-    log_archive = aws_organizations_account.this["russetleaf-log-archive"].id
-    onprem      = aws_organizations_account.this["russetleaf-onprem"].id
-  }
-
-  rollout_trial_policies = {
-    protect_log_archive_buckets = aws_organizations_policy.scp["protect_log_archive_buckets"].id
-    block_s3_public_access      = aws_organizations_policy.s3_block_public_access.id
-  }
-}
-
-resource "aws_organizations_policy_attachment" "rollout_trial" {
-  for_each = {
-    for pair in setproduct(keys(local.rollout_trial_policies), keys(local.rollout_trial_accounts)) :
-    "${pair[0]}/${pair[1]}" => {
-      policy_id = local.rollout_trial_policies[pair[0]]
-      target_id = local.rollout_trial_accounts[pair[1]]
-    }
-  }
-
-  policy_id = each.value.policy_id
-  target_id = each.value.target_id
-}
-
-# --- Step 2.1b's rollout, stage 2 of 3: the OUs ---
+# --- Step 2.1b's rollout: the OUs (after one account in each, as above; stage 3, on
+# 2026-12-22, removed those account attachments) ---
 # BlockS3PublicAccess on the real OUs and the management account, which no OU holds
 # and which the S3 policy type does affect ("Affects management account: Yes"); not
 # the root, so russetleaf-policy-test keeps its own setting for step 2.0's RCP test
