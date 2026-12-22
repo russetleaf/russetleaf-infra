@@ -9,9 +9,12 @@
 # exists in that account", and Security Hub CSPM's declarative policies need
 # "AWSServiceRoleForSecurityHub" there. AWS Organizations' pages say enabling trusted
 # access creates them, but it did not: neither existed after the first step 2.1b apply
-# (checked 2026-12-21), so they are created here, after trusted access.
+# (checked 2026-12-21), so they are created here, after trusted access. IAM Access
+# Analyzer's organization analyzer, created from Security Tooling, also needs its role
+# in the management account: "Access Analyzer Service Linked Role is not in the
+# organizational management account" (CreateAnalyzer, 2026-12-21).
 resource "aws_iam_service_linked_role" "management" {
-  for_each = toset(["guardduty.amazonaws.com", "securityhub.amazonaws.com"])
+  for_each = toset(["access-analyzer.amazonaws.com", "guardduty.amazonaws.com", "securityhub.amazonaws.com"])
 
   aws_service_name = each.key
 
