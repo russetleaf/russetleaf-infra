@@ -308,7 +308,7 @@ data "aws_iam_policy_document" "trail_bucket" {
 
   statement {
     sid       = "SecurityToolingReads"
-    actions   = ["s3:GetObject", "s3:ListBucket"]
+    actions   = ["s3:GetBucketLocation", "s3:GetObject", "s3:ListBucket"]
     resources = [local.trail_bucket_arn, "${local.trail_bucket_arn}/*"]
     principals {
       type        = "AWS"
