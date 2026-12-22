@@ -20,3 +20,47 @@ resource "aws_securityhub_finding_aggregator" "this" {
   linking_mode      = "SPECIFIED_REGIONS"
   specified_regions = ["us-west-2"]
 }
+
+# S3.9 suppressed for two buckets (decision 12): the access-log bucket, which AWS says
+# to suppress ("The target logging bucket does not need to have server access logging
+# enabled, and you should suppress findings for this bucket"), and the state bucket,
+# whose access logs could go only to a bucket in its own account and whose object
+# reads and writes the trail records as data events. A rule applies only in its own
+# Region; all three buckets are in us-east-1. It acts on findings created or updated
+# after it exists, within 12-24 hours.
+resource "aws_securityhub_automation_rule" "s3_9_log_buckets" {
+  provider = aws.security
+
+  rule_name   = "rl-org-suppress-s3-9-log-buckets"
+  description = "S3.9 is suppressed for the access-log bucket and the OpenTofu state bucket (step 2.1b, decision 12)"
+  rule_order  = 1
+  rule_status = "ENABLED"
+
+  criteria {
+    compliance_security_control_id {
+      comparison = "EQUALS"
+      value      = "S3.9"
+    }
+    resource_id {
+      comparison = "EQUALS"
+      value      = local.access_log_bucket_arn
+    }
+    resource_id {
+      comparison = "EQUALS"
+      value      = "arn:aws:s3:::${local.state_bucket_name}"
+    }
+  }
+
+  actions {
+    type = "FINDING_FIELDS_UPDATE"
+    finding_fields_update {
+      note {
+        text       = "Suppressed by decision 12 of the step 2.1b spec: a log bucket, or a bucket whose object access the organization trail records."
+        updated_by = "envs/security"
+      }
+      workflow {
+        status = "SUPPRESSED"
+      }
+    }
+  }
+}

@@ -419,7 +419,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
   depends_on = [aws_s3_bucket_versioning.access_logs]
 }
 
-# The logging service principal writes, for the trail bucket only; TLS only
+# The logging service principal writes, for the trail and Config buckets only; TLS only
 data "aws_iam_policy_document" "access_logs" {
   provider = aws.logs
 
@@ -440,9 +440,12 @@ data "aws_iam_policy_document" "access_logs" {
   }
 
   statement {
-    sid       = "S3ServerAccessLogsPolicy"
-    actions   = ["s3:PutObject"]
-    resources = ["${local.access_log_bucket_arn}/${local.trail_bucket_name}/*"]
+    sid     = "S3ServerAccessLogsPolicy"
+    actions = ["s3:PutObject"]
+    resources = [
+      "${local.access_log_bucket_arn}/${local.trail_bucket_name}/*",
+      "${local.access_log_bucket_arn}/${local.config_bucket_name}/*",
+    ]
     principals {
       type        = "Service"
       identifiers = ["logging.s3.amazonaws.com"]
@@ -450,7 +453,7 @@ data "aws_iam_policy_document" "access_logs" {
     condition {
       test     = "ArnLike"
       variable = "aws:SourceArn"
-      values   = [local.trail_bucket_arn]
+      values   = [local.trail_bucket_arn, local.config_bucket_arn]
     }
     condition {
       test     = "StringEquals"

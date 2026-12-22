@@ -77,7 +77,6 @@ resource "aws_kms_alias" "config" {
 resource "aws_s3_bucket" "config" {
   # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
   # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new Config deliveries
-  # checkov:skip=CKV_AWS_18:Server access logging is for the trail's bucket (CloudTrail.7, decision 10); this bucket's reads are in the trail
   provider = aws.logs
 
   bucket = local.config_bucket_name
@@ -327,4 +326,14 @@ module "config_policytest" {
   kms_key_arn = aws_kms_key.config.arn
 
   depends_on = [aws_s3_bucket_policy.config]
+}
+
+# S3.9 for the Config bucket: its server access logs go to the access-log bucket
+# (cloudtrail.tf), which allows this source in its bucket policy
+resource "aws_s3_bucket_logging" "config" {
+  provider = aws.logs
+
+  bucket        = aws_s3_bucket.config.id
+  target_bucket = aws_s3_bucket.access_logs.id
+  target_prefix = "${local.config_bucket_name}/"
 }
