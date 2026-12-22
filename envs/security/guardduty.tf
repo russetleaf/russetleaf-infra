@@ -47,3 +47,12 @@ resource "aws_organizations_policy_attachment" "guardduty_rollout_trial" {
   policy_id = aws_organizations_policy.guardduty_protection_plans.id
   target_id = var.account_ids[each.key]
 }
+
+# Stage 2 of 3: the root, so every account, the management account included (its
+# service-linked role exists, which the policy needs there), gets the same plans
+resource "aws_organizations_policy_attachment" "guardduty_root" {
+  provider = aws.security
+
+  policy_id = aws_organizations_policy.guardduty_protection_plans.id
+  target_id = data.aws_organizations_organization.full.roots[0].id
+}
