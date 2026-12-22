@@ -512,6 +512,11 @@ resource "aws_cloudtrail" "org" {
   # The provider's page still says an organization trail must be created in the
   # management account; AWS's CreateTrail allows "the management account or delegated
   # administrator account for an organization", and the provider passes the flag on
+  # Known provider bug (hashicorp/terraform-provider-aws#51505, open): the read right
+  # after the create runs before CloudTrail's copy of the trail exists in the management
+  # account, fails with InvalidTrailNameException, and leaves the trail tainted though
+  # it is logging. A rebuild runs `tofu untaint aws_cloudtrail.org` after that first
+  # apply; later reads and plans work (step 2.1b, 2026-12-21)
   depends_on = [
     aws_s3_bucket_policy.trail,
     aws_s3_bucket_server_side_encryption_configuration.trail,
