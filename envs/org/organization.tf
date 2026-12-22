@@ -35,6 +35,15 @@ resource "aws_organizations_organization" "this" {
     "SERVICE_CONTROL_POLICY",
     "TAG_POLICY",
   ]
+
+  # Temporary (improvement I1-27; step 2.1b spec, decision 11): the AWS CLI enables
+  # SECURITYHUB_CSPM_POLICY, which provider 6.75.0 cannot list here (it validates the
+  # types against an AWS library that predates it), so without this a later apply would
+  # switch that type off again. While it is here, this list cannot change through
+  # OpenTofu; I1-27 adds the type to the list and removes this.
+  lifecycle {
+    ignore_changes = [enabled_policy_types]
+  }
 }
 
 # Centralized root access (ADR 1019): enabled before any member account exists, so
