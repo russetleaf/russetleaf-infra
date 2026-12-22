@@ -33,7 +33,7 @@ Review the plan, then apply that saved plan (`tofu apply security.tfplan`) and d
 
 ## Until I1-27: the standards policy by the AWS CLI
 
-Until the AWS provider accepts the `SECURITYHUB_CSPM_POLICY` type ([improvement I1-27](https://docs.russetleaf.dev/phase-1-russetleaf-dev/improvements/)), the policy type is enabled, the policy `rl-org-standards` created from `policies/securityhub-cspm.json` and attached to the root with the AWS CLI, as on 2026-12-21. I1-27 replaces this section with OpenTofu code and import blocks.
+Until the AWS provider accepts the `SECURITYHUB_CSPM_POLICY` type ([improvement I1-27](https://docs.russetleaf.dev/phase-1-russetleaf-dev/improvements/)), the policy type is enabled, the policy `SecurityHubCspmStandards` created from `policies/securityhub-cspm.json` and attached to the root with the AWS CLI, as on 2026-12-21. I1-27 replaces this section with OpenTofu code and import blocks.
 
 `envs/org` ignores the root's policy types meanwhile, so its applies leave this type enabled. With the CLI signed in, in this folder, first enable the type from the management account; AWS enables it in the background, so the loop waits for `final: ENABLED`:
 
@@ -58,7 +58,7 @@ Then create the policy and attach it from Security Tooling, the delegated admini
 
 ```bash
 pid="$(aws organizations create-policy --profile rl-security-admin \
-  --name rl-org-standards --type SECURITYHUB_CSPM_POLICY \
+  --name SecurityHubCspmStandards --type SECURITYHUB_CSPM_POLICY \
   --description "Security Hub CSPM: FSBP and CIS v5.0.0 in every account (step 2.1b)" \
   --content file://policies/securityhub-cspm.json \
   --tags Key=Project,Value=russetleaf Key=Site,Value=shared \

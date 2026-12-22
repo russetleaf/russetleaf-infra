@@ -1,5 +1,5 @@
 # Security Hub CSPM (Phase 1 step 2.1b spec, decision 11). The standards and controls
-# are set by the declarative Organizations policy rl-org-standards, whose content is
+# are set by the declarative Organizations policy SecurityHubCspmStandards, whose content is
 # policies/securityhub-cspm.json: FSBP v1.0.0 and CIS AWS Foundations v5.0.0 in every
 # account and both Regions, S3.20, S3.22 and S3.23 off (decision 10), and in us-west-2
 # also the controls that evaluate global resources, so they run once, in us-east-1
