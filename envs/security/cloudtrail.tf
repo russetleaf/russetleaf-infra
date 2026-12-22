@@ -25,7 +25,7 @@ locals {
 
   # Object Lock's default retention is switched on in its own apply, once the first
   # logs have arrived and validate (spec, "Risks and rollback")
-  trail_object_lock_retention = false
+  trail_object_lock_retention = true
 }
 
 resource "random_string" "trail_suffix" {
