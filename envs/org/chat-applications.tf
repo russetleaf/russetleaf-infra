@@ -34,3 +34,12 @@ resource "aws_organizations_policy_attachment" "chat_applications_trial" {
   policy_id = aws_organizations_policy.chat_applications[0].id
   target_id = aws_organizations_account.this["russetleaf-security-tooling"].id
 }
+
+# Rollout, stage 2 of 3: the root, so every account, the management account included
+# ("Chat applications policy ... Affects management account: Yes")
+resource "aws_organizations_policy_attachment" "chat_applications_root" {
+  count = var.slack_team_id != "" ? 1 : 0
+
+  policy_id = aws_organizations_policy.chat_applications[0].id
+  target_id = aws_organizations_organization.this.roots[0].id
+}
