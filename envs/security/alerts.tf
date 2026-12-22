@@ -18,11 +18,15 @@
 locals {
   alert_bus_arn = "arn:aws:events:us-east-1:${var.account_ids["security"]}:event-bus/default"
 
-  # A console sign-in by the break-glass permission set's role, or by a root user
+  # A console sign-in by the break-glass permission set's role, or by a root user.
+  # Matched on the CloudTrail record's own fields, not detail-type, which AWS's pages
+  # spell three ways ("AWS Console Signin via CloudTrail", "AWS Console Sign In via
+  # CloudTrail", "AWS API Call via CloudTrail"): a rule on the first missed the first
+  # break-glass test (2026-12-22)
   signin_pattern = jsonencode({
-    "detail-type" = ["AWS Console Signin via CloudTrail"]
     detail = {
-      eventName = ["ConsoleLogin"]
+      eventSource = ["signin.amazonaws.com"]
+      eventName   = ["ConsoleLogin"]
       "$or" = [
         { userIdentity = { type = ["Root"] } },
         { userIdentity = { sessionContext = { sessionIssuer = { userName = [{ prefix = "AWSReservedSSO_break-glass_" }] } } } },
