@@ -51,7 +51,9 @@ locals {
       file        = "scp-protect-log-archive-buckets.json"
     }
     # us-east-1 and us-west-2 only; AWS's list of global services, less config:* and
-    # kms:* (regional services here), and no privileged-role exception; Regions
+    # kms:* (regional services here), plus chatbot:* (Amazon Q Developer in chat
+    # applications "is a global service that requires access to all AWS Regions"; its
+    # console calls us-east-2; step 2.1b), and no privileged-role exception; Regions
     # cannot be enabled or disabled
     restrict_regions = {
       name        = "RestrictRegions"
