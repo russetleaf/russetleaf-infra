@@ -33,4 +33,41 @@ Review the plan, then apply that saved plan (`tofu apply security.tfplan`) and d
 
 ## Until I1-27: the standards policy by the AWS CLI
 
-Until the AWS provider accepts the `SECURITYHUB_CSPM_POLICY` type ([improvement I1-27](https://docs.russetleaf.dev/phase-1-russetleaf-dev/improvements/)), the policy type is enabled, the policy `rl-org-standards` created from `policies/securityhub-cspm.json` and attached to the root with the AWS CLI; the commands are added here once checked. I1-27 replaces this section with OpenTofu code and import blocks.
+Until the AWS provider accepts the `SECURITYHUB_CSPM_POLICY` type ([improvement I1-27](https://docs.russetleaf.dev/phase-1-russetleaf-dev/improvements/)), the policy type is enabled, the policy `rl-org-standards` created from `policies/securityhub-cspm.json` and attached to the root with the AWS CLI, as on 2026-12-21. I1-27 replaces this section with OpenTofu code and import blocks.
+
+`envs/org` ignores the root's policy types meanwhile, so its applies leave this type enabled. With the CLI signed in, in this folder, first enable the type from the management account; AWS enables it in the background, so the loop waits for `final: ENABLED`:
+
+```bash
+q='Roots[0].PolicyTypes[?Type==`SECURITYHUB_CSPM_POLICY`].Status'
+root="$(aws organizations list-roots --profile rl-mgmt-admin \
+  --query 'Roots[0].Id' --output text)"
+aws organizations enable-policy-type --profile rl-mgmt-admin \
+  --root-id "${root}" --policy-type SECURITYHUB_CSPM_POLICY \
+  --query 'Root.PolicyTypes[?Type==`SECURITYHUB_CSPM_POLICY`].Status' \
+  --output text
+for i in $(seq 1 24); do
+  s="$(aws organizations list-roots --profile rl-mgmt-admin \
+    --query "${q}" --output text)"
+  [ "${s}" = ENABLED ] && break
+  sleep 5
+done
+echo "final: ${s}"
+```
+
+Then create the policy and attach it from Security Tooling, the delegated administrator, which the delegation policy in `envs/org` allows; `list-targets-for-policy` prints `ROOT`:
+
+```bash
+pid="$(aws organizations create-policy --profile rl-security-admin \
+  --name rl-org-standards --type SECURITYHUB_CSPM_POLICY \
+  --description "Security Hub CSPM: FSBP and CIS v5.0.0 in every account (step 2.1b)" \
+  --content file://policies/securityhub-cspm.json \
+  --tags Key=Project,Value=russetleaf Key=Site,Value=shared \
+    Key=Env,Value=shared Key=ManagedBy,Value=opentofu \
+  --query 'Policy.PolicySummary.Id' --output text)"
+aws organizations attach-policy --profile rl-security-admin \
+  --policy-id "${pid}" --target-id "${root}"
+aws organizations list-targets-for-policy --profile rl-security-admin \
+  --policy-id "${pid}" --query 'Targets[].Type' --output text
+```
+
+A change to the policy's content is made in the JSON file, then sent with `aws organizations update-policy --profile rl-security-admin --policy-id <id> --content file://policies/securityhub-cspm.json`. Within minutes Security Tooling lists the other six accounts as members in both Regions, with each account's standards `PENDING`, then `READY`.
