@@ -9,3 +9,11 @@ account_ids = {
   backup     = "000000000000" # russetleaf-backup
   policytest = "000000000000" # russetleaf-policy-test
 }
+
+# The Slack workspace authorized for Amazon Q Developer (step 2.1b; the Slack and
+# outside monitoring setup guide, Part 8), and the private channels' IDs
+slack_team_id = "T00000000"
+slack_channel_ids = {
+  security = "C00000000" # rl-security
+  critical = "C00000000" # rl-critical
+}
