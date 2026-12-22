@@ -1,0 +1,10 @@
+# Copy to bootstrap.tfvars (ignored by Git) and fill in. The IDs are in the AWS
+# access portal, or: aws organizations list-accounts --profile rl-mgmt-admin
+account_ids = {
+  shared     = "000000000000" # russetleaf-shared-services
+  onprem     = "000000000000" # russetleaf-onprem
+  security   = "000000000000" # russetleaf-security-tooling
+  logs       = "000000000000" # russetleaf-log-archive
+  backup     = "000000000000" # russetleaf-backup
+  policytest = "000000000000" # russetleaf-policy-test
+}

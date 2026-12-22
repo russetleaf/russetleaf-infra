@@ -1,0 +1,204 @@
+# The GitHub OIDC provider and the CI roles in one account (Phase 1 step 2.1 spec,
+# "The roles"): plan, apply and audit, or the audit role alone. Every trust policy
+# checks the audience, the GitHub organization's and repository's IDs (which do
+# not change with a rename) and a literal sub in GitHub's immutable subject format.
+# Conditions on different keys are combined with AND, so each case is its own
+# statement. The roles' access to state and the passphrase is in the root module
+# (state-access.tf), next to the bucket, key and secret it names.
+
+terraform {
+  required_providers {
+    aws = {
+      source = "hashicorp/aws"
+    }
+  }
+}
+
+locals {
+  token = "token.actions.githubusercontent.com"
+
+  # Checked in every statement
+  common = {
+    "${local.token}:aud"                 = "sts.amazonaws.com"
+    "${local.token}:repository_owner_id" = var.github_org_id
+    "${local.token}:repository_id"       = var.github_repo_id
+  }
+
+  # The sub claims, written out in full (GitHub's immutable format)
+  sub_pull_request = "${var.sub_prefix}:pull_request"
+  sub_main         = "${var.sub_prefix}:ref:refs/heads/main"
+  sub_apply        = "${var.sub_prefix}:environment:apply"
+
+}
+
+data "aws_caller_identity" "this" {}
+
+locals {
+  # Built from the account, so every trust policy is known at plan time and can be
+  # checked with Access Analyzer before the apply; depends_on keeps the order
+  provider_arn = "arn:aws:iam::${data.aws_caller_identity.this.account_id}:oidc-provider/${local.token}"
+}
+
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://${local.token}"
+  client_id_list = ["sts.amazonaws.com"]
+  # No thumbprint: AWS trusts GitHub's certificate through its own library of root CAs
+}
+
+# --- Trust policies ---
+
+data "aws_iam_policy_document" "trust_plan" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  count = var.plan_and_apply ? 1 : 0
+
+  # Pull requests (a job that references no environment)
+  statement {
+    sid     = "PullRequests"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.provider_arn]
+    }
+    dynamic "condition" {
+      for_each = merge(local.common, { "${local.token}:sub" = local.sub_pull_request })
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
+    }
+  }
+
+  # The weekly drift check on main (step 2.4), by its workflow name only
+  statement {
+    sid     = "DriftCheckOnMain"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.provider_arn]
+    }
+    dynamic "condition" {
+      for_each = merge(local.common, {
+        "${local.token}:sub"      = local.sub_main
+        "${local.token}:workflow" = "opentofu-drift"
+      })
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+data "aws_iam_policy_document" "trust_apply" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  count = var.plan_and_apply ? 1 : 0
+
+  # Only jobs in the protected apply environment (a required reviewer, main only)
+  statement {
+    sid     = "ApplyEnvironment"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.provider_arn]
+    }
+    dynamic "condition" {
+      # The environment's own rule allows only main; ref checks it here too, as Access
+      # Analyzer recommends when the sub names no branch
+      for_each = merge(local.common, {
+        "${local.token}:sub" = local.sub_apply
+        "${local.token}:ref" = "refs/heads/main"
+      })
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+data "aws_iam_policy_document" "trust_audit" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # Prowler on main (step 7.5), by its workflow name only
+  statement {
+    sid     = "ProwlerOnMain"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.provider_arn]
+    }
+    dynamic "condition" {
+      for_each = merge(local.common, {
+        "${local.token}:sub"      = local.sub_main
+        "${local.token}:workflow" = "prowler"
+      })
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+# --- The roles ---
+
+resource "aws_iam_role" "plan" {
+  count = var.plan_and_apply ? 1 : 0
+
+  name                 = "rl-${var.account_code}-github-plan"
+  description          = "OpenTofu plans from GitHub Actions: pull requests, and the opentofu-drift workflow on main (read-only)"
+  assume_role_policy   = data.aws_iam_policy_document.trust_plan[0].json
+  max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
+}
+
+resource "aws_iam_role_policy_attachment" "plan_read_only" {
+  count = var.plan_and_apply ? 1 : 0
+
+  role       = aws_iam_role.plan[0].name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+
+resource "aws_iam_role" "apply" {
+  count = var.plan_and_apply ? 1 : 0
+
+  name                 = "rl-${var.account_code}-github-apply"
+  description          = "OpenTofu applies from GitHub Actions, only in the apply environment; each environment adds its own permissions (step 2.3 and later)"
+  assume_role_policy   = data.aws_iam_policy_document.trust_apply[0].json
+  max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
+}
+
+
+resource "aws_iam_role" "audit" {
+  name                 = "rl-${var.account_code}-github-audit"
+  description          = "Prowler from GitHub Actions: the prowler workflow on main (read-only)"
+  assume_role_policy   = data.aws_iam_policy_document.trust_audit.json
+  max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
+}
+
+resource "aws_iam_role_policy_attachment" "audit" {
+  # Fixed keys: the Prowler policy's ARN is only known after it is created
+  for_each = {
+    security_audit    = "arn:aws:iam::aws:policy/SecurityAudit"
+    view_only         = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+    prowler_additions = aws_iam_policy.prowler_additions.arn
+  }
+
+  role       = aws_iam_role.audit.name
+  policy_arn = each.value
+}
+
+resource "aws_iam_policy" "prowler_additions" {
+  name        = "rl-${var.account_code}-prowler-additions"
+  description = "The read-only permissions some Prowler checks need beyond SecurityAudit and ViewOnlyAccess"
+  policy      = var.prowler_additions_json
+}
