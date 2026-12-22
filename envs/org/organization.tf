@@ -21,10 +21,17 @@ resource "aws_organizations_organization" "this" {
     "tagpolicies.tag.amazonaws.com", # organization-wide tag compliance reports
   ]
 
+  # Step 2.1b adds the GuardDuty (which also ends GuardDuty's Regional auto-enable,
+  # "even before you attach a policy"), chat applications and S3 policy types, after
+  # the trusted access GuardDuty's needs ("To enable GUARDDUTY_POLICY,
+  # aws_service_access_principals must include guardduty.amazonaws.com")
   enabled_policy_types = [
     "AISERVICES_OPT_OUT_POLICY",
+    "CHATBOT_POLICY",
     "DECLARATIVE_POLICY_EC2",
+    "GUARDDUTY_POLICY",
     "RESOURCE_CONTROL_POLICY",
+    "S3_POLICY",
     "SERVICE_CONTROL_POLICY",
     "TAG_POLICY",
   ]

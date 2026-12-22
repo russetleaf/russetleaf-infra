@@ -2,12 +2,21 @@
 # step 2.1b spec): the delegation policy that lets Security Tooling manage the GuardDuty
 # and Security Hub CSPM organization policies.
 #
-# The service-linked roles GuardDuty's and Security Hub CSPM's policies need in the
-# management account are not declared here: enabling trusted access creates them
-# ("The following service-linked roles are automatically created in your
-# organization's management account when you enable trusted access",
-# AWSServiceRoleForAmazonGuardDuty and AWSServiceRoleForSecurityHub, AWS Organizations
-# User Guide), so declaring them as well would race that call and fail.
+
+# The service-linked roles that GuardDuty's and Security Hub CSPM's organization
+# policies need in the management account: "A policy cannot enable GuardDuty in the
+# organization's management account unless the GuardDuty service-linked role already
+# exists in that account", and Security Hub CSPM's declarative policies need
+# "AWSServiceRoleForSecurityHub" there. AWS Organizations' pages say enabling trusted
+# access creates them, but it did not: neither existed after the first step 2.1b apply
+# (checked 2026-12-21), so they are created here, after trusted access.
+resource "aws_iam_service_linked_role" "management" {
+  for_each = toset(["guardduty.amazonaws.com", "securityhub.amazonaws.com"])
+
+  aws_service_name = each.key
+
+  depends_on = [aws_organizations_organization.this]
+}
 
 locals {
   org_arn_prefix = "arn:aws:organizations::${aws_organizations_organization.this.master_account_id}"
