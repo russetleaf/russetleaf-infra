@@ -5,13 +5,18 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 ## Files
 
 - `versions.tf`: the OpenTofu and provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
-- `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`).
-- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID and the operator's address for Access.
+- `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`), and the AWS provider for russetleaf-onprem with the profile `rl-onprem-admin`, plus an alias `staging` that tags `Env=staging`.
+- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID, the operator's address for Access, and russetleaf-onprem's account ID.
+- `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
+- `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
+- `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
+- `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy, and the access keys of the jobs that use theirs.
+- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
 - `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
 
 ## State
@@ -53,7 +58,7 @@ done
 tofu init
 ```
 
-Expected: each of the five names followed by `set`.
+Expected: each of the five names followed by `set`. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
 
 ### Part 2: The machine secrets (once)
 

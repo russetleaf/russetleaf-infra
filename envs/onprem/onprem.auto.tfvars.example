@@ -1,0 +1,3 @@
+# Copy to onprem.auto.tfvars (ignored by Git; OpenTofu loads it without -var-file) and fill in. The ID is in the AWS access
+# portal, or: aws sts get-caller-identity --profile rl-onprem-admin --query Account
+aws_account_id = "000000000000" # russetleaf-onprem

@@ -63,3 +63,13 @@ variable "operator_email" {
     error_message = "operator_email must be an address on russetleaf.dev."
   }
 }
+
+variable "aws_account_id" {
+  description = "russetleaf-onprem's account ID, kept out of Git in onprem.auto.tfvars (onprem.auto.tfvars.example)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "aws_account_id must be the 12-digit ID of russetleaf-onprem."
+  }
+}
