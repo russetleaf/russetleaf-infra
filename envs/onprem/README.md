@@ -299,7 +299,7 @@ aws sesv2 get-account --profile rl-onprem-admin --region us-east-1 --query '[Pro
 unset acct email
 ```
 
-Expected: `False	PENDING`, and later `True	GRANTED`; "The AWS Support team provides an initial response to your request within 96 hours." The account's suppression list for bounces and complaints is on by default.
+Expected: `False` and `PENDING` (separated by a tab), and later `True` and `GRANTED`; "The AWS Support team provides an initial response to your request within 96 hours." The account's suppression list for bounces and complaints is on by default.
 
 ## The control plane's metrics
 
