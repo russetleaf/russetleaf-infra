@@ -64,3 +64,48 @@ resource "aws_securityhub_automation_rule" "s3_9_log_buckets" {
     }
   }
 }
+
+# IAM.28 suppressed for the six accounts other than Security Tooling, in both Regions
+# (the operator's choice, 2026-12-23): the organization analyzer in Security Tooling
+# covers every account's resources, but IAM.28 counts only an analyzer in the account
+# itself; the control keeps running, and passing, in Security Tooling. Security Hub
+# CSPM's policy turns controls off for every account at once, so the suppression scopes
+# it, and "An automation rule applies only in the AWS Region in which it's created".
+resource "aws_securityhub_automation_rule" "iam_28_member_accounts" {
+  for_each = local.regions
+  provider = aws.security
+
+  region      = each.key
+  rule_name   = "rl-org-suppress-iam-28-member-accounts"
+  description = "IAM.28 is suppressed outside Security Tooling, whose organization analyzer covers every account (step 2.1b follow-up)"
+  rule_order  = 2
+  rule_status = "ENABLED"
+
+  criteria {
+    compliance_security_control_id {
+      comparison = "EQUALS"
+      value      = "IAM.28"
+    }
+
+    dynamic "aws_account_id" {
+      for_each = [for code in ["mgmt", "logs", "shared", "onprem", "backup", "policytest"] : var.account_ids[code]]
+      content {
+        comparison = "EQUALS"
+        value      = aws_account_id.value
+      }
+    }
+  }
+
+  actions {
+    type = "FINDING_FIELDS_UPDATE"
+    finding_fields_update {
+      note {
+        text       = "Suppressed: the organization's external-access analyzer in Security Tooling covers this account (step 2.1b)."
+        updated_by = "envs/security"
+      }
+      workflow {
+        status = "SUPPRESSED"
+      }
+    }
+  }
+}
