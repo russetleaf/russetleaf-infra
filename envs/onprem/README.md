@@ -17,6 +17,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
 - `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy, and the access keys of the jobs that use theirs.
 - `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
+- `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
 - `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
 
 ## State
@@ -283,6 +284,22 @@ kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.t
 ```
 
 Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
+
+## SES
+
+The identity and its DKIM records take two applies on a new account, since the records' target, the DKIM signing zone of SES, is known only once the identity exists and the provider does not expose it: first `tofu plan -target=aws_sesv2_email_identity.russetleaf -out=onprem.tfplan` and its apply, then a check that `local.ses_dkim_signing_zone` in `ses.tf` matches `aws sesv2 get-email-identity --profile rl-onprem-readonly --region us-east-1 --email-identity russetleaf.dev --query DkimAttributes.SigningHostedZone --output text`, then a full plan and apply. SES searches for the records "for up to 72 hours"; on 2026-12-23 the domain verified within minutes (`VerifiedForSendingStatus` `true`).
+
+A new account's SES is in the sandbox in each Region. Once the identity is verified, production access is requested in `us-east-1`, with the account's root email group, which AWS's decision is sent to, read from the Organization rather than typed:
+
+```bash
+acct="$(sed -nE 's/^aws_account_id *= *"([0-9]{12})".*/\1/p' onprem.auto.tfvars)"
+email="$(aws organizations describe-account --profile rl-mgmt-readonly --account-id "${acct}" --query Account.Email --output text)"
+aws sesv2 put-account-details --profile rl-onprem-admin --region us-east-1 --production-access-enabled --mail-type TRANSACTIONAL --website-url https://russetleaf.dev --contact-language EN --additional-contact-email-addresses "${email}"
+aws sesv2 get-account --profile rl-onprem-admin --region us-east-1 --query '[ProductionAccessEnabled,Details.ReviewDetails.Status]' --output text
+unset acct email
+```
+
+Expected: `False` and `PENDING` (separated by a tab), and later `True` and `GRANTED`; "The AWS Support team provides an initial response to your request within 96 hours." The account's suppression list for bounces and complaints is on by default.
 
 ## The control plane's metrics
 
