@@ -1,0 +1,162 @@
+# The cluster's scoped IAM users (Phase 1 step 2.3 spec, decisions 1-3), until step 9.1
+# replaces them with keyless access. One user per job, under the path
+# /rl-onprem-cluster/, the only path the DenyIAMUsers SCP allows ("NotResource":
+# "arn:aws:iam::<onprem>:user/rl-onprem-cluster/*"). Each user is in a group of its own
+# that holds the job's policy, since IAM.2 fails "if your IAM users have policies
+# attached". Each access key is created in the step that first uses it, so none sits
+# unused (IAM.22, 45 days): in this step only External Secrets' (step 4.2).
+
+locals {
+  cluster_path = "/rl-onprem-cluster/"
+  secret_arn   = "arn:aws:secretsmanager:us-east-1:${var.aws_account_id}:secret"
+  ses_identity = "arn:aws:ses:us-east-1:${var.aws_account_id}:identity/russetleaf.dev"
+
+  # Each job's statements: Sid => { actions, resources }
+  cluster_jobs = {
+    # Reads the cluster's secrets (ADR 1050), and nothing else
+    "external-secrets" = {
+      ReadClusterSecrets = {
+        actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+        resources = ["${local.secret_arn}:rl/onprem/*"]
+      }
+    }
+    # WordPress's uploads (step 5.x)
+    "wordpress" = {
+      ListMedia = {
+        actions   = ["s3:ListBucket"]
+        resources = [module.media.arn]
+      }
+      ReadWriteMedia = {
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
+        resources = ["${module.media.arn}/*"]
+      }
+    }
+    # Writes backups and cannot read them (the key also allows it Decrypt, which a
+    # multipart upload needs)
+    "db-backup" = {
+      ListBackups = {
+        actions   = ["s3:ListBucket", "s3:ListBucketMultipartUploads"]
+        resources = [module.db_backups.arn]
+      }
+      WriteBackups = {
+        actions   = ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+        resources = ["${module.db_backups.arn}/*"]
+      }
+    }
+    # Reads backups (ADR 1043's restore Job)
+    "db-restore" = {
+      ListBackups = {
+        actions   = ["s3:ListBucket"]
+        resources = [module.db_backups.arn]
+      }
+      ReadBackups = {
+        actions   = ["s3:GetObject"]
+        resources = ["${module.db_backups.arn}/*"]
+      }
+    }
+    # Loki's bucket (step 4.6)
+    "loki" = {
+      ListLogs = {
+        actions   = ["s3:ListBucket"]
+        resources = [module.logs.arn]
+      }
+      ReadWriteLogs = {
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        resources = ["${module.logs.arn}/*"]
+      }
+    }
+    # Tempo's bucket (step 7.4), with the object tagging Tempo needs
+    "tempo" = {
+      ListTraces = {
+        actions   = ["s3:ListBucket"]
+        resources = [module.traces.arn]
+      }
+      ReadWriteTraces = {
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:GetObjectTagging", "s3:PutObjectTagging"]
+        resources = ["${module.traces.arn}/*"]
+      }
+    }
+    # On-demand staging (step 5.6): reads the production backups, writes only staging's
+    # bucket; its secrets come with step 5.6's namespace
+    "staging" = {
+      ListBuckets = {
+        actions   = ["s3:ListBucket"]
+        resources = [module.db_backups.arn, module.staging_media.arn]
+      }
+      ReadBackups = {
+        actions   = ["s3:GetObject"]
+        resources = ["${module.db_backups.arn}/*"]
+      }
+      ReadWriteStagingMedia = {
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
+        resources = ["${module.staging_media.arn}/*"]
+      }
+    }
+    # The site's mail through SES SMTP (step 5.2), from the domain only
+    "ses-smtp" = {
+      SendFromDomain = {
+        actions   = ["ses:SendRawEmail"]
+        resources = [local.ses_identity]
+      }
+    }
+  }
+
+  # The jobs whose access key exists; each later step adds its own
+  cluster_keys = toset(["external-secrets"])
+}
+
+resource "aws_iam_user" "cluster" {
+  # checkov:skip=CKV_AWS_273:The cluster cannot use SSO; scoped users under the SCP's exception until step 9.1's keyless access
+  for_each = local.cluster_jobs
+
+  name = "rl-onprem-${each.key}"
+  path = local.cluster_path
+}
+
+resource "aws_iam_group" "cluster" {
+  for_each = local.cluster_jobs
+
+  name = "rl-onprem-${each.key}"
+  path = local.cluster_path
+}
+
+resource "aws_iam_user_group_membership" "cluster" {
+  for_each = local.cluster_jobs
+
+  user   = aws_iam_user.cluster[each.key].name
+  groups = [aws_iam_group.cluster[each.key].name]
+}
+
+data "aws_iam_policy_document" "cluster" {
+  for_each = local.cluster_jobs
+
+  dynamic "statement" {
+    for_each = each.value
+    content {
+      sid       = statement.key
+      actions   = statement.value.actions
+      resources = statement.value.resources
+    }
+  }
+}
+
+resource "aws_iam_group_policy" "cluster" {
+  for_each = local.cluster_jobs
+
+  name   = "rl-onprem-${each.key}"
+  group  = aws_iam_group.cluster[each.key].name
+  policy = data.aws_iam_policy_document.cluster[each.key].json
+}
+
+# Rotated every 90 days (ADR 1061) with -replace: the new key is created, and written
+# to Secrets Manager, before the old one is deleted, so External Secrets always has a
+# working key. The secret is in the encrypted state (ADR 1054).
+resource "aws_iam_access_key" "cluster" {
+  for_each = local.cluster_keys
+
+  user = aws_iam_user.cluster[each.key].name
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}

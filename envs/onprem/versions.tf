@@ -1,5 +1,5 @@
-# The on-premises Talos cluster rl-onprem (Phase 1 step 2.2), and its Cloudflare
-# tunnel, DNS records and Access (step 4.3).
+# The on-premises Talos cluster rl-onprem (Phase 1 step 2.2), its Cloudflare tunnel,
+# DNS records and Access (step 4.3), and its resources in russetleaf-onprem (step 2.3).
 # State and saved plans are encrypted (ADR 1054) with the same passphrase as envs/org
 # (Bitwarden item "OpenTofu russetleaf - state passphrase"), passed as
 # TF_VAR_state_passphrase. The state holds the cluster's CA keys, so it is never
@@ -28,6 +28,14 @@ terraform {
     cloudflare = {
       source  = "cloudflare/cloudflare"
       version = "5.30.0"
+    }
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.75"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
     }
   }
 
