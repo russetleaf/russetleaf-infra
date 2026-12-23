@@ -29,6 +29,7 @@ module "media" {
   name                       = local.bucket_names.media
   versioned                  = true
   noncurrent_expiration_days = 90
+  access_logging             = true
   access_log_bucket          = module.access_logs.name
 }
 
@@ -43,6 +44,7 @@ module "db_backups" {
   kms_key_arn                = aws_kms_key.db_backups.arn
   expiration_days            = 30
   noncurrent_expiration_days = 30
+  access_logging             = true
   access_log_bucket          = module.access_logs.name
 }
 

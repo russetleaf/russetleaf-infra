@@ -27,8 +27,14 @@ variable "noncurrent_expiration_days" {
   default     = null
 }
 
+variable "access_logging" {
+  description = "Whether the bucket's server access logs go to access_log_bucket (S3.9); a plain bool, so the plan knows it before the target bucket exists."
+  type        = bool
+  default     = false
+}
+
 variable "access_log_bucket" {
-  description = "The bucket that receives this bucket's server access logs (S3.9), under the prefix <name>/; null for none."
+  description = "The bucket that receives this bucket's server access logs, under the prefix <name>/, when access_logging is true."
   type        = string
   default     = null
 }
