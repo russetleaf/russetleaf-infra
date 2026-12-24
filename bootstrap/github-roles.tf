@@ -15,7 +15,7 @@ locals {
   # Each account's state keys, for its plan and apply roles. envs/security is one
   # root module across Security Tooling and Log Archive (step 2.1b).
   state_keys = {
-    shared   = ["envs/shared/terraform.tfstate"]
+    shared   = ["envs/shared/terraform.tfstate", "envs/github/terraform.tfstate"]
     onprem   = ["envs/onprem/terraform.tfstate"]
     security = ["envs/security/terraform.tfstate"]
     logs     = ["envs/security/terraform.tfstate"]
