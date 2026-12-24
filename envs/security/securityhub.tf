@@ -26,13 +26,13 @@ resource "aws_securityhub_finding_aggregator" "this" {
 # enabled, and you should suppress findings for this bucket"), and the state bucket,
 # whose access logs could go only to a bucket in its own account and whose object
 # reads and writes the trail records as data events. A rule applies only in its own
-# Region; all three buckets are in us-east-1. It acts on findings created or updated
+# Region; all the buckets are in us-east-1. It acts on findings created or updated
 # after it exists, within 12-24 hours.
 resource "aws_securityhub_automation_rule" "s3_9_log_buckets" {
   provider = aws.security
 
   rule_name   = "rl-org-suppress-s3-9-log-buckets"
-  description = "S3.9 is suppressed for the access-log bucket and the OpenTofu state bucket (step 2.1b, decision 12)"
+  description = "S3.9 is suppressed for the access-log buckets, the OpenTofu state bucket and the Loki and Tempo buckets (step 2.1b, decision 12; step 2.3, decision 4)"
   rule_order  = 1
   rule_status = "ENABLED"
 
@@ -49,13 +49,22 @@ resource "aws_securityhub_automation_rule" "s3_9_log_buckets" {
       comparison = "EQUALS"
       value      = "arn:aws:s3:::${local.state_bucket_name}"
     }
+    # russetleaf-onprem (step 2.3, decision 4): its access-log bucket, and Loki's and
+    # Tempo's, which only their scoped keys touch and GuardDuty's S3 Protection watches
+    dynamic "resource_id" {
+      for_each = ["s3-access-logs", "logs", "traces"]
+      content {
+        comparison = "EQUALS"
+        value      = "arn:aws:s3:::rl-onprem-${resource_id.value}-${local.onprem_bucket_suffix}"
+      }
+    }
   }
 
   actions {
     type = "FINDING_FIELDS_UPDATE"
     finding_fields_update {
       note {
-        text       = "Suppressed by decision 12 of the step 2.1b spec: a log bucket, or a bucket whose object access the organization trail records."
+        text       = "Suppressed by decision 12 of the step 2.1b spec and decision 4 of the step 2.3 spec: a log bucket, a bucket whose object access the organization trail records, or a bucket only its scoped key uses."
         updated_by = "envs/security"
       }
       workflow {
