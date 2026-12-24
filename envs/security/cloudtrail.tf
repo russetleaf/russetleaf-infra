@@ -23,6 +23,11 @@ locals {
   access_log_bucket_arn = "arn:aws:s3:::${local.access_log_bucket}"
   state_bucket_name     = "rl-org-opentofu-state-967fm1k3"
 
+  # russetleaf-onprem's buckets (envs/onprem, step 2.3), by name: their suffix is fixed
+  # once created, and names are not secret
+  onprem_bucket_suffix = "9qod2kqx"
+  onprem_db_backups    = "rl-onprem-db-backups-${local.onprem_bucket_suffix}"
+
   # Object Lock's default retention is switched on in its own apply, once the first
   # logs have arrived and validate (spec, "Risks and rollback")
   trail_object_lock_retention = true
@@ -495,9 +500,10 @@ resource "aws_cloudtrail" "org" {
     }
   }
 
-  # S3 data events for the state bucket only; the backup buckets join in step 2.5
+  # S3 data events for the state bucket and the database backups (step 2.3 spec, decision
+  # 5); the Backup account's buckets join in step 2.5
   advanced_event_selector {
-    name = "State bucket data events"
+    name = "State and backup bucket data events"
     field_selector {
       field  = "eventCategory"
       equals = ["Data"]
@@ -508,7 +514,7 @@ resource "aws_cloudtrail" "org" {
     }
     field_selector {
       field       = "resources.ARN"
-      starts_with = ["arn:aws:s3:::${local.state_bucket_name}/"]
+      starts_with = ["arn:aws:s3:::${local.state_bucket_name}/", "arn:aws:s3:::${local.onprem_db_backups}/"]
     }
   }
 
