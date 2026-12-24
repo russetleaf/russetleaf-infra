@@ -296,7 +296,7 @@ Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared
 The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust setup guide, Part 5; Slack and monitoring setup guide, Part 9), and Part 1 reads them from Bitwarden. After the apply:
 
 - **Authorize Google Workspace:** **Zero Trust → Integrations → Identity providers**, open Google Workspace and visit the generated link; sign in as the Workspace administrator and authorize Cloudflare Access. Then **Test** next to it: "Your user identity and group membership should return."
-- **The destination has no test:** the dashboard offers only **Edit** and **Delete** on it, and the API has no test call; the webhook was tested from Bitwarden (Slack and monitoring setup guide, Part 9), and the destination's `last_success` records its first real notification.
+- **The destination tests itself:** creating it makes Cloudflare post "Hello World! This is a test message sent from https://cloudflare.com…" to `#rl-onprem-alerts` (seen 2026-12-24, not documented); the dashboard has no other test for it.
 
 ## SES
 
