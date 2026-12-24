@@ -65,7 +65,7 @@ module "traces" {
   name = local.bucket_names.traces
 }
 
-# The media and backup buckets' server access logs (decision 4): SSE-S3 and no Object
+# The media, backup and staging media buckets' server access logs (decision 4): SSE-S3 and no Object
 # Lock, as server access logging requires; "The destination bucket must be in the same
 # AWS Region and AWS account as the source bucket"; kept 90 days
 data "aws_iam_policy_document" "access_logs" {
@@ -80,7 +80,7 @@ data "aws_iam_policy_document" "access_logs" {
     condition {
       test     = "ArnLike"
       variable = "aws:SourceArn"
-      values   = ["arn:aws:s3:::${local.bucket_names.media}", "arn:aws:s3:::${local.bucket_names.db_backups}"]
+      values   = ["arn:aws:s3:::${local.bucket_names.media}", "arn:aws:s3:::${local.bucket_names.db_backups}", "arn:aws:s3:::${local.staging_bucket_names.media}"]
     }
     condition {
       test     = "StringEquals"
@@ -98,12 +98,16 @@ module "access_logs" {
   policy_documents = [data.aws_iam_policy_document.access_logs.json]
 }
 
-# Staging (step 5.6): a copy of the media bucket, tagged Env=staging
+# Staging (step 5.6): a copy of the media bucket, tagged Env=staging; it holds copies of
+# people's uploads, so its server access logs are kept like the media bucket's (decision 4,
+# as the operator applied it to staging on 2026-12-24)
 module "staging_media" {
   source = "../../modules/s3-bucket"
   providers = {
     aws = aws.staging
   }
 
-  name = local.staging_bucket_names.media
+  name              = local.staging_bucket_names.media
+  access_logging    = true
+  access_log_bucket = module.access_logs.name
 }
