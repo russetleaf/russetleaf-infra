@@ -293,10 +293,10 @@ Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared
 
 ## Google Workspace and the notifications
 
-The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust setup guide, Part 5; Slack and monitoring setup guide, Part 9), and Part 1 reads them from Bitwarden. After the apply, two things are done in Cloudflare's dashboard, since the API has neither:
+The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust setup guide, Part 5; Slack and monitoring setup guide, Part 9), and Part 1 reads them from Bitwarden. After the apply:
 
 - **Authorize Google Workspace:** **Zero Trust → Integrations → Identity providers**, open Google Workspace and visit the generated link; sign in as the Workspace administrator and authorize Cloudflare Access. Then **Test** next to it: "Your user identity and group membership should return."
-- **Test the destination:** **Notifications → Destinations**, the webhook `rl-onprem-alerts`, **Save and Test**: a test message arrives in `#rl-onprem-alerts`.
+- **The destination has no test:** the dashboard offers only **Edit** and **Delete** on it, and the API has no test call; the webhook was tested from Bitwarden (Slack and monitoring setup guide, Part 9), and the destination's `last_success` records its first real notification.
 
 ## SES
 
