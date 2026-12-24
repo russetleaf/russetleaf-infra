@@ -73,3 +73,20 @@ variable "aws_account_id" {
     error_message = "aws_account_id must be the 12-digit ID of russetleaf-onprem."
   }
 }
+
+variable "google_oauth_client_id" {
+  description = "The Google OAuth client rl-onprem-access's ID, for Access's Google Workspace login (Bitwarden: Google Workspace russetleaf - rl-onprem-access OAuth client, username)."
+  type        = string
+}
+
+variable "google_oauth_client_secret" {
+  description = "That client's secret (the same Bitwarden item's password)."
+  type        = string
+  sensitive   = true
+}
+
+variable "slack_onprem_alerts_webhook_url" {
+  description = "The #rl-onprem-alerts incoming webhook for Cloudflare's notifications (Bitwarden: Slack russetleaf #rl-onprem-alerts - incoming webhook); a secret, which the provider does not mark sensitive."
+  type        = string
+  sensitive   = true
+}

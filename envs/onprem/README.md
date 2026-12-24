@@ -19,6 +19,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
+- `cloudflare-access-notifications.tf`: Google Workspace as a login method for Access, and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
 - `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
 
@@ -54,14 +55,17 @@ export CLOUDFLARE_API_TOKEN="$(bw get password "${cf_item}")"
 export TF_VAR_cloudflare_account_id="$(bw get item "${cf_item}" | jq -r '.fields[]? | select(.name == "Account ID") | .value')"
 export TF_VAR_cloudflare_zone_id="$(bw get item "${cf_item}" | jq -r '.fields[]? | select(.name == "Zone ID") | .value')"
 export TF_VAR_operator_email="$(bw get username 'Google Workspace russetleaf - operator login')"
+export TF_VAR_google_oauth_client_id="$(bw get username 'Google Workspace russetleaf - rl-onprem-access OAuth client')"
+export TF_VAR_google_oauth_client_secret="$(bw get password 'Google Workspace russetleaf - rl-onprem-access OAuth client')"
+export TF_VAR_slack_onprem_alerts_webhook_url="$(bw get notes 'Slack russetleaf #rl-onprem-alerts - incoming webhook')"
 unset cf_item
-for v in TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email; do
+for v in TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url; do
   [ -n "${!v}" ] && echo "${v} set" || echo "${v} EMPTY"
 done
 tofu init
 ```
 
-Expected: each of the five names followed by `set`. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
+Expected: each of the eight names followed by `set`. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
 
 ### Part 2: The machine secrets (once)
 
@@ -184,7 +188,7 @@ Lock Bitwarden and clear the secrets from the shell:
 
 ```bash
 bw lock
-unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email
+unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url
 ```
 
 ## Handing Cilium and Argo CD over to Argo CD
@@ -286,6 +290,13 @@ kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.t
 ```
 
 Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
+
+## Google Workspace and the notifications
+
+The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust setup guide, Part 5; Slack and monitoring setup guide, Part 9), and Part 1 reads them from Bitwarden. After the apply:
+
+- **Authorize Google Workspace:** **Zero Trust → Integrations → Identity providers**, open Google Workspace and visit the generated link; sign in as the Workspace administrator and authorize Cloudflare Access. Then **Test** next to it: "Your user identity and group membership should return."
+- **The destination tests itself:** creating it makes Cloudflare post "Hello World! This is a test message sent from https://cloudflare.com…" to `#rl-onprem-alerts` (seen 2026-12-24, not documented); the dashboard has no other test for it.
 
 ## SES
 
