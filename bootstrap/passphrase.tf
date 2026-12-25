@@ -155,3 +155,32 @@ resource "aws_secretsmanager_secret_policy" "passphrase" {
 
   depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
 }
+
+# --- The previous passphrase, only during a rotation ---
+
+# Holds the old passphrase while every state is re-encrypted with the new one (the
+# OpenTofu state runbook, Part 4), and is emptied afterwards; same key and policy as
+# the passphrase. Its value is put by hand from Bitwarden, never through this module's
+# state, so it has no version resource here.
+resource "aws_secretsmanager_secret" "passphrase_previous" {
+  # checkov:skip=CKV2_AWS_57:Holds a value only during a passphrase rotation (ADR 1054), put and removed by hand
+  provider = aws.shared
+
+  name        = "rl/org/opentofu/state-passphrase-previous"
+  description = "The previous OpenTofu state passphrase, only during a rotation (ADR 1054)"
+  kms_key_id  = aws_kms_key.passphrase.arn
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_secretsmanager_secret_policy" "passphrase_previous" {
+  provider = aws.shared
+
+  secret_arn          = aws_secretsmanager_secret.passphrase_previous.arn
+  policy              = data.aws_iam_policy_document.passphrase_secret.json
+  block_public_policy = true
+
+  depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
+}
