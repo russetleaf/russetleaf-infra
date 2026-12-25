@@ -12,4 +12,8 @@ variable "github_app" {
     private_key     = string
   })
   sensitive = true
+  # Ephemeral: kept out of the saved plan and the state, so the apply can sign in as the
+  # write app with the plan made by the read app; a saved plan otherwise refuses a
+  # different value ("Mismatch between input and plan variable value", 2026-12-25)
+  ephemeral = true
 }
