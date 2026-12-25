@@ -41,6 +41,10 @@ Setup guides and the step's hand-off give the exact commands. In short, in a ter
 
 ```bash
 tofu plan -var-file=bootstrap.tfvars -out=bootstrap.tfplan
+tofu show -json bootstrap.tfplan > /dev/shm/bootstrap-plan.json
+python3 ../tools/check_plan.py /dev/shm/bootstrap-plan.json; rm -f /dev/shm/bootstrap-plan.json
 ```
+
+The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply.
 
 Review the plan, then apply that saved plan (`tofu apply bootstrap.tfplan`) and delete it.
