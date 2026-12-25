@@ -138,4 +138,10 @@ jobs:
       - name: Refresh-only apply
         run: |
           tofu -chdir="${ROOT}" init -input=false -no-color
+          # Stops if GitHub's settings differ from the state: a refresh-only apply would
+          # otherwise write that drift into the state unreviewed (fix it first, runbook
+          # Part 2)
+          code=0
+          tofu -chdir="${ROOT}" plan -refresh-only -detailed-exitcode -input=false -no-color || code=$?
+          [ "${code}" -eq 0 ] || { echo "::error::Drift or an error (exit ${code}): not applied"; exit 1; }
           tofu -chdir="${ROOT}" apply -refresh-only -auto-approve -input=false -no-color

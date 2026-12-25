@@ -101,7 +101,7 @@ Restore into a scratch copy first, never over the live state, and apply nothing 
     tofu plan -no-color
     ```
 
-    Expected: `OpenTofu has been successfully initialized!` with no question about migrating state (`-reconfigure` "disregards any existing configuration, preventing migration of any existing state"), then a plan showing only the changes expected since that version. OpenTofu's encryption does not tie the state to its key in the bucket, so the copy decrypts with the same passphrase.
+    Expected: `OpenTofu has been successfully initialized!` with no question about migrating state (`-reconfigure` "disregards any existing configuration, preventing migration of any existing state"), then a plan showing only the changes expected since that version. OpenTofu's encryption does not tie the state to its key in the bucket, so the copy decrypts with the same passphrase. A version written before the last passphrase rotation needs the previous passphrase: give it a temporary fallback as in Part 4, step 5.
 4. **Make it live,** only then: repeat Part 1's check that nothing is running, copy the same version over the live key (step 2's command with `--key '<state key>'`), and run `tofu plan` in the real folder (for `envs/github`, in a pull request). Then remove the scratch copy and the folder:
 
     ```bash
@@ -116,12 +116,48 @@ If the bucket itself is lost, the Backup account's copy is used ([disaster recov
 
 ## Part 4: Rotate the state passphrase
 
-Yearly, and at once if the passphrase may have leaked ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/), [ADR 1061](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1061-credential-rotation/)). OpenTofu changes the key with a `fallback`: every state is read with the old passphrase and written with the new one by any apply, even one with nothing to change; key providers and methods are never renamed, so the new ones are `v2` (then `v3` at the next rotation). During the rotation the old passphrase is in the secret `rl/org/opentofu/state-passphrase-previous`, which CI and every `.envrc` read, when it has a value, as `TF_VAR_state_passphrase_previous`.
+Yearly, and at once if the passphrase may have leaked ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/), [ADR 1061](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1061-credential-rotation/)). OpenTofu changes the key with a `fallback`: "If OpenTofu fails to read your state or plan file with the new method, it will automatically try the fallback method", and "When OpenTofu saves your state or plan file, it will always use the new method". Key providers and methods are never renamed ("The encrypted data stored in the backend contains metadata related to their specific names"), so the old passphrase keeps the current name, `v<old>` (`v1` at the first rotation), and the new one takes the next, `v<new>` (`v2`). During the rotation the old passphrase is in the secret `rl/org/opentofu/state-passphrase-previous`, which CI and every `.envrc` read, when it holds a value other than `-`, as `TF_VAR_state_passphrase_previous`.
 
-1. **Keep the old passphrase:** make a vault export (break-glass kit guide, Part 4), so the kit holds it for the next 12 months.
-2. **In Bitwarden:** copy the old passphrase into a new item `OpenTofu russetleaf - previous state passphrase`; then generate the new one in the item `OpenTofu russetleaf - state passphrase` ([generated passwords and passphrases](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/account-sign-in/#generated-passwords-and-passphrases): 64 characters, `A-Z`, `a-z`, `0-9`). Check both items: each found once with its password `set`, and the two values different.
-3. **In Secrets Manager:** put the old passphrase into `rl/org/opentofu/state-passphrase-previous` and the new one into `rl/org/opentofu/state-passphrase`, each read from its item and passed on standard input (`put-secret-value --secret-string file:///dev/stdin`). From here, every terminal re-enters each folder (`direnv reload`) to read both.
-4. **Add the fallback** to every root module (`bootstrap/`, `envs/github`, `envs/onprem`, `envs/org`, `envs/security`) in one pull request: a variable `state_passphrase_previous` (sensitive), and in `versions.tf`
+**Do steps 3 to 5 in one sitting, with no other pull request open and not across a Monday 06:00 UTC:** from step 3 until step 4 is merged, the configuration on `main` reads the state with the new passphrase only, so every plan, the drift check included, fails.
+
+1. **Check the starting state** (read-only): the AWS sign-ins (`rl-shared-admin`, and `rl-mgmt-admin` for `envs/org`), nothing running and no pull request open, every state written by the current key, and the previous secret empty:
+
+    ```bash
+    gh run list -R russetleaf/russetleaf-infra --status in_progress
+    gh pr list -R russetleaf/russetleaf-infra
+    for k in bootstrap envs/github envs/onprem envs/org envs/security; do printf '%s: ' "$k"; aws s3 cp --profile rl-shared-admin --region us-east-1 "s3://rl-org-opentofu-state-967fm1k3/${k}/terraform.tfstate" - | jq -c '.meta | keys'; done
+    aws secretsmanager get-secret-value --profile rl-shared-admin --region us-east-1 --secret-id rl/org/opentofu/state-passphrase-previous --query SecretString --output text 2>&1 | sed 's/^[^-].*/(a value or no value)/'
+    ```
+
+    Expected: no runs, no pull requests, `["key_provider.pbkdf2.v<old>"]` for all five (any other key means an earlier rotation is unfinished: stop), and `-` or an error (no value yet).
+2. **In Bitwarden** (the desktop app, unlocked): copy the old passphrase into a new **Login** item, `OpenTofu russetleaf - previous state passphrase` (its password, copied from the current item with the copy button); then generate the new passphrase in the item `OpenTofu russetleaf - state passphrase` ([generated passwords and passphrases](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/account-sign-in/#generated-passwords-and-passphrases): **Password**, length 64, `A-Z`, `a-z` and `0-9`, no special characters) and save it. Check both items ([check of a new Bitwarden item](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/account-sign-in/#checking-a-new-bitwarden-item)): each found once by its exact name with its password `set`; the two values different (`[ "$(bw get password '<item 1>')" != "$(bw get password '<item 2>')" ] && echo different`); and the previous item **works**: in `bootstrap/`, `TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - previous state passphrase')" tofu plan -no-color -lock=false` shows `No changes.`
+3. **Make a vault export** (break-glass kit guide, Part 4, written out in full in the hand-off), so a copy outside Bitwarden holds both passphrases before any state is written with the new one.
+4. **Put both in Secrets Manager,** each read from its item and passed on standard input, then check each matches its item:
+
+    ```bash
+    bw get password 'OpenTofu russetleaf - previous state passphrase' | tr -d '\n' | aws secretsmanager put-secret-value --profile rl-shared-admin --region us-east-1 --secret-id rl/org/opentofu/state-passphrase-previous --secret-string file:///dev/stdin --query VersionStages --output text
+    bw get password 'OpenTofu russetleaf - state passphrase' | tr -d '\n' | aws secretsmanager put-secret-value --profile rl-shared-admin --region us-east-1 --secret-id rl/org/opentofu/state-passphrase --secret-string file:///dev/stdin --query VersionStages --output text
+    for pair in 'OpenTofu russetleaf - previous state passphrase|rl/org/opentofu/state-passphrase-previous' 'OpenTofu russetleaf - state passphrase|rl/org/opentofu/state-passphrase'; do
+      [ "$(bw get password "${pair%%|*}")" = "$(aws secretsmanager get-secret-value --profile rl-shared-admin --region us-east-1 --secret-id "${pair##*|}" --query SecretString --output text)" ] && echo "${pair##*|}: match" || echo "${pair##*|}: DIFFERS"
+    done
+    ```
+
+    Expected: `AWSCURRENT` twice, then `match` twice. Then `direnv reload` in every terminal folder, so `.envrc` reads both.
+5. **Add the fallback** to every root module (`bootstrap/`, `envs/github`, `envs/onprem`, `envs/org`, `envs/security`) in one pull request: a variable with no default, so a passphrase that failed to load stops the run instead of producing a wrong key,
+
+    ```hcl
+    variable "state_passphrase_previous" {
+      description = "The previous state passphrase, during a rotation only (the OpenTofu state runbook, Part 4)."
+      type        = string
+      sensitive   = true
+      validation {
+        condition     = length(var.state_passphrase_previous) >= 64
+        error_message = "state_passphrase_previous must be the previous 64-character passphrase."
+      }
+    }
+    ```
+
+    and in `versions.tf` (here for the first rotation, `v1` to `v2`):
 
     ```hcl
     key_provider "pbkdf2" "v1" { passphrase = var.state_passphrase_previous }
@@ -140,10 +176,18 @@ Yearly, and at once if the passphrase may have leaked ([ADR 1054](https://docs.r
     }
     ```
 
-    Its plans must show no changes. Merge it; its `opentofu-apply` run has no plan to apply.
-5. **Re-encrypt every state** with an apply that changes nothing: locally, in `bootstrap/`, `envs/org`, `envs/security` and `envs/onprem` (each with what its README sets before a plan), `tofu apply -refresh-only` after a plan showing `No changes`, answering `yes`; for `envs/github`, run `opentofu-apply` by hand (**Actions** → `opentofu-apply` → **Run workflow**, `refresh-only` checked) and approve it in `apply`.
-6. **Remove the fallback** in a second pull request: `v2` alone in `versions.tf`, the variable removed. Every root module must plan with the new passphrase alone (locally, and in the pull request for `envs/github`); then check the old one is refused: in one root, a plan with `TF_VAR_state_passphrase` set to the old passphrase fails to decrypt.
-7. **Empty the previous secret** (`put-secret-value` with the value `-`, which the readers treat as empty, since a secret cannot be emptied), and keep the Bitwarden item `OpenTofu russetleaf - previous state passphrase` for 12 months, until the last state copy made with it has expired; then delete it.
+    Expected: every root's plan shows `No changes.` (locally for the four, in the pull request for `envs/github`). Merge it; its `opentofu-apply` run finds no plan to apply.
+6. **Re-encrypt every state** with an apply that changes nothing ("Run tofu apply", the encryption docs' migration step; a state read through a fallback is written again even when nothing changed). Locally, in `bootstrap/`, `envs/org` (with `AWS_PROFILE=rl-mgmt-admin` and `-var-file=org.tfvars`), `envs/security` (`-var-file=security.tfvars`) and `envs/onprem`: `tofu apply -refresh-only`. If OpenTofu lists objects changed outside OpenTofu and asks to update the state, answer `yes` only when each change is expected (in `bootstrap/`, the passphrase secret version's `version_stages`, moved by step 4); otherwise answer no and use Part 2. For `envs/github`: **Actions** → `opentofu-apply` → **Run workflow**, **Branch:** `main`, the refresh-only box checked (the form shows its description), **Run workflow**; then the run's **Review deployments** → `apply` → **Approve and deploy**. That run stops without applying if GitHub's settings have drifted. Then check every state was written with the new key:
+
+    ```bash
+    for k in bootstrap envs/github envs/onprem envs/org envs/security; do printf '%s: ' "$k"; aws s3 cp --profile rl-shared-admin --region us-east-1 "s3://rl-org-opentofu-state-967fm1k3/${k}/terraform.tfstate" - | jq -c '.meta | keys'; done
+    ```
+
+    Expected: `["key_provider.pbkdf2.v<new>"]` for all five. If any still shows `v<old>`, apply it again before going on.
+7. **Remove the fallback** in a second pull request: `v<new>` alone in `versions.tf`, and the variable removed. Expected: every root plans with the new passphrase alone, `No changes.`, which shows the new item **works**. Then check the old passphrase is refused, in `bootstrap/`: `TF_VAR_state_passphrase="$(bw get password 'OpenTofu russetleaf - previous state passphrase')" tofu plan -no-color -lock=false 2>&1 | grep -c 'decryption failed'`, Expected a count above `0`.
+8. **Empty the previous secret,** since a secret's value cannot be removed: `printf -- - | aws secretsmanager put-secret-value --profile rl-shared-admin --region us-east-1 --secret-id rl/org/opentofu/state-passphrase-previous --secret-string file:///dev/stdin --query VersionStages --output text`, Expected `AWSCURRENT`. Keep the Bitwarden item `OpenTofu russetleaf - previous state passphrase` until the last state copy written with it has expired (90 days in the state bucket, and the Backup account's retention from step 2.5), then delete it; make a new vault export, since items changed.
+
+After a suspected leak, the old versions in the state bucket (90 days) and the Backup account's copies stay readable with the leaked passphrase; whether to delete them is decided when it happens.
 
 ## References
 
