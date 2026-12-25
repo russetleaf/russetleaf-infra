@@ -136,8 +136,12 @@ jobs:
           tofu -chdir="${ROOT}" init -input=false -no-color
           # Stops if GitHub's settings differ from the state: a refresh-only apply would
           # otherwise write that drift into the state unreviewed (fix it first, runbook
-          # Part 2)
-          code=0
-          tofu -chdir="${ROOT}" plan -refresh-only -detailed-exitcode -input=false -no-color || code=$?
-          [ "${code}" -eq 0 ] || { echo "::error::Drift or an error (exit ${code}): not applied"; exit 1; }
-          tofu -chdir="${ROOT}" apply -refresh-only -auto-approve -input=false -no-color
+          # Part 2). The rulesets' etag, which GitHub recomputes by itself, is not drift.
+          # The plan's JSON holds sensitive values: kept in the runner's temp folder and
+          # deleted, never printed
+          tofu -chdir="${ROOT}" plan -refresh-only -input=false -no-color -out=refresh.tfplan
+          tofu -chdir="${ROOT}" show -json refresh.tfplan > "${RUNNER_TEMP}/refresh.json"
+          drift="$(jq '[.resource_drift[]? | select((.change.before | del(.etag)) != (.change.after | del(.etag))) | .address]' "${RUNNER_TEMP}/refresh.json")"
+          rm -f "${RUNNER_TEMP}/refresh.json"
+          if [ "${drift}" != "[]" ]; then echo "::error::Drift in ${drift}: not applied"; exit 1; fi
+          tofu -chdir="${ROOT}" apply -input=false -no-color refresh.tfplan
