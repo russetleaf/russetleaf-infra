@@ -4,7 +4,7 @@
 # by hand (the setup guides) and are not managed here.
 
 locals {
-  stale_test_wait = ["russetleaf-gitops/gitlab-sync"]
+  stale_test_wait = ["russetleaf-gitops/gitlab-sync", "russetleaf-wordpress/gitlab-sync"]
 
   environments = {
     "russetleaf-docs/github-pages"     = { repository = "russetleaf-docs", environment = "github-pages", policy_id = 65262351, reviewers = false, admins_bypass = true }
