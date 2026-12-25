@@ -31,6 +31,23 @@ class Tags(unittest.TestCase):
         p = plan(change("aws_s3_bucket.a", "aws_s3_bucket", {"tags_all": {"Project": "russetleaf"}}))
         self.assertEqual(cp.tag_problems(p), ["aws_s3_bucket.a: missing tags Site, Env"])
 
+    def test_untagged_without_default_tags_fails(self):
+        c = change("aws_s3_bucket.a", "aws_s3_bucket", {"bucket": "b", "tags": None})
+        c["change"]["after_unknown"] = {"tags_all": True}
+        self.assertEqual(cp.tag_problems(plan(c)), ["aws_s3_bucket.a: missing tags Project, Site, Env"])
+
+    def test_own_tags_pass_when_tags_all_is_unknown(self):
+        c = change("aws_s3_bucket.a", "aws_s3_bucket", {"bucket": "b", "tags": TAGS})
+        c["change"]["after_unknown"] = {"tags_all": True}
+        self.assertEqual(cp.tag_problems(plan(c)), [])
+
+    def test_unknown_tags_all_with_default_tags_is_skipped(self):
+        c = change("aws_s3_bucket.a", "aws_s3_bucket", {"bucket": "b", "tags": {"Name": "x"}})
+        c["change"]["after_unknown"] = {"tags_all": True}
+        p = plan(c)
+        p["configuration"] = {"provider_config": {"aws": {"name": "aws", "expressions": {"default_tags": [{"tags": {}}]}}}}
+        self.assertEqual(cp.tag_problems(p), [])
+
     def test_untaggable_and_other_providers_are_skipped(self):
         p = plan(change("aws_iam_role_policy.a", "aws_iam_role_policy", {"policy": "{}"}),
                  change("github_repository_ruleset.a", "github_repository_ruleset", {"tags_all": {}}))
