@@ -68,6 +68,20 @@ jobs:
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r .value > "${RUNNER_TEMP}/oidc-token"
           echo "::add-mask::${ROLE}"
           { echo "AWS_ROLE_ARN=${ROLE}"; echo "AWS_WEB_IDENTITY_TOKEN_FILE=${RUNNER_TEMP}/oidc-token"; } >> "${GITHUB_ENV}"
+      # THROWAWAY (step 2.4 acceptance tests; never merged)
+      - name: "Test: the plan role is refused the write app's key"
+        run: |
+          out="$(aws secretsmanager get-secret-value --secret-id rl/org/github/opentofu-app --query Name --output text 2>&1 || true)"
+          echo "${out}" | grep -oE 'AccessDeniedException|is not authorized|explicit deny[^.]*' | sort -u
+          echo "${out}" | grep -q 'rl/org/github/opentofu-app$' && echo "RESULT: THE WRITE KEY WAS READ" || echo "RESULT: refused"
+      - name: "Test: an insecure plan fails the tag check, Access Analyzer and Checkov"
+        run: |
+          tofu -chdir=tests/throwaway-insecure init -input=false -no-color > /dev/null
+          tofu -chdir=tests/throwaway-insecure plan -input=false -no-color -out=tfplan | grep -E '^Plan:'
+          tofu -chdir=tests/throwaway-insecure show -json -plan=tfplan > "${RUNNER_TEMP}/insecure.json"
+          python3 tools/check_plan.py "${RUNNER_TEMP}/insecure.json" && echo "RESULT: check_plan PASSED (wrong)" || echo "RESULT: check_plan failed, as expected"
+          checkov -f "${RUNNER_TEMP}/insecure.json" --framework terraform_plan --compact --quiet | grep -E '^Check: CKV_AWS_(53|54|55|56|70)' || true
+          rm -f "${RUNNER_TEMP}/insecure.json"
       - name: Read the passphrase and the read app's key
         run: |
           pass="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase --query SecretString --output text)"
