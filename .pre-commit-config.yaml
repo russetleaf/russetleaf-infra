@@ -1,7 +1,7 @@
 # Pre-commit hooks for russetleaf-infra: the same checks as CI, run on each commit.
 # Install once per clone with: pre-commit install
-# The tools come from russetleaf-docs/scripts/workstation/setup-ubuntu.sh and, for gitleaks, from this
-# repo's .mise.toml (mise install), so the hooks are "system" hooks: nothing is
+# The tools come from russetleaf-docs/scripts/workstation/setup-ubuntu.sh and, for gitleaks, OpenTofu
+# and terraform-docs, from this repo's .mise.toml (mise install), so the hooks are "system" hooks: nothing is
 # downloaded. Vale needs its style package once per clone: vale sync.
 repos:
   - repo: local
@@ -10,6 +10,23 @@ repos:
         name: secret scan of the staged changes (gitleaks)
         entry: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
         language: system
+        pass_filenames: false
+      - id: tofu-fmt
+        name: OpenTofu formatting (tofu fmt)
+        entry: tofu fmt -check -diff
+        language: system
+        files: \.(tf|tftest\.hcl)$
+      - id: terraform-docs
+        name: module READMEs up to date (terraform-docs)
+        entry: bash -c 'for m in modules/*/; do terraform-docs markdown table --output-file README.md --output-mode inject "$m" >/dev/null || exit 1; done; git diff --exit-code -- modules/*/README.md'
+        language: system
+        files: ^modules/
+        pass_filenames: false
+      - id: checkov-terraform
+        name: Checkov on the OpenTofu code, with the repo's own policies
+        entry: checkov --config-file .checkov.yaml --framework terraform --compact --quiet -d .
+        language: system
+        files: \.tf$
         pass_filenames: false
       - id: shellcheck
         name: shellcheck

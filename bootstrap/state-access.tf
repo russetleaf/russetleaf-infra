@@ -37,7 +37,10 @@ data "aws_iam_policy_document" "state_access" {
     sid     = "StatePassphrase"
     actions = ["secretsmanager:GetSecretValue"]
     # The secret's ARN ends in six random characters; AWS's documented wildcard for them
-    resources = ["arn:aws:secretsmanager:us-east-1:${var.account_ids["shared"]}:secret:rl/org/opentofu/state-passphrase-??????"]
+    resources = [
+      "arn:aws:secretsmanager:us-east-1:${var.account_ids["shared"]}:secret:rl/org/opentofu/state-passphrase-??????",
+      "arn:aws:secretsmanager:us-east-1:${var.account_ids["shared"]}:secret:rl/org/opentofu/state-passphrase-previous-??????",
+    ]
   }
 
   statement {

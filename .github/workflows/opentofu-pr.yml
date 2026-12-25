@@ -73,6 +73,9 @@ jobs:
           pass="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase --query SecretString --output text)"
           app="$(aws secretsmanager get-secret-value --secret-id rl/org/github/opentofu-read-app --query SecretString --output text)"
           echo "::add-mask::${pass}"
+          # During a passphrase rotation only: the old passphrase, for the fallback
+          prev="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase-previous --query SecretString --output text 2>/dev/null || true)"
+          if [ -n "${prev}" ] && [ "${prev}" != "-" ]; then echo "::add-mask::${prev}"; echo "TF_VAR_state_passphrase_previous=${prev}" >> "${GITHUB_ENV}"; fi
           jq -r '.private_key' <<<"${app}" | while IFS= read -r line; do [ -n "${line}" ] && echo "::add-mask::${line}"; done
           { echo "TF_VAR_state_passphrase=${pass}"; echo "TF_VAR_github_app<<RL_EOF"; echo "${app}"; echo "RL_EOF"; } >> "${GITHUB_ENV}"
       - name: Plan
