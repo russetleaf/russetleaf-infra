@@ -4,7 +4,8 @@
 
 Reads `tofu show -json -plan=<file>` output and fails (exit 1) on:
   - an AWS resource created or updated without the tags Project, Site and Env in
-    `tags_all` (where `default_tags` appear)
+    `tags_all`, or in its own `tags` when `tags_all` is unknown until the apply (no
+    `default_tags`); resource types without tags are skipped
   - an AWS resource outside us-east-1 and us-west-2, the Regions the SCPs allow
   - a policy in the plan that IAM Access Analyzer's `validate-policy` reports an
     ERROR or SECURITY_WARNING for; that `check-no-public-access` reports as public,
@@ -53,12 +54,30 @@ def is_aws(rc_type):
     return rc_type.startswith("aws_")
 
 
+def has_default_tags(plan):
+    """Whether any AWS provider configuration in the plan sets default_tags."""
+    configs = plan.get("configuration", {}).get("provider_config", {}).values()
+    return any(c.get("name") == "aws" and c.get("expressions", {}).get("default_tags") for c in configs)
+
+
 def tag_problems(plan):
     out = []
-    for address, rtype, _, after in changed(plan):
-        if not is_aws(rtype) or "tags_all" not in after:
+    for rc in plan.get("resource_changes", []):
+        change = rc.get("change", {})
+        actions = change.get("actions", [])
+        if not is_aws(rc["type"]) or not ("create" in actions or "update" in actions):
             continue
-        tags = after.get("tags_all") or {}
+        address, after = rc["address"], change.get("after") or {}
+        if "tags_all" in after:
+            tags = after.get("tags_all") or {}
+        elif (change.get("after_unknown") or {}).get("tags_all") and not has_default_tags(plan):
+            # With no default_tags, an untagged resource's tags_all stays unknown
+            # until the apply: only its own tags can be checked. Where default_tags
+            # are set, tags_all is unknown only when a tag's value is, and the
+            # default tags still apply
+            tags = after.get("tags") or {}
+        else:
+            continue
         missing = [t for t in REQUIRED_TAGS if not tags.get(t)]
         if missing:
             out.append(f"{address}: missing tags {', '.join(missing)}")
