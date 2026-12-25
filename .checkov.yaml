@@ -2,3 +2,6 @@
 framework:
   - github_actions
   - terraform
+# The repo's own policies (Phase 1 step 2.4 spec): .checkov/
+external-checks-dir:
+  - .checkov
