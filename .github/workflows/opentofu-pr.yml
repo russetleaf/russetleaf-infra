@@ -31,6 +31,8 @@ jobs:
             tofu -chdir="${root}" validate -no-color
             echo "::endgroup::"
           done
+      - name: Plan-check tool's tests
+        run: python3 -m unittest discover -s tools/tests
       - name: Module tests
         run: |
           for module in modules/*/; do
@@ -57,7 +59,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
-          install_args: opentofu awscli gitleaks
+          install_args: opentofu awscli gitleaks uv pipx:checkov
       - name: Sign in to AWS with the plan role (OIDC)
         env:
           ROLE: ${{ secrets.AWS_ROLE_PLAN_SHARED }}
@@ -83,6 +85,17 @@ jobs:
           echo "changes=$([ "${code}" -eq 2 ] && echo true || echo false)" >> "${GITHUB_OUTPUT}"
           tofu -chdir="${ROOT}" show -no-color tfplan > "${RUNNER_TEMP}/plan.txt"
           gitleaks dir --no-banner --redact "${RUNNER_TEMP}/plan.txt"
+      # The plan's JSON holds sensitive values in clear: written to the runner's temp
+      # folder, checked, and deleted, never uploaded
+      - name: Check the plan (tags, Regions, IAM Access Analyzer, Checkov)
+        run: |
+          tofu -chdir="${ROOT}" show -json -plan=tfplan > "${RUNNER_TEMP}/plan.json"
+          status=0
+          python3 tools/check_plan.py "${RUNNER_TEMP}/plan.json" || status=1
+          checkov -f "${RUNNER_TEMP}/plan.json" --framework terraform_plan --external-checks-dir .checkov \
+            --repo-root-for-plan-enrichment "${ROOT}" --compact --quiet || status=1
+          rm -f "${RUNNER_TEMP}/plan.json"
+          exit "${status}"
       # Uploaded only when the plan has changes, so the apply knows there is nothing to do
       - name: Upload the saved plan (encrypted by OpenTofu)
         if: steps.plan.outputs.changes == 'true'

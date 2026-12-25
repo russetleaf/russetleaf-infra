@@ -18,6 +18,7 @@ Not managed here: each repo's merge settings and its secret scanning and push pr
 Only in CI (`.github/workflows/`), never from the workstation:
 
 - **`opentofu-pr`:** on a pull request, the plan role in russetleaf-shared-services reads the state passphrase and the key of the read-only app `russetleaf-opentofu-read`, plans, comments the plan's text and, when there are changes, uploads the saved plan (encrypted) as the artifact `tfplan-github`, kept 7 days.
+- **The plan's checks,** in the same job: `tools/check_plan.py` (every AWS resource tagged `Project`, `Site` and `Env`; only `us-east-1` and `us-west-2`; each policy through IAM Access Analyzer's `validate-policy`, `check-no-public-access` and `check-no-new-access`) and Checkov on the plan with the repo's own policies in `.checkov/`. The plan's JSON, which holds sensitive values in clear, is deleted after them, never uploaded.
 - **`opentofu-apply`:** after the merge, finds that pull request's last successful `opentofu-pr` run and, when its plan had changes, waits for the operator's approval in the `apply` environment; the apply role reads the key of `russetleaf-opentofu` and applies exactly that saved plan.
 
 The workflows read the role ARNs from the Actions secrets `AWS_ROLE_PLAN_SHARED` (repository) and `AWS_ROLE_APPLY_SHARED` (the `apply` environment), so account IDs stay out of the public logs.

@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# This program is licensed under the terms of the GNU General Public License v3.0.
+"""Check an OpenTofu plan's JSON before it is applied (Phase 1 step 2.4 spec).
+
+Reads `tofu show -json -plan=<file>` output and fails (exit 1) on:
+  - an AWS resource created or updated without the tags Project, Site and Env in
+    `tags_all` (where `default_tags` appear)
+  - an AWS resource outside us-east-1 and us-west-2, the Regions the SCPs allow
+  - a policy in the plan that IAM Access Analyzer's `validate-policy` reports an
+    ERROR or SECURITY_WARNING for; that `check-no-public-access` reports as public,
+    for the resource types it supports; or that `check-no-new-access` reports as
+    granting more than the policy it replaces (new cross-account access included)
+
+The Access Analyzer checks call the AWS CLI with the caller's credentials (the plan
+role in CI, the operator's profile on the workstation); `--no-aws` skips them. The
+plan JSON holds sensitive values in clear, so it is read from a file the caller
+deletes, and nothing from it but resource addresses is printed.
+
+Usage: tools/check_plan.py [--no-aws] [--region REGION] <plan.json>
+"""
+import argparse
+import json
+import subprocess
+import sys
+
+REQUIRED_TAGS = ("Project", "Site", "Env")
+ALLOWED_REGIONS = {"us-east-1", "us-west-2"}
+
+# Policy attributes by resource type: (attribute, Access Analyzer policy type,
+# check-no-public-access resource type or None)
+POLICIES = {
+    "aws_iam_policy": ("policy", "IDENTITY_POLICY", None),
+    "aws_iam_role_policy": ("policy", "IDENTITY_POLICY", None),
+    "aws_iam_group_policy": ("policy", "IDENTITY_POLICY", None),
+    "aws_iam_role": ("assume_role_policy", "RESOURCE_POLICY", "AWS::IAM::AssumeRolePolicyDocument"),
+    "aws_s3_bucket_policy": ("policy", "RESOURCE_POLICY", "AWS::S3::Bucket"),
+    "aws_kms_key": ("policy", "RESOURCE_POLICY", "AWS::KMS::Key"),
+    "aws_secretsmanager_secret_policy": ("policy", "RESOURCE_POLICY", "AWS::SecretsManager::Secret"),
+    "aws_sns_topic_policy": ("policy", "RESOURCE_POLICY", "AWS::SNS::Topic"),
+    "aws_sqs_queue_policy": ("policy", "RESOURCE_POLICY", "AWS::SQS::Queue"),
+}
+
+
+def changed(plan):
+    """Yield (address, type, before, after) for resources created or updated."""
+    for rc in plan.get("resource_changes", []):
+        actions = rc.get("change", {}).get("actions", [])
+        if "create" in actions or "update" in actions:
+            yield rc["address"], rc["type"], rc["change"].get("before"), rc["change"].get("after") or {}
+
+
+def is_aws(rc_type):
+    return rc_type.startswith("aws_")
+
+
+def tag_problems(plan):
+    out = []
+    for address, rtype, _, after in changed(plan):
+        if not is_aws(rtype) or "tags_all" not in after:
+            continue
+        tags = after.get("tags_all") or {}
+        missing = [t for t in REQUIRED_TAGS if not tags.get(t)]
+        if missing:
+            out.append(f"{address}: missing tags {', '.join(missing)}")
+    return out
+
+
+def region_problems(plan):
+    out = []
+    for address, rtype, _, after in changed(plan):
+        region = after.get("region") if is_aws(rtype) else None
+        if region and region not in ALLOWED_REGIONS:
+            out.append(f"{address}: Region {region} is not allowed")
+    return out
+
+
+def aws(args):
+    """Run an AWS CLI command and return its JSON output."""
+    result = subprocess.run(["aws", *args, "--output", "json"], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or f"aws {args[0]} failed")
+    return json.loads(result.stdout or "{}")
+
+
+def policy_problems(plan, region):
+    out = []
+    for address, rtype, before, after in changed(plan):
+        spec = POLICIES.get(rtype)
+        if not spec:
+            continue
+        attr, policy_type, public_type = spec
+        document = after.get(attr)
+        if not document:
+            continue
+        found = aws(["accessanalyzer", "validate-policy", "--region", region,
+                     "--policy-type", policy_type, "--policy-document", document])
+        for f in found.get("findings", []):
+            if f.get("findingType") in ("ERROR", "SECURITY_WARNING"):
+                out.append(f"{address}: {f['findingType']} {f.get('issueCode')}")
+        if public_type:
+            result = aws(["accessanalyzer", "check-no-public-access", "--region", region,
+                          "--policy-document", document, "--resource-type", public_type])
+            if result.get("result") == "FAIL":
+                out.append(f"{address}: the policy grants public access")
+        previous = (before or {}).get(attr)
+        if previous and previous != document:
+            result = aws(["accessanalyzer", "check-no-new-access", "--region", region,
+                          "--policy-type", policy_type, "--new-policy-document", document,
+                          "--existing-policy-document", previous])
+            if result.get("result") == "FAIL":
+                out.append(f"{address}: the policy grants new access")
+    return out
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("plan_json")
+    parser.add_argument("--no-aws", action="store_true", help="skip the Access Analyzer checks")
+    parser.add_argument("--region", default="us-east-1")
+    args = parser.parse_args(argv)
+    with open(args.plan_json, encoding="utf-8") as f:
+        plan = json.load(f)
+    problems = tag_problems(plan) + region_problems(plan)
+    if not args.no_aws:
+        problems += policy_problems(plan, args.region)
+    for p in problems:
+        print(p)
+    print(f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
