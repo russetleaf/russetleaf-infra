@@ -8,8 +8,18 @@ locals {
   ruleset_checks = {
     "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
     "russetleaf-gitops"    = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor"]
-    "russetleaf-infra"     = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor"]
+    "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
     "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
+  }
+
+  # russetleaf-infra requires a branch to be up to date with main before merging, so
+  # the saved plan its apply uses was made from the code that merged (step 2.4 spec,
+  # decision 7)
+  ruleset_strict = {
+    "russetleaf-docs"      = false
+    "russetleaf-gitops"    = false
+    "russetleaf-infra"     = true
+    "russetleaf-wordpress" = false
   }
 
   ruleset_ids = {
@@ -56,7 +66,7 @@ resource "github_repository_ruleset" "main" {
     }
 
     required_status_checks {
-      strict_required_status_checks_policy = false
+      strict_required_status_checks_policy = local.ruleset_strict[each.key]
       do_not_enforce_on_create             = false
 
       dynamic "required_check" {
