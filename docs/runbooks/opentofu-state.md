@@ -94,7 +94,7 @@ Restore into a scratch copy first, never over the live state, and apply nothing 
     cd /tmp/restore-check && direnv allow .
     ```
 
-    Then, once direnv has loaded:
+    Then, once direnv has loaded, with anything else the root module's README sets before a plan (for `envs/org`, `export AWS_PROFILE=rl-mgmt-admin`, which its provider uses; for `envs/security`, its `-var-file`):
 
     ```bash
     tofu init -reconfigure -backend-config=key='scratch/<state key>'
