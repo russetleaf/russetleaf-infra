@@ -4,8 +4,6 @@
 # by hand (the setup guides) and are not managed here.
 
 locals {
-  stale_test_wait = ["russetleaf-gitops/gitlab-sync", "russetleaf-wordpress/gitlab-sync"]
-
   environments = {
     "russetleaf-docs/github-pages"     = { repository = "russetleaf-docs", environment = "github-pages", policy_id = 65262351, reviewers = false, admins_bypass = true }
     "russetleaf-docs/gitlab-sync"      = { repository = "russetleaf-docs", environment = "gitlab-sync", policy_id = 68895066, reviewers = false, admins_bypass = true }
@@ -37,8 +35,6 @@ resource "github_repository_environment" "this" {
   environment         = each.value.environment
   can_admins_bypass   = each.value.admins_bypass
   prevent_self_review = false
-  # Step 2.4's stale-plan test, removed after it
-  wait_timer = contains(local.stale_test_wait, each.key) ? 1 : null
 
   dynamic "reviewers" {
     for_each = each.value.reviewers ? [1] : []
