@@ -20,7 +20,7 @@ locals {
   # The commit of russetleaf-gitops whose Cilium and Argo CD values the bootstrap
   # renders (step 3.1, decision 2): the same files Argo CD applies, so a fresh
   # bootstrap and Argo CD never differ. Renovate updates it to main's latest commit.
-  gitops_values_ref = "3f464784b2f1c22fd276e37b2d6a80a5775f5c29" # main
+  gitops_values_ref = "d39647ebc3ee70fff0363f375a099426a81e322f" # main
 
   lan_subnet       = "10.10.0.0/24"
   wireguard_subnet = "10.10.99.0/24"
