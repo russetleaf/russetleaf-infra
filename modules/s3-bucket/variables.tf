@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "versioned" {
-  description = "Whether the bucket keeps old versions (ADR 1042)."
+  description = "Whether the bucket keeps old versions."
   type        = bool
   default     = false
 }
