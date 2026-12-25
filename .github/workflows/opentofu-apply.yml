@@ -8,15 +8,11 @@ name: opentofu-apply
 on:
   push:
     branches: [main]
-  # By hand, a refresh-only apply that rewrites envs/github's state: during a passphrase
-  # rotation it re-encrypts the state with the new passphrase (the OpenTofu state
-  # runbook, Part 4), since a plan with no changes would otherwise leave it as it is
+  # By hand: a refresh-only apply that rewrites envs/github's state, the only by-hand
+  # use, with no inputs (Checkov CKV_GHA_7). During a passphrase rotation it re-encrypts
+  # the state with the new passphrase (the OpenTofu state runbook, Part 4), since a plan
+  # with no changes would otherwise leave it as it is
   workflow_dispatch:
-    inputs:
-      refresh-only:
-        description: "Run a refresh-only apply of envs/github (passphrase rotation)"
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -100,7 +96,7 @@ jobs:
           tofu -chdir="${ROOT}" apply -input=false -no-color tfplan
 
   refresh-github:
-    if: github.event_name == 'workflow_dispatch' && inputs.refresh-only
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: apply
