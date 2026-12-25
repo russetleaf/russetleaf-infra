@@ -29,7 +29,11 @@ In a terminal in this folder, with the CLI signed in (`aws sso login --sso-sessi
 export AWS_PROFILE=rl-mgmt-admin
 tofu init
 tofu plan -var-file=org.tfvars -out=org.tfplan
+tofu show -json org.tfplan > /dev/shm/org-plan.json
+python3 ../../tools/check_plan.py /dev/shm/org-plan.json; rm -f /dev/shm/org-plan.json
 ```
+
+The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply.
 
 Read the plan, then apply that saved plan, which is encrypted like the state:
 

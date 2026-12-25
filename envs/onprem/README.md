@@ -169,7 +169,11 @@ Expected: `/dev/shm/tmp.<random>/rl-onprem-cp01.yaml is valid for metal mode`, a
 ```bash
 tofu plan -out=onprem.tfplan
 tofu show -no-color onprem.tfplan > <scratchpad>/onprem-plan.txt
+tofu show -json onprem.tfplan > /dev/shm/onprem-plan.json
+python3 ../../tools/check_plan.py /dev/shm/onprem-plan.json; rm -f /dev/shm/onprem-plan.json
 ```
+
+The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply.
 
 The plan creates one `talos_machine_configuration_apply` per node, the bootstrap, the kubeconfig and the two credential files, and never replaces `talos_machine_secrets`.
 
