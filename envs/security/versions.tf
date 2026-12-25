@@ -31,6 +31,10 @@ terraform {
 
   encryption {
     key_provider "pbkdf2" "v1" {
+      passphrase = var.state_passphrase_previous
+    }
+
+    key_provider "pbkdf2" "v2" {
       passphrase = var.state_passphrase
     }
 
@@ -38,14 +42,24 @@ terraform {
       keys = key_provider.pbkdf2.v1
     }
 
+    method "aes_gcm" "v2" {
+      keys = key_provider.pbkdf2.v2
+    }
+
     state {
-      method   = method.aes_gcm.v1
+      method   = method.aes_gcm.v2
       enforced = true
+      fallback {
+        method = method.aes_gcm.v1
+      }
     }
 
     plan {
-      method   = method.aes_gcm.v1
+      method   = method.aes_gcm.v2
       enforced = true
+      fallback {
+        method = method.aes_gcm.v1
+      }
     }
   }
 }
