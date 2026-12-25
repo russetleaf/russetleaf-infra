@@ -1,0 +1,83 @@
+name: opentofu-drift
+
+# The weekly drift check (Phase 1 step 2.4 spec): plans envs/github on main with the
+# plan role, whose trust allows main only for a workflow named exactly opentofu-drift.
+# A plan with changes (drift) or an error posts to #rl-security and fails, so GitHub
+# also emails the operator (decision 6). envs/security, envs/onprem and envs/org are
+# checked by hand.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opentofu-apply
+  cancel-in-progress: false
+
+jobs:
+  drift-github:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      ROOT: envs/github
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: opentofu awscli
+      - name: Sign in to AWS with the plan role (OIDC)
+        env:
+          ROLE: ${{ secrets.AWS_ROLE_PLAN_SHARED }}
+        run: |
+          curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r .value > "${RUNNER_TEMP}/oidc-token"
+          echo "::add-mask::${ROLE}"
+          { echo "AWS_ROLE_ARN=${ROLE}"; echo "AWS_WEB_IDENTITY_TOKEN_FILE=${RUNNER_TEMP}/oidc-token"; } >> "${GITHUB_ENV}"
+      - name: Read the passphrase, the read app's key and the webhook
+        run: |
+          pass="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase --query SecretString --output text)"
+          app="$(aws secretsmanager get-secret-value --secret-id rl/org/github/opentofu-read-app --query SecretString --output text)"
+          hook="$(aws secretsmanager get-secret-value --secret-id rl/org/slack/security-webhook --query SecretString --output text)"
+          echo "::add-mask::${pass}"
+          echo "::add-mask::${hook}"
+          jq -r '.private_key' <<<"${app}" | while IFS= read -r line; do [ -n "${line}" ] && echo "::add-mask::${line}"; done
+          { echo "TF_VAR_state_passphrase=${pass}"; echo "TF_VAR_github_app<<RL_EOF"; echo "${app}"; echo "RL_EOF"; echo "SLACK_WEBHOOK=${hook}"; } >> "${GITHUB_ENV}"
+      - name: Plan
+        id: plan
+        run: |
+          tofu -chdir="${ROOT}" init -input=false -no-color
+          code=0
+          tofu -chdir="${ROOT}" plan -input=false -no-color -detailed-exitcode -lock=false || code=$?
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          case "${code}" in
+            0) echo "No drift" ;;
+            2) echo "::error::Drift: GitHub's settings differ from envs/github"; exit 1 ;;
+            *) echo "::error::The plan failed"; exit 1 ;;
+          esac
+      - name: Report to #rl-security
+        if: failure()
+        env:
+          CODE: ${{ steps.plan.outputs.code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          what="$([ "${CODE}" = 2 ] && echo "GitHub's settings have drifted from envs/github" || echo "The envs/github drift check failed")"
+          export TEXT=":warning: ${what}: ${RUN_URL}"
+          # The webhook URL is a secret: read by Python from the environment, never put on
+          # a command line
+          python3 - <<'PY'
+          import json, os, urllib.request
+          req = urllib.request.Request(os.environ["SLACK_WEBHOOK"], method="POST",
+                                       data=json.dumps({"text": os.environ["TEXT"]}).encode(),
+                                       headers={"Content-type": "application/json"})
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print("Slack:", resp.status)
+          PY
