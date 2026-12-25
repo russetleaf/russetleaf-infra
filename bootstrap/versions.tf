@@ -33,16 +33,10 @@ terraform {
   }
 
   encryption {
-    key_provider "pbkdf2" "v1" {
-      passphrase = var.state_passphrase_previous
-    }
-
+    # v2 since the passphrase rotation of 2026-12-25 (the OpenTofu state runbook,
+    # Part 4); key providers and methods are never renamed, so the next is v3
     key_provider "pbkdf2" "v2" {
       passphrase = var.state_passphrase
-    }
-
-    method "aes_gcm" "v1" {
-      keys = key_provider.pbkdf2.v1
     }
 
     method "aes_gcm" "v2" {
@@ -52,17 +46,11 @@ terraform {
     state {
       method   = method.aes_gcm.v2
       enforced = true
-      fallback {
-        method = method.aes_gcm.v1
-      }
     }
 
     plan {
       method   = method.aes_gcm.v2
       enforced = true
-      fallback {
-        method = method.aes_gcm.v1
-      }
     }
   }
 }
