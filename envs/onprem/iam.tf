@@ -11,13 +11,21 @@ locals {
   secret_arn   = "arn:aws:secretsmanager:us-east-1:${var.aws_account_id}:secret"
   ses_identity = "arn:aws:ses:us-east-1:${var.aws_account_id}:identity/russetleaf.dev"
 
-  # Each job's statements: Sid => { actions, resources }
+  # Each job's statements: Sid => { actions, resources, effect (Allow when left out) }
   cluster_jobs = {
     # Reads the cluster's secrets (ADR 1050), and nothing else
     "external-secrets" = {
       ReadClusterSecrets = {
         actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
         resources = ["${local.secret_arn}:rl/onprem/*"]
+      }
+      # Its own key is never synced into the cluster (it is copied in by hand, the
+      # credential leak runbook), so no ExternalSecret in any namespace may read it
+      # (step 4.2, decision log 2026-12-26)
+      DenyOwnKey = {
+        effect    = "Deny"
+        actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+        resources = ["${local.secret_arn}:rl/onprem/external-secrets/*"]
       }
     }
     # WordPress's uploads (step 5.x)
@@ -134,6 +142,7 @@ data "aws_iam_policy_document" "cluster" {
     for_each = each.value
     content {
       sid       = statement.key
+      effect    = try(statement.value.effect, "Allow")
       actions   = statement.value.actions
       resources = statement.value.resources
     }
