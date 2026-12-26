@@ -23,7 +23,7 @@ The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-ser
 
 ## Running it
 
-In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired) and the backend set up once ([bootstrap README](../../bootstrap/README.md#state)), so that direnv has set the passphrase:
+In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired, where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button)) and the backend set up once ([bootstrap README](../../bootstrap/README.md#state)), so that direnv has set the passphrase:
 
 ```bash
 export AWS_PROFILE=rl-mgmt-admin

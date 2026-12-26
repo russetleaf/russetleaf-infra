@@ -16,7 +16,7 @@ On the S3 backend, set up once per clone as the [bootstrap README](../../bootstr
 
 ## Running it
 
-In a terminal, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired). Enter the folder in a command of its own, since direnv sets the passphrase only when the prompt returns:
+In a terminal, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired, where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button)). Enter the folder in a command of its own, since direnv sets the passphrase only when the prompt returns:
 
 ```bash
 cd ~/GitHub/russetleaf-infra/envs/security
