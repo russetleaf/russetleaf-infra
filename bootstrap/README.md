@@ -23,7 +23,7 @@ Each folder on the S3 backend (this one, `envs/org` and `envs/onprem`) needs two
 - `backend.hcl`, ignored by Git since the key's ARN holds an account ID: the backend's `kms_key_id`, the state key's ARN.
 - `.envrc`, in Git, loaded by direnv once allowed: it gives `tofu init` the backend's profile, `rl-shared-admin`, and `backend.hcl` (`TF_CLI_ARGS_init`), and reads the state passphrase from Secrets Manager into `TF_VAR_state_passphrase`, without showing it. direnv removes both when the terminal leaves the folder.
 
-In the folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired):
+In the folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired, where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button)):
 
 ```bash
 aws kms describe-key --profile rl-shared-admin \

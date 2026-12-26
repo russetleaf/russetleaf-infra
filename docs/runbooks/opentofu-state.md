@@ -35,7 +35,7 @@ git -C ~/GitHub/russetleaf-infra branch --show-current
 aws sts get-caller-identity --profile rl-shared-admin --query Arn --output text
 ```
 
-Expected: `main` (or the branch being worked on), then an ARN with `AWSReservedSSO_admin_`. To sign in, `aws sso login --sso-session russetleaf` opens the AWS access portal (its address is in the Bitwarden item `AWS Identity Center russetleaf - operator login`), as the Identity Center user in that item; the profile `rl-shared-admin` is russetleaf-shared-services with the `admin` permission set.
+Expected: `main` (or the branch being worked on), then an ARN with `AWSReservedSSO_admin_`. To sign in, `aws sso login --sso-session russetleaf` opens the AWS access portal (its address is in the Bitwarden item `AWS Identity Center russetleaf - operator login`), where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button); the profile `rl-shared-admin` is russetleaf-shared-services with the `admin` permission set.
 
 ## Part 1: A lock left behind
 
