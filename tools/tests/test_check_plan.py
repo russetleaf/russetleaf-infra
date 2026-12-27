@@ -191,6 +191,19 @@ class Policies(unittest.TestCase):
                                      [f"{address}: policy unknown until apply: not checked"])
                 self.assertEqual(self.calls, [])
 
+    def test_allowed_unknown_policy_is_printed_not_counted(self):
+        c = change("aws_kms_key.db_backups", "aws_kms_key", {})
+        c["change"]["after_unknown"] = {"policy": True}
+        other = change("aws_iam_role_policy.a", "aws_iam_role_policy", {})
+        other["change"]["after_unknown"] = {"policy": True}
+        p = {"resource_changes": [c, other]}
+        with mock.patch.object(cp, "aws", self.fake_aws({})), \
+                mock.patch("builtins.print") as printed:
+            self.assertEqual(cp.policy_problems(p, "us-east-1", ["aws_kms_key.db_backups"]),
+                             ["aws_iam_role_policy.a: policy unknown until apply: not checked"])
+        printed.assert_called_once_with("allowed unknown: aws_kms_key.db_backups (check after apply)")
+        self.assertEqual(self.calls, [])
+
     def test_organizations_policy_type_unknown_until_apply_is_a_problem(self):
         c = change("aws_organizations_policy.b", "aws_organizations_policy", {"content": "{}"})
         c["change"]["after_unknown"] = {"type": True}
@@ -239,6 +252,17 @@ class Main(unittest.TestCase):
                 self.assertEqual(cp.main([str(path)]), 1)
         printed.assert_any_call("aws_iam_role_policy.a: policy unknown until apply: not checked")
         printed.assert_any_call("1 problem(s)")
+
+    def test_allow_unknown_flag(self):
+        c = change("aws_kms_key.db_backups", "aws_kms_key", {})
+        c["change"]["after_unknown"] = {"policy": True}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d, "plan.json")
+            path.write_text(json.dumps(plan(c)))
+            with mock.patch.object(cp, "aws", lambda args: {}), mock.patch("builtins.print") as printed:
+                self.assertEqual(cp.main(["--allow-unknown", "aws_kms_key.db_backups", str(path)]), 0)
+        printed.assert_any_call("allowed unknown: aws_kms_key.db_backups (check after apply)")
+        printed.assert_any_call("0 problem(s)")
 
 
 if __name__ == "__main__":

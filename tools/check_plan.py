@@ -16,7 +16,12 @@ Reads `tofu show -json -plan=<file>` output and fails (exit 1) on:
   - a policy whose document is unknown until the apply (listed in the plan's
     `after_unknown`), or an Organizations policy whose `type` is, since it cannot be
     checked: each one counts as a problem, so `0 problem(s)` never hides an
-    unchecked policy
+    unchecked policy, unless its resource address is named with
+    `--allow-unknown <address>` (repeatable): it is then printed as
+    `allowed unknown: <address> (check after apply)` and not counted, and the
+    procedure checks the applied policy right after the apply (`get-key-policy` or
+    `get-policy`, then `validate-policy`), since Access Analyzer can only validate a
+    known document (decision log, 2026-12-27)
 
 Organizations policies (`aws_organizations_policy`) are validated as service
 control policies or resource control policies by their `type`; the other types
@@ -30,7 +35,7 @@ role in CI, the operator's profile on the workstation); `--no-aws` skips them. T
 plan JSON holds sensitive values in clear, so it is read from a file the caller
 deletes, and nothing from it but resource addresses is printed.
 
-Usage: tools/check_plan.py [--no-aws] [--region REGION] <plan.json>
+Usage: tools/check_plan.py [--no-aws] [--region REGION] [--allow-unknown ADDRESS ...] <plan.json>
 """
 import argparse
 import json
@@ -145,7 +150,7 @@ def policy_spec(address, rtype, after, unknown):
     return ("content", policy_type, None, None)
 
 
-def policy_problems(plan, region):
+def policy_problems(plan, region, allow_unknown=()):
     out = []
     for rc in plan.get("resource_changes", []):
         change = rc.get("change", {})
@@ -165,7 +170,10 @@ def policy_problems(plan, region):
             out.append(f"{address}: policy type unknown until apply: not checked")
             continue
         if unknown.get(attr):
-            out.append(f"{address}: policy unknown until apply: not checked")
+            if address in allow_unknown:
+                print(f"allowed unknown: {address} (check after apply)")
+            else:
+                out.append(f"{address}: policy unknown until apply: not checked")
             continue
         document = after.get(attr)
         if not document:
@@ -198,12 +206,15 @@ def main(argv=None):
     parser.add_argument("plan_json")
     parser.add_argument("--no-aws", action="store_true", help="skip the Access Analyzer checks")
     parser.add_argument("--region", default="us-east-1")
+    parser.add_argument("--allow-unknown", action="append", default=[], metavar="ADDRESS",
+                        help="a resource address whose policy may be unknown until the apply "
+                             "(printed, not counted; check it right after the apply)")
     args = parser.parse_args(argv)
     with open(args.plan_json, encoding="utf-8") as f:
         plan = json.load(f)
     problems = tag_problems(plan) + region_problems(plan)
     if not args.no_aws:
-        problems += policy_problems(plan, args.region)
+        problems += policy_problems(plan, args.region, args.allow_unknown)
     for p in problems:
         print(p)
     print(f"{len(problems)} problem(s)")
