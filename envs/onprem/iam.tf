@@ -23,10 +23,13 @@ locals {
   # so it stays in a statement of its own, unconditioned.
   db_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_backups_prefix}*"] }]
 
-  # The replica recovery's physical backups (s3.prefix: mariadb/physical in the
-  # PhysicalBackup mariadb-replica-bootstrap, russetleaf-gitops platform/mariadb/), a
-  # prefix inside the backups' own, and its key's ListBucket limited to it
-  db_physical_backups_prefix         = "${local.db_backups_prefix}physical/"
+  # The replica recovery's physical backups (s3.prefix: mariadb-physical in the
+  # PhysicalBackup mariadb-replica-bootstrap, russetleaf-gitops platform/mariadb/), and
+  # its key's ListBucket limited to it. A sibling of db_backups_prefix, not inside it: a
+  # physical backup holds every database user's password hash, and the backup, restore
+  # and staging keys, whose resources and s3:prefix condition are "mariadb/*", do not
+  # match "mariadb-physical/..." (operator's decision, 2026-12-27)
+  db_physical_backups_prefix         = "mariadb-physical/"
   db_physical_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_physical_backups_prefix}*"] }]
 
   # Each job's statements: Sid => { actions, resources, effect (Allow when left out),
