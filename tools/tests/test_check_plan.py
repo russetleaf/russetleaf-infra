@@ -179,7 +179,8 @@ class Policies(unittest.TestCase):
                  ("aws_iam_role.a", "aws_iam_role", {}, {"assume_role_policy": True}),
                  ("aws_organizations_policy.a", "aws_organizations_policy",
                   {"type": "SERVICE_CONTROL_POLICY"}, {"content": True}),
-                 ("aws_organizations_policy.b", "aws_organizations_policy", {"content": "{}"}, {"type": True})]
+                 ("aws_organizations_resource_policy.a", "aws_organizations_resource_policy", {},
+                  {"content": True})]
         for address, rtype, after, unknown in cases:
             with self.subTest(address=address):
                 self.calls = []
@@ -189,6 +190,25 @@ class Policies(unittest.TestCase):
                     self.assertEqual(cp.policy_problems(plan(c), "us-east-1"),
                                      [f"{address}: policy unknown until apply: not checked"])
                 self.assertEqual(self.calls, [])
+
+    def test_organizations_policy_type_unknown_until_apply_is_a_problem(self):
+        c = change("aws_organizations_policy.b", "aws_organizations_policy", {"content": "{}"})
+        c["change"]["after_unknown"] = {"type": True}
+        with mock.patch.object(cp, "aws", self.fake_aws({})):
+            self.assertEqual(cp.policy_problems(plan(c), "us-east-1"),
+                             ["aws_organizations_policy.b: policy type unknown until apply: not checked"])
+        self.assertEqual(self.calls, [])
+
+    def test_organizations_resource_policy_is_validated_as_a_resource_policy(self):
+        p = plan(change("aws_organizations_resource_policy.a", "aws_organizations_resource_policy",
+                        {"content": "new"}, before={"content": "old"}, actions=("update",)))
+        with mock.patch.object(cp, "aws", self.fake_aws({})):
+            self.assertEqual(cp.policy_problems(p, "us-east-1"), [])
+        self.assertEqual(self.calls[0], "validate-policy")
+        args = self.validate_args()
+        self.assertEqual(args[args.index("--policy-type") + 1], "RESOURCE_POLICY")
+        self.assertEqual(args[args.index("--policy-document") + 1], "new")
+        self.assertNotIn("--validate-policy-resource-type", args)
 
     def test_other_unknown_attributes_do_not_stop_the_check(self):
         c = change("aws_iam_role.a", "aws_iam_role", {"assume_role_policy": "{}"})

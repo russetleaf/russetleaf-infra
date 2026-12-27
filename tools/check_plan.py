@@ -14,13 +14,16 @@ Reads `tofu show -json -plan=<file>` output and fails (exit 1) on:
     granting more than the policy it replaces (new cross-account access included),
     for the identity and resource policies it takes
   - a policy whose document is unknown until the apply (listed in the plan's
-    `after_unknown`), since it cannot be checked: each one counts as a problem, so
-    `0 problem(s)` never hides an unchecked policy
+    `after_unknown`), or an Organizations policy whose `type` is, since it cannot be
+    checked: each one counts as a problem, so `0 problem(s)` never hides an
+    unchecked policy
 
 Organizations policies (`aws_organizations_policy`) are validated as service
 control policies or resource control policies by their `type`; the other types
 (tag, backup, declarative, GuardDuty and chat policies, for example) are not
 policy languages Access Analyzer validates, so they are skipped with a note.
+The Organizations delegation policy (`aws_organizations_resource_policy`) is
+validated as a resource policy.
 
 The Access Analyzer checks call the AWS CLI with the caller's credentials (the plan
 role in CI, the operator's profile on the workstation); `--no-aws` skips them. The
@@ -55,6 +58,8 @@ POLICIES = {
     "aws_sns_topic_policy": ("policy", "RESOURCE_POLICY", None, "AWS::SNS::Topic"),
     "aws_sqs_queue_policy": ("policy", "RESOURCE_POLICY", None, "AWS::SQS::Queue"),
     "aws_cloudwatch_event_bus_policy": ("policy", "RESOURCE_POLICY", None, None),
+    # The Organizations delegation policy (envs/org)
+    "aws_organizations_resource_policy": ("content", "RESOURCE_POLICY", None, None),
 }
 
 # aws_organizations_policy: its `type` gives the Access Analyzer policy type
@@ -154,7 +159,12 @@ def policy_problems(plan, region):
         if not spec:
             continue
         attr, policy_type, validate_type, public_type = spec
-        if unknown.get(attr) or policy_type is None:
+        if policy_type is None:
+            # An Organizations policy whose `type` is unknown: its Access Analyzer
+            # policy type cannot be chosen
+            out.append(f"{address}: policy type unknown until apply: not checked")
+            continue
+        if unknown.get(attr):
             out.append(f"{address}: policy unknown until apply: not checked")
             continue
         document = after.get(attr)
