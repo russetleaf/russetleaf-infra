@@ -11,6 +11,10 @@ locals {
     "rl/onprem/cloudflared/tunnel-token" = "The Cloudflare tunnel rl-onprem's token"
     # Argo CD Notifications' Slack bot token, set by hand
     "rl/onprem/argocd/slack-bot-token" = "Slack russetleaf-bot's token for Argo CD Notifications (set by hand)"
+    # MariaDB Operator's backup and restore Jobs' keys (step 4.5), synced into the
+    # wordpress namespace by External Secrets
+    "rl/onprem/wordpress/db-backup-access-key"  = "MariaDB backups' scoped IAM access key (rl-onprem-db-backup)"
+    "rl/onprem/wordpress/db-restore-access-key" = "MariaDB restores' scoped IAM access key (rl-onprem-db-restore)"
   }
 }
 
@@ -32,6 +36,17 @@ resource "aws_secretsmanager_secret_version" "external_secrets_key" {
   secret_string = jsonencode({
     access_key_id     = aws_iam_access_key.cluster["external-secrets"].id
     secret_access_key = aws_iam_access_key.cluster["external-secrets"].secret
+  })
+}
+
+# The database jobs' keys, in the same form as External Secrets' own key (step 4.5)
+resource "aws_secretsmanager_secret_version" "db_keys" {
+  for_each = toset(["db-backup", "db-restore"])
+
+  secret_id = aws_secretsmanager_secret.cluster["rl/onprem/wordpress/${each.key}-access-key"].id
+  secret_string = jsonencode({
+    access_key_id     = aws_iam_access_key.cluster[each.key].id
+    secret_access_key = aws_iam_access_key.cluster[each.key].secret
   })
 }
 

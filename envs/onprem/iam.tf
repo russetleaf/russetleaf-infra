@@ -110,7 +110,7 @@ locals {
   }
 
   # The jobs whose access key exists; each later step adds its own
-  cluster_keys = toset(["external-secrets"])
+  cluster_keys = toset(["external-secrets", "db-backup", "db-restore"])
 }
 
 resource "aws_iam_user" "cluster" {
