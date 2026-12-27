@@ -239,9 +239,11 @@ In a maintenance window ([ADR 1063](https://docs.russetleaf.dev/phase-1-russetle
 4. Upgrade one node at a time, in the order `rl-onprem-cp02` (10.10.0.12), `rl-onprem-cp01` (10.10.0.11), then `rl-onprem-cp03` (10.10.0.13), with `talosctl` at the version the cluster runs, not the branch's new pin: "We recommend using the version that matches the current running version of the cluster" ([Upgrading Talos Linux, v1.14](https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/lifecycle-management/upgrading-talos)). `mise exec talosctl@<running version> --` selects it without changing `.mise.toml`. Talos "will refuse to upgrade a control plane node if that upgrade would cause a loss of quorum for etcd". Sidero Labs' v1.14 guide says the node "cordons itself in Kubernetes", but the `talosctl` 1.14 source drains from the client: `talosctl` itself cordons and drains the node through a kubeconfig it fetches from Talos (the talosconfig needs the `os:admin` role), the node installs the image in its other boot slot and restarts through the firmware, since with Secure Boot it does not use `kexec`, and `talosctl` makes the node schedulable again when it exits; if `talosctl` is interrupted, the node can stay cordoned, and `kubectl uncordon <node>` makes it schedulable again. Check first that the saved image is the Secure Boot installer, since an empty `--image` installs the vanilla installer:
 
     ```bash
-    grep -qE '^factory\.talos\.dev/metal-installer-secureboot/[0-9a-f]{64}:v[0-9.]+$' ~/.local/state/russetleaf/talos-installer-image.txt \
-      && mise exec talosctl@1.14.8 -- talosctl -n 10.10.0.12 -e 10.10.0.12 upgrade --image "$(cat ~/.local/state/russetleaf/talos-installer-image.txt)" --wait \
-      || echo "INSTALLER IMAGE MISSING: not upgraded"
+    if grep -qE '^factory\.talos\.dev/metal-installer-secureboot/[0-9a-f]{64}:v[0-9.]+$' ~/.local/state/russetleaf/talos-installer-image.txt; then
+      mise exec talosctl@1.14.8 -- talosctl -n 10.10.0.12 -e 10.10.0.12 upgrade --image "$(cat ~/.local/state/russetleaf/talos-installer-image.txt)" --wait
+    else
+      echo "INSTALLER IMAGE MISSING: not upgraded"
+    fi
     ```
 
     Replace `1.14.8` with the version the nodes run (`talosctl version` shows it as `Tag`).
