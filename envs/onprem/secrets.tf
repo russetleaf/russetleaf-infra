@@ -15,6 +15,10 @@ locals {
     # wordpress namespace by External Secrets
     "rl/onprem/wordpress/db-backup-access-key"  = "MariaDB backups' scoped IAM access key (rl-onprem-db-backup)"
     "rl/onprem/wordpress/db-restore-access-key" = "MariaDB restores' scoped IAM access key (rl-onprem-db-restore)"
+    # Loki's key, and the audit archive's writer, synced into logging and logging-host
+    # (step 4.6)
+    "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
+    "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
   }
 }
 
@@ -44,6 +48,20 @@ resource "aws_secretsmanager_secret_version" "db_keys" {
   for_each = toset(["db-backup", "db-restore"])
 
   secret_id = aws_secretsmanager_secret.cluster["rl/onprem/wordpress/${each.key}-access-key"].id
+  secret_string = jsonencode({
+    access_key_id     = aws_iam_access_key.cluster[each.key].id
+    secret_access_key = aws_iam_access_key.cluster[each.key].secret
+  })
+}
+
+# The logging jobs' keys, in the same form (step 4.6)
+resource "aws_secretsmanager_secret_version" "logging_keys" {
+  for_each = {
+    "loki"              = "rl/onprem/logging/loki-access-key"
+    "k8s-audit-archive" = "rl/onprem/logging-host/k8s-audit-archive-access-key"
+  }
+
+  secret_id = aws_secretsmanager_secret.cluster[each.value].id
   secret_string = jsonencode({
     access_key_id     = aws_iam_access_key.cluster[each.key].id
     secret_access_key = aws_iam_access_key.cluster[each.key].secret

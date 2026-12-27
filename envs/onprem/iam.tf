@@ -73,6 +73,17 @@ locals {
         resources = ["${module.logs.arn}/*"]
       }
     }
+    # Writes the API server's audit log to the Log Archive's Object Lock bucket
+    # rl-org-k8s-audit-<suffix>, under its prefix only, and cannot read, list or delete
+    # it (ADR 1033; step 4.6 spec, decisions 4 and 5). The bucket is in another account
+    # with a generated suffix, so the name is matched by pattern; the bucket's own policy
+    # names this user, so no other bucket accepts the writes
+    "k8s-audit-archive" = {
+      WriteAuditArchive = {
+        actions   = ["s3:PutObject"]
+        resources = ["arn:aws:s3:::rl-org-k8s-audit-*/rl-onprem/*"]
+      }
+    }
     # Tempo's bucket (step 7.4), with the object tagging Tempo needs
     "tempo" = {
       ListTraces = {
@@ -110,7 +121,7 @@ locals {
   }
 
   # The jobs whose access key exists; each later step adds its own
-  cluster_keys = toset(["external-secrets", "db-backup", "db-restore"])
+  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive"])
 }
 
 resource "aws_iam_user" "cluster" {
