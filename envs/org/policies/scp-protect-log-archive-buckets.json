@@ -20,6 +20,7 @@
       "Resource": [
         "arn:aws:s3:::rl-org-cloudtrail-*",
         "arn:aws:s3:::rl-org-config-*",
+        "arn:aws:s3:::rl-org-k8s-audit-*",
         "arn:aws:s3:::rl-org-s3-access-logs-*"
       ],
       "Condition": {
