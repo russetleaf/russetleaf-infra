@@ -11,7 +11,20 @@ locals {
   secret_arn   = "arn:aws:secretsmanager:us-east-1:${var.aws_account_id}:secret"
   ses_identity = "arn:aws:ses:us-east-1:${var.aws_account_id}:identity/russetleaf.dev"
 
-  # Each job's statements: Sid => { actions, resources, effect (Allow when left out) }
+  # MariaDB's backups are under this prefix (s3.prefix: mariadb in the Backup
+  # wordpress-6h, russetleaf-gitops platform/mariadb/; MariaDB Operator adds the slash,
+  # and lists and names its objects with it), so the backup, restore and staging keys
+  # reach only those objects (project review 2026-12-27, finding 7b)
+  db_backups_prefix = "mariadb/"
+  # ListBucket limited to that prefix: "You can use the s3:prefix condition key to
+  # limit the response of the ListObjectsV2 API operation to key names with a specific
+  # prefix" (Amazon S3 User Guide, bucket policy examples using condition keys).
+  # ListBucketMultipartUploads has no s3:prefix key (Service Authorization Reference),
+  # so it stays in a statement of its own, unconditioned.
+  db_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_backups_prefix}*"] }]
+
+  # Each job's statements: Sid => { actions, resources, effect (Allow when left out),
+  # conditions (none when left out) }
   cluster_jobs = {
     # Reads the cluster's secrets (ADR 1050), and nothing else
     "external-secrets" = {
@@ -43,23 +56,29 @@ locals {
     # multipart upload needs)
     "db-backup" = {
       ListBackups = {
-        actions   = ["s3:ListBucket", "s3:ListBucketMultipartUploads"]
+        actions    = ["s3:ListBucket"]
+        resources  = [module.db_backups.arn]
+        conditions = local.db_backups_list_condition
+      }
+      ListUploads = {
+        actions   = ["s3:ListBucketMultipartUploads"]
         resources = [module.db_backups.arn]
       }
       WriteBackups = {
         actions   = ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
-        resources = ["${module.db_backups.arn}/*"]
+        resources = ["${module.db_backups.arn}/${local.db_backups_prefix}*"]
       }
     }
     # Reads backups (ADR 1043's restore Job)
     "db-restore" = {
       ListBackups = {
-        actions   = ["s3:ListBucket"]
-        resources = [module.db_backups.arn]
+        actions    = ["s3:ListBucket"]
+        resources  = [module.db_backups.arn]
+        conditions = local.db_backups_list_condition
       }
       ReadBackups = {
         actions   = ["s3:GetObject"]
-        resources = ["${module.db_backups.arn}/*"]
+        resources = ["${module.db_backups.arn}/${local.db_backups_prefix}*"]
       }
     }
     # Loki's bucket (step 4.6)
@@ -98,13 +117,18 @@ locals {
     # On-demand staging (step 5.6): reads the production backups, writes only staging's
     # bucket; its secrets come with step 5.6's namespace
     "staging" = {
-      ListBuckets = {
+      ListBackups = {
+        actions    = ["s3:ListBucket"]
+        resources  = [module.db_backups.arn]
+        conditions = local.db_backups_list_condition
+      }
+      ListStagingMedia = {
         actions   = ["s3:ListBucket"]
-        resources = [module.db_backups.arn, module.staging_media.arn]
+        resources = [module.staging_media.arn]
       }
       ReadBackups = {
         actions   = ["s3:GetObject"]
-        resources = ["${module.db_backups.arn}/*"]
+        resources = ["${module.db_backups.arn}/${local.db_backups_prefix}*"]
       }
       ReadWriteStagingMedia = {
         actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
@@ -156,6 +180,15 @@ data "aws_iam_policy_document" "cluster" {
       effect    = try(statement.value.effect, "Allow")
       actions   = statement.value.actions
       resources = statement.value.resources
+
+      dynamic "condition" {
+        for_each = try(statement.value.conditions, [])
+        content {
+          test     = condition.value.test
+          variable = condition.value.variable
+          values   = condition.value.values
+        }
+      }
     }
   }
 }
@@ -169,8 +202,12 @@ resource "aws_iam_group_policy" "cluster" {
 }
 
 # Rotated every 90 days (ADR 1061) with -replace: the new key is created, and written
-# to Secrets Manager, before the old one is deleted, so External Secrets always has a
-# working key. The secret is in the encrypted state (ADR 1054).
+# to Secrets Manager, before the old one is deleted, all in the same apply. No key is
+# kept working across the change: a Kubernetes Secret External Secrets syncs holds the
+# deleted key until its next refresh (or a forced sync), and External Secrets' own key
+# is never synced (DenyOwnKey) but copied into the cluster by hand (ADR 1050's
+# 2026-12-26 update), so from the apply until that copy every refresh fails (the
+# credential leak runbook). The secret is in the encrypted state (ADR 1054).
 resource "aws_iam_access_key" "cluster" {
   for_each = local.cluster_keys
 
