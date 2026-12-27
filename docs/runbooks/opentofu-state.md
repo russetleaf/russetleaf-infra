@@ -1,6 +1,7 @@
 # Runbook: OpenTofu state
 
-**Note:** the commands in this runbook come from OpenTofu's and AWS's documentation, and where a page is silent from OpenTofu's source, checked on the dates in [References](#references); its first rehearsal is recorded in the [runbook index](https://docs.russetleaf.dev/runbooks/). Run them from the workstation in the root module's folder, where direnv loads its backend settings and the state passphrase, except for `envs/github`, whose state CI alone changes.
+> [!NOTE]
+> The commands in this runbook come from OpenTofu's and AWS's documentation, and where a page is silent from OpenTofu's source, checked on the dates in [References](#references); its first rehearsal is recorded in the [runbook index](https://docs.russetleaf.dev/runbooks/). Run them from the workstation in the root module's folder, where direnv loads its backend settings and the state passphrase, except for `envs/github`, whose state CI alone changes.
 
 ## Summary
 

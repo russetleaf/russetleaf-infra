@@ -13,7 +13,18 @@ not in sentence case:
     (.vale/styles/config/vocabularies/RussetLeaf/accept.txt), which Vale shares.
 
 Setup guides (docs/phase-<n>-<site>/setup/*.md) must end with a "## References" section, and
-every item in it must carry the date its page was checked ("checked YYYY-MM-DD").
+every item in it must carry the date its page was checked ("checked YYYY-MM-DD"). ADRs
+(docs/phase-<n>-<site>/adr/*.md) must have "## References" as their last H2 section, every item
+dated the same way; an ADR resting only on the project's own reasoning lists the single item
+"- None: this decision rests on the project's own reasoning, checked YYYY-MM-DD.". There is no
+undated exception: a standard that cannot be read free of charge is cited through the free pages
+actually read, each dated.
+
+Notes and warnings are GitHub-style alerts ("> [!NOTE]", "> [!IMPORTANT]" or "> [!WARNING]"),
+which render on GitHub, GitLab and the site. Fails on Zensical's "!!! note" admonitions, which
+GitHub and GitLab show as plain text; on a paragraph that starts with a bold note label
+("**Note:**", "**Warning:**", "**Important:**", "**Tip:**", "**Caution:**"); and on an alert
+marker of another type or not in capitals, which Zensical does not recognize.
 
 Allowed: code blocks, inline code, link targets, HTML comments, and quoted text ("...") such as
 commands, test inputs or sample prompts, which must stay verbatim. A line can also be exempted
@@ -39,7 +50,12 @@ HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
 LABEL = re.compile(r'^(?:Stage|Step|Part|ADR|Phase|Spec)(?:\s+[\w.]+)?(?:\s+\(optional\))?:\s+')
 WORD = re.compile(r"[A-Za-z][\w.'’/+-]*")
 SETUP_GUIDE = re.compile(r'(^|/)docs/phase-[^/]+/setup/[^/]+\.md$')
+ADR = re.compile(r'(^|/)docs/phase-[^/]+/adr/[^/]+\.md$')
 CHECKED = re.compile(r'checked \d{4}-\d{2}-\d{2}\b')
+ADMONITION = re.compile(r'^\s*(!!!|\?\?\?\+?)\s')
+BOLD_NOTE = re.compile(r'^\s*(>\s*)?\*\*(Note|Warning|Important|Tip|Caution):\*\*', re.I)
+ALERT = re.compile(r'^\s*>\s*\[!(\w+)\]')
+ALERT_TYPES = ('NOTE', 'IMPORTANT', 'WARNING')
 
 
 def load_vocab():
@@ -89,20 +105,45 @@ def markdown_files():
 
 
 def check_references(path, lines):
-    """A setup guide needs a References section whose every item is dated."""
-    if not SETUP_GUIDE.search(path.as_posix()):
+    """A setup guide or an ADR needs a References section whose every item is dated."""
+    posix = path.as_posix()
+    if SETUP_GUIDE.search(posix):
+        kind, what = 'setup guide', 'the official pages it follows'
+    elif ADR.search(posix):
+        kind, what = 'ADR', 'the pages its decision rests on'
+    else:
         return []
     try:
         start = lines.index('## References')
     except ValueError:
-        return [(len(lines), 'setup guide has no "## References" section listing the official pages it follows')]
+        return [(len(lines), f'{kind} has no "## References" section listing {what}')]
     problems = []
+    if kind == 'ADR':
+        last_h2 = max(n for n, line in enumerate(lines) if line.startswith('## '))
+        if last_h2 != start:
+            problems.append((start + 1, 'ADR\'s "## References" must be its last section'))
+        items = [line for line in lines[start + 1:] if line.startswith('- ')]
+        if not items:
+            problems.append((start + 1, 'ADR\'s "## References" lists nothing; write the "None: ..." item if it rests on no outside page'))
     for n, line in enumerate(lines[start + 1:], start + 2):
         if line.startswith('## '):
             break
         if line.startswith('- ') and not CHECKED.search(line):
             problems.append((n, 'reference has no "checked YYYY-MM-DD" date'))
     return problems
+
+
+def check_note(line):
+    """Return a message if the line writes a note or a warning other than as an alert, else None."""
+    if ADMONITION.match(line):
+        return 'Zensical admonition; write a GitHub-style alert ("> [!NOTE]") instead'
+    m = BOLD_NOTE.match(line)
+    if m:
+        return f'bold "{m.group(2)}:" label; write a GitHub-style alert ("> [!NOTE]") instead'
+    m = ALERT.match(line)
+    if m and m.group(1) not in ALERT_TYPES:
+        return f'alert "[!{m.group(1)}]"; use "[!NOTE]", "[!IMPORTANT]" or "[!WARNING]", in capitals'
+    return None
 
 
 def check(path, vocab):
@@ -121,6 +162,9 @@ def check(path, vocab):
             before, after = line.split('<!--', 1)
             comment = '-->' not in after
             line = before + (after.split('-->', 1)[1] if '-->' in after else '')
+        note = check_note(line)
+        if note:
+            problems.append((n, note))
         heading = HEADING.match(line)
         if heading:
             msg = check_heading(heading.group(2), vocab)
@@ -145,7 +189,7 @@ def main():
     if total:
         print(f'\n{total} style issue(s). See docs/standards/documentation.md.')
         return 1
-    print(f'Checked {len(files)} Markdown files: no second person, contractions or heading-case issues.')
+    print(f'Checked {len(files)} Markdown files: no second person, contractions, heading-case or note-format issues.')
     return 0
 
 

@@ -20,8 +20,10 @@ CISA(?:'s)?
 cloudflared
 CNIs?
 commenters?
+comrak
 cookieless
 Crossplane
+Danby
 Deepfence
 Dex
 DORA(?:'s)?
@@ -32,6 +34,7 @@ Env
 etcd
 Falco
 Falcosidekick
+Firefox
 Firehose
 fmt
 Forgejo
@@ -87,9 +90,11 @@ OPcache
 Opengrep
 OPNsense
 OUs?
+Palo
 PCI
 phishable
 PHPStan
+Plerion
 polkit
 Promtail
 protectable
@@ -179,6 +184,7 @@ Claude
 Cloudflare
 Cloudflare Tunnel
 CloudFront(?:'s)?
+containerd(?:'s)?
 External Secrets
 Gateway API
 Git
@@ -242,3 +248,21 @@ LEDs
 Ventoy
 Secure Boot
 Forecasted
+ntfy
+Sidero Labs
+ROMs
+nftables
+Zero Trust
+Logpush
+keyfile
+netplan
+Packagist
+Gravatar
+EDPB
+Isovalent
+Nygard
+Akismet
+Automattic
+Lindqvist
+Soriano
+Nirmata
