@@ -19,7 +19,6 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
-- `cloudflare-security-txt.tf` and `security-txt/`: russetleaf.dev's `security.txt` (RFC 9116), the file `security-txt/security.txt`, served at `https://russetleaf.dev/.well-known/security.txt` by the Worker `rl-onprem-security-txt` on a route for that path only, with its `workers.dev` address turned off.
 - `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
 - `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
