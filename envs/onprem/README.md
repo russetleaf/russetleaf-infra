@@ -19,7 +19,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
-- `cloudflare-access-notifications.tf`: Google Workspace as a login method for Access, and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
+- `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
 - `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
 
@@ -295,11 +295,11 @@ kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.t
 
 Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
 
-## Google Workspace and the notifications
+## The Google login method and the notifications
 
 The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust setup guide, Part 5; Slack and monitoring setup guide, Part 9), and Part 1 reads them from Bitwarden. After the apply:
 
-- **Authorize Google Workspace:** **Zero Trust → Integrations → Identity providers**, open Google Workspace and visit the generated link; sign in as the Workspace administrator and authorize Cloudflare Access. Then **Test** next to it: "Your user identity and group membership should return."
+- **Test the Google login method:** **Zero Trust → Integrations → Identity providers**, **Test** next to Google, in a private window, signing in as the Workspace account. The generic Google method needs no authorization link and reads no groups; the Workspace method (`google-apps`) it replaced failed to fetch group information (improvement I1-28).
 - **The destination tests itself:** creating it makes Cloudflare post "Hello World! This is a test message sent from https://cloudflare.com…" to `#rl-onprem-alerts` (seen 2026-12-24, not documented); the dashboard has no other test for it.
 
 ## SES

@@ -75,8 +75,8 @@ resource "cloudflare_dns_record" "tunnel" {
 }
 
 # Access: the one-time PIN, emailed only to addresses a policy allows, is the admin
-# applications' login; Google Workspace (cloudflare-access-notifications.tf) is added in
-# step 2.3 and first used by step 5.8.
+# applications' login; Google (cloudflare-access-notifications.tf), added in step 2.3,
+# is first used by step 5.8.
 resource "cloudflare_zero_trust_access_identity_provider" "one_time_pin" {
   account_id = var.cloudflare_account_id
   name       = "One-time PIN"
