@@ -13,8 +13,10 @@ locals {
 
   # MariaDB's backups are under this prefix (s3.prefix: mariadb in the Backup
   # wordpress-6h, russetleaf-gitops platform/mariadb/; MariaDB Operator adds the slash,
-  # and lists and names its objects with it), so the backup, restore and staging keys
-  # reach only those objects (project review 2026-12-27, finding 7b)
+  # and lists and names its objects with it). On this branch only the physical-backup
+  # key uses it; the backup, restore and staging keys are scoped to it by the envs/onprem
+  # batch (branch review-onprem-batch, project review 2026-12-27, finding 7b), which is
+  # applied first: until then their resources are the whole bucket
   db_backups_prefix = "mariadb/"
   # ListBucket limited to that prefix: "You can use the s3:prefix condition key to
   # limit the response of the ListObjectsV2 API operation to key names with a specific
@@ -27,8 +29,9 @@ locals {
   # PhysicalBackup mariadb-replica-bootstrap, russetleaf-gitops platform/mariadb/), and
   # its key's ListBucket limited to it. A sibling of db_backups_prefix, not inside it: a
   # physical backup holds every database user's password hash, and the backup, restore
-  # and staging keys, whose resources and s3:prefix condition are "mariadb/*", do not
-  # match "mariadb-physical/..." (operator's decision, 2026-12-27)
+  # and staging keys, once scoped to "mariadb/*" by the envs/onprem batch, do not match
+  # "mariadb-physical/..." (operator's decision, 2026-12-27). That batch is applied
+  # before this change (the step 4.5 recovery hand-off's order)
   db_physical_backups_prefix         = "mariadb-physical/"
   db_physical_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_physical_backups_prefix}*"] }]
 

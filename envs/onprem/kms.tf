@@ -74,7 +74,8 @@ data "aws_iam_policy_document" "db_backups_key" {
 
   # The replica recovery's key writes and reads its physical backups, under the sibling
   # prefix mariadb-physical/, which IAM keeps from the backup, restore and staging keys
-  # (iam.tf); this key policy cannot tell prefixes apart, so IAM is the boundary
+  # once the envs/onprem batch scopes them to mariadb/ (iam.tf); this key policy cannot
+  # tell prefixes apart, so IAM is the boundary
   statement {
     sid       = "PhysicalBackupReadWrite"
     actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
