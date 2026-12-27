@@ -75,7 +75,7 @@ variable "aws_account_id" {
 }
 
 variable "google_oauth_client_id" {
-  description = "The Google OAuth client rl-onprem-access's ID, for Access's Google Workspace login (Bitwarden: Google Workspace russetleaf - rl-onprem-access OAuth client, username)."
+  description = "The Google OAuth client rl-onprem-access's ID, for Access's Google login (Bitwarden: Google Workspace russetleaf - rl-onprem-access OAuth client, username)."
   type        = string
 }
 
