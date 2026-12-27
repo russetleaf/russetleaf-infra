@@ -169,6 +169,22 @@ locals {
       kind       = "KubeSchedulerConfig"
       config     = { enableProfiling = false }
     }),
+    # The API server verifies each kubelet's serving certificate (CIS Kubernetes
+    # Benchmark 1.2.5): without the flag "the API server does not verify the kubelet's
+    # serving certificate" (Kubernetes: control plane-node communication). The kubelets'
+    # serving certificates are signed by the cluster's CA (serverTLSBootstrap above and
+    # the approver in manifests.tf), and Talos renders the API server's accepted CAs to
+    # ca.crt in its secrets folder, /system/secrets/kubernetes/kube-apiserver, mounted
+    # read-only in the static pod (Talos v1.14.8 source: KubernetesAPIServerSecretsDir,
+    # render_secrets_static_pod.go). Talos sets no default for the flag and does not
+    # refuse it in extraArgs.
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeAPIServerConfig"
+      extraArgs = {
+        "kubelet-certificate-authority" = "/system/secrets/kubernetes/kube-apiserver/ca.crt"
+      }
+    }),
     # Cilium replaces Flannel and kube-proxy.
     yamlencode({
       apiVersion = "v1alpha1"
