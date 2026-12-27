@@ -196,7 +196,8 @@ locals {
         apiVersion = "audit.k8s.io/v1"
         kind       = "Policy"
         rules = [
-          # The request body for Secrets, RBAC, exec and attach; metadata for the rest.
+          # Secrets at the Metadata level only (their body is their contents); the request body
+          # for RBAC changes, exec and attach; metadata for the rest (step 2.2 spec).
           {
             level     = "Metadata"
             resources = [{ group = "", resources = ["secrets"] }]
