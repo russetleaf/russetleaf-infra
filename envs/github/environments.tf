@@ -1,7 +1,8 @@
 # Each repo's environments (step 2.4): `apply` (OpenTofu's applies, with the operator as
 # required reviewer), `gitlab-sync` (the mirror), and in russetleaf-docs `github-pages`,
-# `renovate` and `slack-security`; each deploys only from `main`. Their secrets are set
-# by hand (the setup guides) and are not managed here.
+# `renovate` and `slack-security`; each deploys only from `main`. In russetleaf-infra
+# also `plan` (below), from any branch. Their secrets are set by hand (the setup
+# guides) and are not managed here.
 
 locals {
   environments = {
@@ -13,6 +14,24 @@ locals {
     "russetleaf-infra/apply"           = { repository = "russetleaf-infra", environment = "apply", policy_id = 71883741, reviewers = true, admins_bypass = true }
     "russetleaf-infra/gitlab-sync"     = { repository = "russetleaf-infra", environment = "gitlab-sync", policy_id = 68895073, reviewers = false, admins_bypass = true }
     "russetleaf-wordpress/gitlab-sync" = { repository = "russetleaf-wordpress", environment = "gitlab-sync", policy_id = 68895077, reviewers = false, admins_bypass = true }
+  }
+}
+
+# russetleaf-infra's `plan` environment: the pull requests' plan job (opentofu-pr) runs
+# in it, and only its jobs can assume the plan role in russetleaf-shared-services
+# (bootstrap/modules/github-roles), which reads the state passphrase. The operator
+# approves each run (project review 2026-12-27, finding 2a), after reading the pull
+# request's changes, since a plan runs the pull request's code; self-review is allowed,
+# as the operator approves the plans of their own pull requests. No deployment branch
+# rule: pull requests' branches must deploy to it.
+resource "github_repository_environment" "plan" {
+  repository          = "russetleaf-infra"
+  environment         = "plan"
+  can_admins_bypass   = true
+  prevent_self_review = false
+
+  reviewers {
+    users = [local.operator_github_id]
   }
 }
 
