@@ -9,7 +9,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID, the operator's address for Access, and russetleaf-onprem's account ID.
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
-- `image.tf`: the Image Factory schematic and the Secure Boot installer image.
+- `image.tf`: the Image Factory schematic, with its kernel arguments (AppArmor on, SELinux off), and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
@@ -89,7 +89,7 @@ Generate the bundle in memory (`/dev/shm`), and split it into parts of at most 6
 ```bash
 umask 077
 bundle_dir="$(mktemp -d -p /dev/shm)"
-talosctl gen secrets --talos-version v1.14.8 -o "${bundle_dir}/secrets.yaml"
+talosctl gen secrets --talos-version v1.14.9 -o "${bundle_dir}/secrets.yaml"
 split -C 6500 -d "${bundle_dir}/secrets.yaml" "${bundle_dir}/part-"
 wc -c "${bundle_dir}"/part-*
 ```
@@ -216,6 +216,37 @@ A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_i
 
 4. Sync the `argocd`, `cilium` and `root` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. If it lists a hook Job Argo CD recreated (such as `argocd-redis-secret-init`), run step 3 again on the new output. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
 5. Verify that Talos leaves the handed-over objects alone: note the UIDs of Cilium's DaemonSets and Argo CD's Deployments (`kubectl -n kube-system get ds -o custom-columns=NAME:.metadata.name,UID:.metadata.uid` and the same for `-n argocd get deploy`), run a real `talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8`, which reports no object `Pruned`, then restart one node (`talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait`); the UIDs are unchanged, every Application is `Synced`, `talosctl -n 10.10.0.13 etcd members` lists three members, and a last dry run prunes nothing. Carried out on `rl-onprem` on 2026-12-16 (step 3.1 spec).
+
+## Upgrading Talos
+
+> [!IMPORTANT]
+> This procedure has not yet been checked by the verifier against Sidero Labs' documentation, and is not followed until it has been. The upgrade runbook `docs/runbooks/upgrade-talos-kubernetes.md` in `russetleaf-docs` (planned, step 7.8) replaces it.
+
+`talos_version` in `locals.tf` is both the installer image's tag and the version the machine configs are generated for, and `talosctl` in `.mise.toml` is pinned to the same version. Renovate raises the two, with the `siderolabs/talos` provider, in one pull request (the `Talos` group in `renovate.json`) that never merges by itself. Applying the root module changes only the machine configs and the schematic: a node runs a new Talos version, or new kernel arguments from the schematic (with Secure Boot, the only place they can go), only once `talosctl upgrade` installs the new installer image on it. Sidero Labs' upgrade guide sets the order of versions: "the recommended upgrade path is to always upgrade to the latest patch release of all intermediate minor releases", since the configuration's migration "is only tested between adjacent minor releases" ([Upgrading Talos Linux](https://docs.siderolabs.com/talos/v1.15/configure-your-talos-cluster/lifecycle-management/upgrading-talos)). A Talos upgrade does not change the Kubernetes version; `talosctl upgrade-k8s` changes it separately, and only to a version in the new Talos version's [support matrix](https://docs.siderolabs.com/talos/v1.15/getting-started/support-matrix).
+
+In a maintenance window ([ADR 1063](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1063-change-management/)), with the WireGuard tunnel up and the operator's talosconfig and kubeconfig:
+
+1. Check that the cluster is healthy: three nodes `Ready` (`kubectl get nodes`), three etcd members with one leader (`talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status`), and every Argo CD Application `Synced` and `Healthy`.
+2. Take an etcd snapshot (the upgrades row of the Phase 1 plan's [operations table](https://docs.russetleaf.dev/phase-1-russetleaf-dev/plan/#ongoing-operations-after-the-build), until step 2.5's CronJob replaces it):
+
+    ```bash
+    install -d -m 700 ~/.local/state/russetleaf/etcd
+    talosctl -n 10.10.0.11 etcd snapshot ~/.local/state/russetleaf/etcd/rl-onprem-etcd-$(date -u +%Y%m%dT%H%M%SZ).snapshot
+    chmod 600 ~/.local/state/russetleaf/etcd/*.snapshot
+    ```
+
+3. Run Part 1 without its maintenance-mode check, then Part 3 and Part 4, on the branch with the new version. The plan changes the three `talos_machine_configuration_apply` resources (the installer image, and anything else the branch changes) and, when the schematic changed, `talos_image_factory_schematic.this`; it never replaces `talos_machine_secrets`. Apply it (Part 5): Talos applies the new machine configs without a reboot. Then save the installer image for the upgrade: `tofu output -raw installer_image > ~/.local/state/russetleaf/talos-installer-image.txt`.
+4. Upgrade one node at a time, in the order `rl-onprem-cp02` (10.10.0.12), `rl-onprem-cp01` (10.10.0.11), then `rl-onprem-cp03` (10.10.0.13), with `talosctl` at the new version (`mise install` on the branch). Talos cordons and drains the node, installs the image in its other boot slot, and restarts through the firmware, since with Secure Boot it does not use `kexec`; it "will refuse to upgrade a control plane node if that upgrade would cause a loss of quorum for etcd":
+
+    ```bash
+    talosctl -n 10.10.0.12 -e 10.10.0.12 upgrade --image "$(cat ~/.local/state/russetleaf/talos-installer-image.txt)" --wait
+    ```
+
+5. Before the next node, check it: `talosctl -n 10.10.0.12 -e 10.10.0.12 version` shows the new `Tag`; the node is `Ready` and not cordoned; etcd shows three members with one leader; `talosctl -n 10.10.0.12 -e 10.10.0.12 get securitystate` still shows `SECUREBOOT` `true`; the node's encrypted volumes are unlocked (`talosctl -n 10.10.0.12 -e 10.10.0.12 get volumestatus`, each `ready`); the VIP answers (`kubectl --server https://10.10.0.10:6443 get --raw /readyz`); Cilium's DaemonSet has three pods ready; MariaDB's two members replicate; and the site answers (`curl -sS -o /dev/null -w '%{http_code}\n' https://russetleaf.dev/` prints `200`).
+6. If a node does not come back healthy, stop: roll it back with `talosctl -n <address> -e <address> rollback`, which boots the previous image from the other slot, and upgrade no other node until the cause is found. If etcd loses quorum, recover from the snapshot taken in step 2 (the runbook `docs/runbooks/etcd-recovery.md` in `russetleaf-docs`, planned).
+7. Once all three run the new version, run `talosctl upgrade-k8s` only if the Kubernetes version also changes, after its dry run and the checks in [Handing Cilium and Argo CD over to Argo CD](#handing-cilium-and-argo-cd-over-to-argo-cd), and note the timings in the plan's decision log. kube-bench runs on each node after the upgrade once step 7.2 has added it.
+
+The kernel arguments in the schematic turn on containerd's default AppArmor profile and turn SELinux off ([ADR 1015](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1015-process-allow-listing/)); after each node's upgrade, `talosctl -n <address> -e <address> read /proc/cmdline` shows `security=apparmor` and `selinux=0`.
 
 ## The host firewall
 

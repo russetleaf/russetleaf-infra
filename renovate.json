@@ -12,6 +12,24 @@
       "depNameTemplate": "russetleaf-gitops",
       "packageNameTemplate": "https://github.com/russetleaf/russetleaf-gitops",
       "datasourceTemplate": "git-refs"
+    },
+    {
+      "description": "The Talos version of the on-premises nodes' installer image and machine configs (talos_version in envs/onprem/locals.tf), from Sidero Labs' releases",
+      "customType": "regex",
+      "managerFilePatterns": ["/^envs/onprem/locals\\.tf$/"],
+      "matchStrings": ["talos_version\\s+= \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "talos_version",
+      "packageNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Talos in one pull request that never merges by itself: talos_version in envs/onprem/locals.tf, talosctl in .mise.toml (pinned to the cluster's version) and the siderolabs/talos provider. It overrides the shared preset's automerge of mise patches, since talosctl must not run ahead of the nodes, which move only by talosctl upgrade, one at a time, in a maintenance window (envs/onprem README, \"Upgrading Talos\"; ADR 1063)",
+      "matchManagers": ["custom.regex", "mise", "terraform"],
+      "matchDepNames": ["talos_version", "talosctl", "talos"],
+      "groupName": "Talos",
+      "automerge": false
     }
   ]
 }

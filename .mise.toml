@@ -6,8 +6,9 @@ gitleaks = "8.30.1"
 "pipx:checkov" = "3.4.14"
 "pipx:zizmor" = "1.32.0"
 # The Talos nodes and local Talos-in-Docker clusters; talosctl pinned to the cluster's Talos
-# version, kubectl within one minor version of the clusters
-talosctl = "1.14.8"
+# version (talos_version in envs/onprem/locals.tf, raised together by Renovate's Talos group),
+# kubectl within one minor version of the clusters
+talosctl = "1.14.9"
 kubectl = "1.37.4"
 # OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
 # IAM Identity Center (aws configure sso, aws sso login)

@@ -7,8 +7,12 @@ locals {
   cluster_endpoint = "https://${local.vip}:6443"
 
   # Talos 1.14 and Kubernetes 1.36 (spec 2.2, decision 3: the newest minor version
-  # Cilium 1.20 is tested on).
-  talos_version      = "v1.14.8"
+  # Cilium 1.20 is tested on). talos_version is the installer image's tag and the
+  # machine configs' version; talosctl in .mise.toml is pinned to the same version, and
+  # Renovate raises the two together, with the siderolabs/talos provider, in one pull
+  # request that never merges by itself: the nodes move only by talosctl upgrade, one
+  # at a time (the envs/onprem README, "Upgrading Talos").
+  talos_version      = "v1.14.9"
   kubernetes_version = "1.36.8"
 
   # Chart versions for the inline manifests.
