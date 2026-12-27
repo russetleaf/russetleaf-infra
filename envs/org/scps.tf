@@ -42,9 +42,11 @@ locals {
     # bucket's governance-mode retention, no deleted object versions, and no change to
     # the buckets' Object Lock, lifecycle, policy, versioning, encryption, Block Public
     # Access or access logging, nor their deletion, by anyone but Log Archive's apply
-    # role (step 2.4). The bucket names carry random suffixes from envs/security, so
-    # they are matched by prefix. Until step 2.4, a change to these buckets from the
-    # workstation means detaching this SCP from the management account first.
+    # role, rl-logs-github-apply. The bucket names carry random suffixes from
+    # envs/security, so they are matched by prefix. No role has that name until CI
+    # plans and applies envs/security (improvement I1-29; bootstrap/github-roles.tf),
+    # so until then a change to these buckets from the workstation means detaching
+    # this SCP from the management account first.
     protect_log_archive_buckets = {
       name        = "ProtectLogArchiveBuckets"
       description = "Denies deleting log versions or changing Log Archive's buckets, except to its apply role"

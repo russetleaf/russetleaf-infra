@@ -25,9 +25,9 @@ locals {
   }
 
   # The sub claims, written out in full (GitHub's immutable format)
-  sub_pull_request = "${var.sub_prefix}:pull_request"
-  sub_main         = "${var.sub_prefix}:ref:refs/heads/main"
-  sub_apply        = "${var.sub_prefix}:environment:apply"
+  sub_plan  = "${var.sub_prefix}:environment:plan"
+  sub_main  = "${var.sub_prefix}:ref:refs/heads/main"
+  sub_apply = "${var.sub_prefix}:environment:apply"
 
 }
 
@@ -51,16 +51,22 @@ data "aws_iam_policy_document" "trust_plan" {
   # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
   count = var.plan_and_apply ? 1 : 0
 
-  # Pull requests (a job that references no environment)
+  # Only jobs in the plan environment, which the operator approves for each run (the
+  # pull requests' plan job; envs/github/environments.tf). Not every pull request: any
+  # party able to open one in the repository (the Renovate app included) could
+  # otherwise run code with this role and read the state passphrase (project review
+  # 2026-12-27, finding 2a). The environment has no branch rule, since pull requests'
+  # branches must deploy to it; GitHub puts the environment in the sub instead of
+  # pull_request when the job references one.
   statement {
-    sid     = "PullRequests"
+    sid     = "PlanEnvironment"
     actions = ["sts:AssumeRoleWithWebIdentity"]
     principals {
       type        = "Federated"
       identifiers = [local.provider_arn]
     }
     dynamic "condition" {
-      for_each = merge(local.common, { "${local.token}:sub" = local.sub_pull_request })
+      for_each = merge(local.common, { "${local.token}:sub" = local.sub_plan })
       content {
         test     = "StringEquals"
         variable = condition.key
@@ -149,7 +155,7 @@ resource "aws_iam_role" "plan" {
   count = var.plan_and_apply ? 1 : 0
 
   name                 = "rl-${var.account_code}-github-plan"
-  description          = "OpenTofu plans from GitHub Actions: pull requests, and the opentofu-drift workflow on main (read-only)"
+  description          = "OpenTofu plans from GitHub Actions: the plan environment (pull requests, approved by the operator), and the opentofu-drift workflow on main (read-only)"
   assume_role_policy   = data.aws_iam_policy_document.trust_plan[0].json
   max_session_duration = 3600
 

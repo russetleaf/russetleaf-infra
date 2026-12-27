@@ -11,7 +11,7 @@ Not managed here: each repo's merge settings and its secret scanning and push pr
 - `variables.tf`: the state passphrase and the app's ID, installation ID and key, both set by CI from Secrets Manager.
 - `actions.tf`: the Actions policy, the allow-list and the default workflow token.
 - `rulesets.tf`: each repo's ruleset `main`, with its required checks.
-- `environments.tf`: each repo's environments and their `main` deployment policies.
+- `environments.tf`: each repo's environments and their `main` deployment policies, and russetleaf-infra's `plan` environment, open to every branch, whose runs the operator approves: apart from the `opentofu-drift` workflow on `main`, only its jobs can assume the plan role, which reads the state passphrase.
 
 ## How it runs
 
