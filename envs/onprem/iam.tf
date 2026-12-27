@@ -23,6 +23,12 @@ locals {
   # so it stays in a statement of its own, unconditioned.
   db_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_backups_prefix}*"] }]
 
+  # The replica recovery's physical backups (s3.prefix: mariadb/physical in the
+  # PhysicalBackup mariadb-replica-bootstrap, russetleaf-gitops platform/mariadb/), a
+  # prefix inside the backups' own, and its key's ListBucket limited to it
+  db_physical_backups_prefix         = "${local.db_backups_prefix}physical/"
+  db_physical_backups_list_condition = [{ test = "StringLike", variable = "s3:prefix", values = ["${local.db_physical_backups_prefix}*"] }]
+
   # Each job's statements: Sid => { actions, resources, effect (Allow when left out),
   # conditions (none when left out) }
   cluster_jobs = {
@@ -67,6 +73,27 @@ locals {
       WriteBackups = {
         actions   = ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
         resources = ["${module.db_backups.arn}/${local.db_backups_prefix}*"]
+      }
+    }
+    # MariaDB Operator's replica recovery (step 4.5): its PhysicalBackup Job writes a
+    # mariadb-backup of a member, and the restore Job reads it back into the failed
+    # replica, so the key lists, writes and reads the physical prefix. It never deletes:
+    # the operator deletes "backups files in the specified storage older than the
+    # retention period" after each backup (physical_backup.md, v26.10.2), and the
+    # template's 60-day maxRetention outlasts the bucket's 30-day lifecycle rule. No
+    # ListBucketMultipartUploads or ListMultipartUploadParts: the operator's S3 client
+    # (minio-go) lists objects, puts, gets, stats and removes only (pkg/minio/minio.go),
+    # and a failed multipart upload is aborted, or removed by the bucket's 7-day rule.
+    # The key also allows it GenerateDataKey and Decrypt (kms.tf).
+    "db-physical-backup" = {
+      ListPhysicalBackups = {
+        actions    = ["s3:ListBucket"]
+        resources  = [module.db_backups.arn]
+        conditions = local.db_physical_backups_list_condition
+      }
+      ReadWritePhysicalBackups = {
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"]
+        resources = ["${module.db_backups.arn}/${local.db_physical_backups_prefix}*"]
       }
     }
     # Reads backups (ADR 1043's restore Job)
@@ -145,7 +172,7 @@ locals {
   }
 
   # The jobs whose access key exists; each later step adds its own
-  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive"])
+  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "db-physical-backup", "loki", "k8s-audit-archive"])
 }
 
 resource "aws_iam_user" "cluster" {
