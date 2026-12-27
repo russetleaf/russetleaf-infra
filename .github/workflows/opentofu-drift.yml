@@ -7,7 +7,9 @@ name: opentofu-drift
 # checked by hand.
 on:
   schedule:
-    - cron: "0 6 * * 1"
+    # Mondays at 01:00 New York time (ADR 1062).
+    - cron: "0 1 * * 1"
+      timezone: "America/New_York"
   workflow_dispatch:
 
 permissions:

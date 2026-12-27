@@ -124,7 +124,7 @@ The current item's name is part of the retired one's, so `bw get password '<name
 pw() { bw list items --search "$1" | jq -r --arg n "$1" '[.[] | select(.name == $n)] | if length == 1 then .[0].login.password else error("not exactly one item") end'; }
 ```
 
-**Do steps 4 and 5 in one sitting, with no other pull request open and not across a Monday 06:00 UTC:** from step 4 until step 5 is merged, the configuration on `main` reads the state with the new passphrase only, so every plan, the drift check included, fails.
+**Do steps 4 and 5 in one sitting, with no other pull request open and not across a Monday 01:00 New York time:** from step 4 until step 5 is merged, the configuration on `main` reads the state with the new passphrase only, so every plan, the drift check included, fails.
 
 1. **Check the starting state** (read-only): the AWS sign-ins (`rl-shared-admin`, and `rl-mgmt-admin` for `envs/org`), nothing running and no pull request open, every state written by the current key, and the previous secret empty:
 
