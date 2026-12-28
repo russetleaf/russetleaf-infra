@@ -13,6 +13,15 @@ locals {
   # comes with step 5.6, so until then it answers 404.
   admin_hostnames = ["deploy.russetleaf.dev", "monitoring.russetleaf.dev", "network.russetleaf.dev", "staging.russetleaf.dev"]
 
+  # Dex, the OIDC provider people sign in through (step 4.7; russetleaf-docs spec 4.7,
+  # decision 1A): behind Access for people, with public path overrides for the
+  # endpoints the API server, Argo CD and Grafana call without a browser, which
+  # "skip Access authentication and all Access policy checks" (Cloudflare, public
+  # path overrides). "A pattern does not include an implicit wildcard", so each is
+  # listed exactly.
+  login_hostname     = "login.russetleaf.dev"
+  login_public_paths = ["/.well-known/openid-configuration", "/keys", "/token", "/userinfo"]
+
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
   # in the Gateway's namespace), and its HTTP listener's port. TLS ends at Cloudflare.
   gateway_service = "http://cilium-gateway-ingress-public.ingress.svc.cluster.local:80"
@@ -80,6 +89,26 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
           }
         }
       }],
+      # Dex's machine endpoints carry no Access token (Access's public path overrides
+      # let them through), so cloudflared checks none on those exact paths (its rule's
+      # path is a regular expression); every other path of login.russetleaf.dev is
+      # checked like an admin hostname's. Rules are matched in order.
+      [{
+        hostname = local.login_hostname
+        path     = "^(${join("|", [for p in local.login_public_paths : replace(p, ".", "\\.")])})$"
+        service  = local.gateway_service
+      }],
+      [{
+        hostname = local.login_hostname
+        service  = local.gateway_service
+        origin_request = {
+          access = {
+            required  = true
+            team_name = local.access_team_name
+            aud_tag   = [cloudflare_zero_trust_access_application.login.aud]
+          }
+        }
+      }],
       # Anything else that reaches the tunnel is refused.
       [{ service = "http_status:404" }],
     )
@@ -87,7 +116,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
 }
 
 resource "cloudflare_dns_record" "tunnel" {
-  for_each = toset(concat(local.site_hostnames, local.admin_hostnames))
+  for_each = toset(concat(local.site_hostnames, local.admin_hostnames, [local.login_hostname]))
 
   zone_id = var.cloudflare_zone_id
   name    = each.value
@@ -127,6 +156,31 @@ resource "cloudflare_zero_trust_access_application" "admin" {
   session_duration          = "24h"
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.one_time_pin.id]
   auto_redirect_to_identity = true
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.operator.id
+    precedence = 1
+  }]
+}
+
+# login.russetleaf.dev (step 4.7): the same login method and policy as the admin
+# applications, with the public path overrides above on its destination. Whether
+# Access logs the requests the overrides let through is not documented, and is
+# checked after the apply (russetleaf-docs, the Google setup guide for Dex).
+resource "cloudflare_zero_trust_access_application" "login" {
+  account_id                = var.cloudflare_account_id
+  name                      = local.login_hostname
+  type                      = "self_hosted"
+  session_duration          = "24h"
+  allowed_idps              = [cloudflare_zero_trust_access_identity_provider.one_time_pin.id]
+  auto_redirect_to_identity = true
+  destinations = [{
+    type = "public"
+    uri  = local.login_hostname
+    overrides = [for path in local.login_public_paths : {
+      behavior     = "public"
+      path_pattern = path
+    }]
+  }]
   policies = [{
     id         = cloudflare_zero_trust_access_policy.operator.id
     precedence = 1

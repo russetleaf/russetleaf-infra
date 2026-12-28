@@ -214,6 +214,41 @@ locals {
         ]
       }
     }),
+    # The API server trusts Dex for people (step 4.7; russetleaf-docs spec 4.7; ADR
+    # 1033): Kubernetes' structured authentication, which Talos renders from this
+    # document, adding apiVersion apiserver.config.k8s.io/v1beta1 and kind
+    # AuthenticationConfiguration (Talos v1.14.0's ControlPlaneAuthenticationController).
+    # Talos merges this field by replacing it whole (merge:"replace"), so the
+    # anonymous block of Talos's own default, the health endpoints only, is repeated
+    # here unchanged. One issuer: Dex at login.russetleaf.dev, reached through
+    # Cloudflare's public certificate, so no certificateAuthority. The audience is
+    # the static client kubernetes; users are oidc:<email> and groups
+    # oidc:<group address>; and the email must be verified, a CEL expression since
+    # requiredValue takes only strings. Applied in try mode first (README).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeAuthenticationConfig"
+      configuration = {
+        anonymous = {
+          enabled    = true
+          conditions = [{ path = "/livez" }, { path = "/readyz" }, { path = "/healthz" }]
+        }
+        jwt = [{
+          issuer = {
+            url       = "https://login.russetleaf.dev"
+            audiences = ["kubernetes"]
+          }
+          claimMappings = {
+            username = { claim = "email", prefix = "oidc:" }
+            groups   = { claim = "groups", prefix = "oidc:" }
+          }
+          claimValidationRules = [{
+            expression = "claims.email_verified == true"
+            message    = "the email address must be verified"
+          }]
+        }]
+      }
+    }),
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "NetworkDefaultActionConfig"

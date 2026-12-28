@@ -90,3 +90,27 @@ variable "slack_onprem_alerts_webhook_url" {
   type        = string
   sensitive   = true
 }
+
+# Dex's Google values (step 4.7), written to Secrets Manager for External Secrets
+# (secrets.tf); the Google setup guide for Dex in russetleaf-docs creates both items.
+variable "dex_google_client_id" {
+  description = "The Google OAuth client rl-onprem-dex's ID, for Dex's Google connector (Bitwarden: Google Workspace russetleaf - rl-onprem-dex OAuth client, username)."
+  type        = string
+}
+
+variable "dex_google_client_secret" {
+  description = "That client's secret (the same Bitwarden item's password)."
+  type        = string
+  sensitive   = true
+}
+
+variable "dex_google_service_account_key" {
+  description = "The service account rl-onprem-dex's JSON key, which reads the Workspace groups through domain-wide delegation (Bitwarden: Google Workspace russetleaf - rl-onprem-dex service account key, its notes)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = try(jsondecode(var.dex_google_service_account_key).type, "") == "service_account" && can(jsondecode(var.dex_google_service_account_key).private_key)
+    error_message = "dex_google_service_account_key must be a service account's JSON key (type service_account, with private_key)."
+  }
+}
