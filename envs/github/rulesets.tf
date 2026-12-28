@@ -5,11 +5,14 @@ locals {
   # The GitHub Actions app: only checks from the repos' own workflows count
   actions_app_id = 15368
 
+  # security / workflow-triggers: the self-hosted runners' trigger rules (step 5.5,
+  # decision 3A), from the shared security checks; each repo's ci.yml calls a commit of
+  # them that has the job before this list requires it
   ruleset_checks = {
-    "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
-    "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
-    "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
+    "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "python-tools"]
+    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor"]
+    "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "static"]
+    "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "dependency-review"]
   }
 
   # russetleaf-infra requires a branch to be up to date with main before merging, so
