@@ -8,7 +8,7 @@
 # main protected against force-pushes in GitLab, a rewrite of main here makes
 # the sync fail instead of overwriting the mirror's history.
 
-name: "Backup to GitLab"
+name: gitlab-sync
 
 on:
   push:
