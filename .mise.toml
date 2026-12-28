@@ -11,7 +11,7 @@ talosctl = "1.14.8"
 kubectl = "1.37.4"
 # OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
 # IAM Identity Center (aws configure sso, aws sso login)
-opentofu = "1.13.12"
+opentofu = "1.13.13"
 # Generates each module's README section of inputs and outputs (pre-commit, step 2.4)
 terraform-docs = "0.25.1"
 awscli = "2.43.7"
