@@ -16,9 +16,10 @@ locals {
   # Dex, the OIDC provider people sign in through (step 4.7; russetleaf-docs spec 4.7,
   # decision 1A): behind Access for people, with public path overrides for the
   # endpoints the API server, Argo CD and Grafana call without a browser, which
-  # "skip Access authentication and all Access policy checks" (Cloudflare, public
-  # path overrides). "A pattern does not include an implicit wildcard", so each is
-  # listed exactly.
+  # "skip Access authentication and all Access policy checks" (Cloudflare, "Make
+  # specific paths public", https://developers.cloudflare.com/cloudflare-one/
+  # access-controls/applications/http-apps/self-hosted-public-app/). "A pattern does
+  # not include an implicit wildcard", so each is listed exactly.
   login_hostname     = "login.russetleaf.dev"
   login_public_paths = ["/.well-known/openid-configuration", "/keys", "/token", "/userinfo"]
 
