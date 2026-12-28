@@ -7,15 +7,20 @@ locals {
 
   # security / workflow-triggers: the self-hosted runners' trigger rules (step 5.5,
   # decision 3A), from the shared security checks; each repo's ci.yml calls a commit of
-  # them that has the job before this list requires it. verify-references: the
+  # them that has the job before this list requires it. ci-kind and kind-platform (step
+  # 5.4) run on every pull request, with no path filter. promotion-paths limits the
+  # russetleaf-promotion App's pull requests on russetleaf-gitops (step 5.3, decision
+  # 1A), and runs its tool from the pull request's base. verify-references: the
   # signatures of every new russetleaf-wordpress image and chart digest a pull request
-  # on russetleaf-gitops sets (step 5.7), required only once the workflow is on
-  # russetleaf-gitops' main, so it is reported on every pull request
+  # on russetleaf-gitops sets (step 5.7). Each check is required only once the workflow
+  # that reports it is on its repo's main, or every open pull request waits for a check
+  # that never comes; this list is the state after steps 5.3, 5.4, 5.5 and 5.7, applied
+  # last (the promotion pipeline guide, "Part 5: The order of the changes")
   ruleset_checks = {
     "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "verify-references"]
+    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "kind-platform", "manifests", "promotion-paths", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "verify-references"]
     "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "static"]
-    "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "dependency-review"]
+    "russetleaf-wordpress" = ["bash / bash", "ci-kind", "docs / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "dependency-review"]
   }
 
   # russetleaf-infra requires a branch to be up to date with main before merging, so
