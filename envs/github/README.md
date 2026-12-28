@@ -2,7 +2,7 @@
 
 The `russetleaf` GitHub organization's settings as code (Phase 1 step 2.4, [spec](https://docs.russetleaf.dev/specs/phase-1/2.4-russetleaf-infra-ci/)): the Actions policy and allow-list, the default workflow token, each repo's ruleset `main` and its environments, imported from what the [GitHub organization guide](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/github-organization/) set by hand. A change to these settings is made here, in a pull request, never on GitHub's settings pages; the weekly `opentofu-drift` plan reports one made by hand.
 
-Not managed here: each repo's merge settings and its secret scanning and push protection, which the provider manages only through `github_repository` with Contents: Read and write (decision 3); the environments' secrets; the organization's own settings (`github_organization_settings`, which needs the billing email and resets every field not set).
+Not managed here: the repos themselves, among them the private `russetleaf-onprem-jobs` (step 5.5), created by hand; each repo's merge settings and its secret scanning and push protection, which the provider manages only through `github_repository` with Contents: Read and write (decision 3); the environments' secrets and variables; the runner groups and the fork-approval policy, set by hand in the GitHub organization guide, since the provider has no argument for the policy and the runner groups need an organization permission no other step uses; the organization's own settings (`github_organization_settings`, which needs the billing email and resets every field not set).
 
 ## Files
 
@@ -11,7 +11,7 @@ Not managed here: each repo's merge settings and its secret scanning and push pr
 - `variables.tf`: the state passphrase and the app's ID, installation ID and key, both set by CI from Secrets Manager; and `agent_push_app_id`, the App ID of the GitHub App `russetleaf-agent-push`, which is not a secret: CI sets it from the repository's Actions variable `AGENT_PUSH_APP_ID`. It has no default, so no plan of this root runs until the operator has created the App and set the variable ([agent push credential spec](https://docs.russetleaf.dev/specs/phase-1/agent-push-credential/)).
 - `actions.tf`: the Actions policy, the allow-list and the default workflow token.
 - `rulesets.tf`: each repo's ruleset `main`, with its required checks; the agent push credential's four rulesets in each repository the App `russetleaf-agent-push` is installed on (`agent-branches`, `agent-branch-rules`, `main-updates`, `tags`), which hold the App to `agent/**/*` branches; and the private repository `russetleaf-agent-state`'s rulesets (signed commits on `main`, which takes direct pushes, and no workflow files), the repository itself having been created by hand.
-- `environments.tf`: each repo's environments and their `main` deployment policies, and russetleaf-infra's `plan` environment, open to every branch, whose runs the operator approves: apart from the `opentofu-drift` workflow on `main`, only its jobs can assume the plan role, which reads the state passphrase.
+- `environments.tf`: each repo's environments and their `main` deployment policies, and russetleaf-infra's `plan` environment, open to every branch, whose runs the operator approves: apart from the `opentofu-drift` workflow on `main`, only its jobs can assume the plan role, which reads the state passphrase; and, created rather than imported (step 5.5), `russetleaf-gitops`'s `dispatch` environment, holding the dispatch App's key, deploying only from `main`.
 
 ## How it runs
 

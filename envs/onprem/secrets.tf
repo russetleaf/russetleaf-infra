@@ -19,6 +19,11 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # The GitHub App russetleaf-runners' IDs and key, which ARC's scale sets sign in
+    # with (step 5.5), synced into actions-runner-controller-runners; set by hand from
+    # Bitwarden (GitHub organization guide), as JSON with app_id, installation_id and
+    # private_key
+    "rl/onprem/actions-runner-controller-runners/github-app" = "GitHub App russetleaf-runners' IDs and private key for ARC (set by hand)"
   }
 }
 
