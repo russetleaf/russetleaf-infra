@@ -19,6 +19,11 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # The Loki gateway's Basic Auth passwords, one per tenant (spec 6.3, decision 7B):
+    # the gateway's users file and Alloy hold both, Grafana's main organization only apps
+    "rl/onprem/logging/loki-gateway-credentials"      = "The Loki gateway's passwords for the tenants apps and security (users file)"
+    "rl/onprem/logging-host/loki-gateway-credentials" = "Alloy's passwords for the Loki gateway's tenants apps and security"
+    "rl/onprem/monitoring/loki-gateway-credentials"   = "Grafana's password for the Loki gateway's tenant apps"
   }
 }
 
@@ -71,4 +76,27 @@ resource "aws_secretsmanager_secret_version" "logging_keys" {
 resource "aws_secretsmanager_secret_version" "tunnel_token" {
   secret_id     = aws_secretsmanager_secret.cluster["rl/onprem/cloudflared/tunnel-token"].id
   secret_string = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
+}
+
+# The Loki gateway's passwords (spec 6.3, decision 7B): 32 letters and digits each, the
+# account sign-in guide's kind for software-generated secrets, one per tenant. The same
+# values go to the gateway's users file and to Alloy; Grafana's main organization gets
+# apps only, since it reads only that tenant (the Security organization's data source is
+# set by hand from the logging entry, grafana-security-org-missing runbook).
+resource "random_password" "loki_gateway" {
+  for_each = toset(["apps", "security"])
+
+  length  = 32
+  special = false
+}
+
+resource "aws_secretsmanager_secret_version" "loki_gateway" {
+  for_each = {
+    "rl/onprem/logging/loki-gateway-credentials"      = ["apps", "security"]
+    "rl/onprem/logging-host/loki-gateway-credentials" = ["apps", "security"]
+    "rl/onprem/monitoring/loki-gateway-credentials"   = ["apps"]
+  }
+
+  secret_id     = aws_secretsmanager_secret.cluster[each.key].id
+  secret_string = jsonencode({ for tenant in each.value : tenant => random_password.loki_gateway[tenant].result })
 }
