@@ -73,6 +73,7 @@ resource "aws_secretsmanager_secret_version" "tunnel_token" {
   secret_string = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
 }
 
+# Pending the operator: spec 5.6 question 11.2 (the restore key's second copy below).
 # On-demand staging's entries (step 5.6), through the staging provider, so they carry
 # Env=staging. Each namespace's ExternalSecrets read only rl/onprem/<namespace>/ keys
 # (step 6.1's rule, improvement I1-33), so the restore key has a second entry under
