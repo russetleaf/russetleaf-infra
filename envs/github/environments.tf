@@ -94,6 +94,14 @@ resource "github_repository_environment_deployment_policy" "main" {
 #     opens production's pull requests (step 5.7, decision 3A), on a GitHub-hosted
 #     runner; the first key is in russetleaf-wordpress's release environment (step 5.3),
 #     so each key can be revoked on its own.
+#
+# Step 5.3's prep branch (prep-5.3-image-promotion, da11068) adds russetleaf-wordpress's
+# release environment the other way: an entry in local.environments with
+# policy_id = null, with the import blocks filtered through local.environments_imported.
+# Both must not merge as they are, or one environment pattern is half-applied; the branch
+# that merges second moves release into new_environments below (one place for every
+# environment created here), and drops environments_imported (the promotion pipeline
+# guide, "Part 5: The order of the changes").
 locals {
   new_environments = {
     "russetleaf-gitops/dispatch"  = { repository = "russetleaf-gitops", environment = "dispatch" }
