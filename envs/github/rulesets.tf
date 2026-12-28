@@ -5,11 +5,15 @@ locals {
   # The GitHub Actions app: only checks from the repos' own workflows count
   actions_app_id = 15368
 
+  # ci-kind and kind-platform (step 5.4) run on every pull request, with no path filter,
+  # so they can be required; applied only once the workflows that report them are on
+  # each repo's main, or every open pull request waits for a check that never comes.
+
   ruleset_checks = {
     "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
+    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "kind-platform", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
     "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
-    "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
+    "russetleaf-wordpress" = ["bash / bash", "ci-kind", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
   }
 
   # russetleaf-infra requires a branch to be up to date with main before merging, so
