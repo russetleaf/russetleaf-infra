@@ -7,10 +7,13 @@ locals {
 
   # security / workflow-triggers: the self-hosted runners' trigger rules (step 5.5,
   # decision 3A), from the shared security checks; each repo's ci.yml calls a commit of
-  # them that has the job before this list requires it
+  # them that has the job before this list requires it. verify-references: the
+  # signatures of every new russetleaf-wordpress image and chart digest a pull request
+  # on russetleaf-gitops sets (step 5.7), required only once the workflow is on
+  # russetleaf-gitops' main, so it is reported on every pull request
   ruleset_checks = {
     "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor"]
+    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "verify-references"]
     "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "static"]
     "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor", "dependency-review"]
   }
