@@ -87,10 +87,17 @@ resource "github_repository_environment_deployment_policy" "main" {
 #     workflows on main start jobs in russetleaf-onprem-jobs. Only workflows triggered by
 #     workflow_dispatch, schedule or push to main may use it (the shared trigger check,
 #     decision 3A). russetleaf-infra gets its own when its on-premises applies move to
-#     the runners.
+#     the runners;
+#   - russetleaf-gitops/promotion: the promotion App russetleaf-promotion's second key
+#     (secret PROMOTION_APP_PRIVATE_KEY) and its Client ID (variable
+#     PROMOTION_APP_CLIENT_ID), with which the promotion pipeline's job promote-to-prod
+#     opens production's pull requests (step 5.7, decision 3A), on a GitHub-hosted
+#     runner; the first key is in russetleaf-wordpress's release environment (step 5.3),
+#     so each key can be revoked on its own.
 locals {
   new_environments = {
-    "russetleaf-gitops/dispatch" = { repository = "russetleaf-gitops", environment = "dispatch" }
+    "russetleaf-gitops/dispatch"  = { repository = "russetleaf-gitops", environment = "dispatch" }
+    "russetleaf-gitops/promotion" = { repository = "russetleaf-gitops", environment = "promotion" }
   }
 }
 
