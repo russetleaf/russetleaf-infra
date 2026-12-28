@@ -13,8 +13,8 @@ locals {
 
   # MariaDB's backups are under this prefix (s3.prefix: mariadb in the Backup
   # wordpress-6h, russetleaf-gitops platform/mariadb/; MariaDB Operator adds the slash,
-  # and lists and names its objects with it), so the backup, restore and staging keys
-  # reach only those objects (project review 2026-12-27, finding 7b)
+  # and lists and names its objects with it), so the backup and restore keys reach only
+  # those objects (project review 2026-12-27, finding 7b)
   db_backups_prefix = "mariadb/"
   # ListBucket limited to that prefix: "You can use the s3:prefix condition key to
   # limit the response of the ListObjectsV2 API operation to key names with a specific
@@ -114,21 +114,15 @@ locals {
         resources = ["${module.traces.arn}/*"]
       }
     }
-    # On-demand staging (step 5.6): reads the production backups, writes only staging's
-    # bucket; its secrets come with step 5.6's namespace
+    # On-demand staging's WordPress (step 5.6): staging's media bucket only. Step 2.3 also
+    # let it read the production backups; step 5.6's decision 3A moved the restore to
+    # rl-onprem-db-restore's key (copied under wordpress-staging, secrets.tf), so this
+    # key, which staging WordPress's pods hold for the whole run, reads no backup and
+    # cannot use the backup key (kms.tf)
     "staging" = {
-      ListBackups = {
-        actions    = ["s3:ListBucket"]
-        resources  = [module.db_backups.arn]
-        conditions = local.db_backups_list_condition
-      }
       ListStagingMedia = {
         actions   = ["s3:ListBucket"]
         resources = [module.staging_media.arn]
-      }
-      ReadBackups = {
-        actions   = ["s3:GetObject"]
-        resources = ["${module.db_backups.arn}/${local.db_backups_prefix}*"]
       }
       ReadWriteStagingMedia = {
         actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
@@ -144,8 +138,8 @@ locals {
     }
   }
 
-  # The jobs whose access key exists; each later step adds its own
-  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive"])
+  # The jobs whose access key exists; each later step adds its own (staging: step 5.6)
+  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive", "staging"])
 }
 
 resource "aws_iam_user" "cluster" {

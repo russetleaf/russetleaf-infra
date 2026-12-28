@@ -117,6 +117,34 @@ resource "cloudflare_zero_trust_access_policy" "operator" {
   }]
 }
 
+# The staging test's service token (step 5.6, decision 1A): the workflow staging-test's
+# ZAP scan (and steps 5.9, 5.11 and 5.12's checks later) reaches staging.russetleaf.dev
+# through Cloudflare with Cloudflare's two default headers, CF-Access-Client-Id and
+# CF-Access-Client-Secret, on every request (strict service-token authentication returns
+# no CF_Authorization cookie). A year, the provider's default, written out; its client ID
+# and secret go to Secrets Manager (secrets.tf) and from there only to the Job
+# staging-zap. A month before it expires, the desktop reminder
+# rl-reminder-staging-service-token has the operator refresh it ("Refreshes the
+# expiration of a service token", Cloudflare's API), and read expires_at back. Creating
+# it needs the API token rl-onprem-opentofu's permission Access: Service Tokens Write.
+# Names provisional until the operator approves the naming rule for service tokens and
+# their policies (spec 5.6).
+resource "cloudflare_zero_trust_access_service_token" "staging_test" {
+  account_id = var.cloudflare_account_id
+  name       = "rl-onprem-staging-test"
+  duration   = "8760h"
+}
+
+# Service Auth (non_identity): admits a request carrying that token, with no sign-in.
+resource "cloudflare_zero_trust_access_policy" "staging_test" {
+  account_id = var.cloudflare_account_id
+  name       = "rl-onprem-staging-test"
+  decision   = "non_identity"
+  include = [{
+    service_token = { token_id = cloudflare_zero_trust_access_service_token.staging_test.id }
+  }]
+}
+
 resource "cloudflare_zero_trust_access_application" "admin" {
   for_each = toset(local.admin_hostnames)
 
@@ -127,8 +155,16 @@ resource "cloudflare_zero_trust_access_application" "admin" {
   session_duration          = "24h"
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.one_time_pin.id]
   auto_redirect_to_identity = true
-  policies = [{
-    id         = cloudflare_zero_trust_access_policy.operator.id
-    precedence = 1
-  }]
+  # Every admin application admits the operator; staging alone also admits the staging
+  # test's service token (step 5.6), with no other change to its settings.
+  policies = concat(
+    [{
+      id         = cloudflare_zero_trust_access_policy.operator.id
+      precedence = 1
+    }],
+    each.value == "staging.russetleaf.dev" ? [{
+      id         = cloudflare_zero_trust_access_policy.staging_test.id
+      precedence = 2
+    }] : [],
+  )
 }

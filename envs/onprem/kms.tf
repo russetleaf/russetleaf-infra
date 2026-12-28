@@ -1,8 +1,8 @@
 # The database backups' key (ADR 1043; Phase 1 step 2.3 spec, decision 11): the
 # account may administer it but not use it, so the operator's admin session cannot
 # decrypt a backup; only the backup user (GenerateDataKey and Decrypt, which "a
-# multipart upload" needs) and the restore and staging users (Decrypt) use it, through
-# S3 only. Step 2.5 adds replication. With an S3 Bucket Key, "S3 Bucket Keys use the
+# multipart upload" needs) and the restore user (Decrypt; staging's restore uses its key
+# too, step 5.6's decision 3A) use it, through S3 only. Step 2.5 adds replication. With an S3 Bucket Key, "S3 Bucket Keys use the
 # bucket ARN as encryption context".
 
 locals {
@@ -71,13 +71,15 @@ data "aws_iam_policy_document" "db_backups_key" {
     }
   }
 
+  # The restore user only: staging restores with its key too (step 5.6, decision 3A), so
+  # the staging user, which staging WordPress's pods hold, no longer decrypts backups
   statement {
-    sid       = "RestoreAndStagingRead"
+    sid       = "RestoreRead"
     actions   = ["kms:Decrypt"]
     resources = ["*"]
     principals {
       type        = "AWS"
-      identifiers = [aws_iam_user.cluster["db-restore"].arn, aws_iam_user.cluster["staging"].arn]
+      identifiers = [aws_iam_user.cluster["db-restore"].arn]
     }
     dynamic "condition" {
       for_each = local.kms_via_s3
