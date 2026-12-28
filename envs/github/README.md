@@ -10,7 +10,7 @@ Not managed here: each repo's merge settings and its secret scanning and push pr
 - `providers.tf`: the GitHub provider, signed in as a GitHub App from `var.github_app`.
 - `variables.tf`: the state passphrase and the app's ID, installation ID and key, both set by CI from Secrets Manager.
 - `actions.tf`: the Actions policy, the allow-list and the default workflow token.
-- `rulesets.tf`: each repo's ruleset `main`, with its required checks.
+- `rulesets.tf`: each repo's ruleset `main`, with its required checks; the private repository `russetleaf-agent-state`'s rulesets (signed commits on `main`, no workflow files), created after the repository is made by hand.
 - `environments.tf`: each repo's environments and their `main` deployment policies, and russetleaf-infra's `plan` environment, open to every branch, whose runs the operator approves: apart from the `opentofu-drift` workflow on `main`, only its jobs can assume the plan role, which reads the state passphrase.
 
 ## How it runs

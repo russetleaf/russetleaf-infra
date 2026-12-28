@@ -79,3 +79,51 @@ resource "github_repository_ruleset" "main" {
     }
   }
 }
+
+# russetleaf-agent-state: the private repository holding the coding agent's resume file
+# (session state, never secrets), so it survives a workstation failure (decision log,
+# 2026-12-28). New resources without `import` blocks: the repository is created by hand
+# (`envs/github` does not create repositories) before this applies, and rulesets on a
+# private repository need the GitHub Team plan (step 5.5). `main` keeps signed commits
+# and forbids force pushes and deletion; whether the agent pushes to it directly, with no
+# pull request, is pending the operator (the brief in russetleaf-docs, decision log of
+# 2026-12-28); this ruleset is written for the recommended option.
+resource "github_repository_ruleset" "agent_state_main" {
+  repository  = "russetleaf-agent-state"
+  name        = "main"
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion            = true
+    non_fast_forward    = true
+    required_signatures = true
+  }
+}
+
+# No workflow files, so nothing in the repository ever runs on GitHub Actions; the
+# operator is the only bypass actor, as for russetleaf-onprem-jobs.
+resource "github_repository_ruleset" "agent_state_workflow_files" {
+  repository  = "russetleaf-agent-state"
+  name        = "workflow-files"
+  target      = "push"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  rules {
+    file_path_restriction {
+      restricted_file_paths = [".github/workflows/**"]
+    }
+  }
+}
