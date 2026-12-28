@@ -79,9 +79,10 @@ resource "github_repository_environment_deployment_policy" "main" {
 # Environments created here rather than imported (step 5.5), so they are a map of their
 # own: the map above imports every entry by ID. Each deploys only from `main`, with no
 # required reviewer, and their secrets and variables are set by hand (the GitHub
-# organization guide), like the others'. The private repository's environment
-# (russetleaf-onprem-jobs/gitlab-sync) is added by a later change, applied only after
-# the organization is on the GitHub Team plan and the repository exists:
+# organization guide), like the others':
+#   - russetleaf-onprem-jobs/gitlab-sync: the private repository's GitLab mirror; applied
+#     only once the organization is on the GitHub Team plan, since the Free plan has no
+#     environments for private repositories;
 #   - russetleaf-gitops/dispatch: the dispatch App russetleaf-dispatch's key (secret
 #     DISPATCH_APP_PRIVATE_KEY) and Client ID (variable DISPATCH_APP_CLIENT_ID), with which
 #     workflows on main start jobs in russetleaf-onprem-jobs. Only workflows triggered by
@@ -90,7 +91,8 @@ resource "github_repository_environment_deployment_policy" "main" {
 #     the runners.
 locals {
   new_environments = {
-    "russetleaf-gitops/dispatch" = { repository = "russetleaf-gitops", environment = "dispatch" }
+    "russetleaf-gitops/dispatch"         = { repository = "russetleaf-gitops", environment = "dispatch" }
+    "russetleaf-onprem-jobs/gitlab-sync" = { repository = "russetleaf-onprem-jobs", environment = "gitlab-sync" }
   }
 }
 

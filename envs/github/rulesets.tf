@@ -296,3 +296,111 @@ resource "github_repository_ruleset" "agent_state_workflow_files" {
     }
   }
 }
+
+# The private repository russetleaf-onprem-jobs (step 5.5), the only repository the
+# self-hosted runners serve, created by hand in the GitHub organization guide. Its
+# rulesets are created here rather than imported, so they are resources of their own:
+# the map above imports every entry by ID. Applied only once the organization is on the
+# GitHub Team plan, since the Free plan has no rulesets for private repositories.
+#
+# - main: as the public repositories' (signed commits, pull requests, squash only, the
+#   shared checks, gitleaks among them, since the repository has no GitHub secret
+#   scanning; and the trigger check of decision 3A);
+# - branch-creation: only the bypass actor may create a branch or tag (decision 5A), so
+#   no App's key can push a branch whose own workflow would run on the runners;
+# - workflow-files: a push ruleset; only the bypass actor may push a change under
+#   .github/workflows/ (decision 5A).
+#
+# The bypass actor is the organization's owners (OrganizationAdmin), and the operator
+# is the organization's only owner (ADR 1060); the ruleset API takes no ID for it.
+# Pending the operator: decision 5A says "the operator as the only bypass actor", and
+# OrganizationAdmin also covers any future owner; the alternative is actor_type User
+# with the operator's user ID. The ruleset names branch-creation and workflow-files are
+# provisional until the operator answers spec 5.5's naming brief.
+
+locals {
+  onprem_jobs_checks = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / workflow-triggers", "security / zizmor"]
+}
+
+resource "github_repository_ruleset" "onprem_jobs_main" {
+  repository  = "russetleaf-onprem-jobs"
+  name        = "main"
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion            = true
+    non_fast_forward    = true
+    required_signatures = true
+
+    pull_request {
+      required_approving_review_count   = 0
+      dismiss_stale_reviews_on_push     = false
+      require_code_owner_review         = false
+      require_last_push_approval        = false
+      required_review_thread_resolution = false
+      allowed_merge_methods             = ["squash"]
+    }
+
+    required_status_checks {
+      strict_required_status_checks_policy = false
+      do_not_enforce_on_create             = false
+
+      dynamic "required_check" {
+        for_each = local.onprem_jobs_checks
+        content {
+          context        = required_check.value
+          integration_id = local.actions_app_id
+        }
+      }
+    }
+  }
+}
+
+resource "github_repository_ruleset" "onprem_jobs_branch_creation" {
+  repository  = "russetleaf-onprem-jobs"
+  name        = "branch-creation"
+  target      = "branch"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  conditions {
+    ref_name {
+      include = ["~ALL"]
+      exclude = []
+    }
+  }
+
+  rules {
+    creation = true
+  }
+}
+
+resource "github_repository_ruleset" "onprem_jobs_workflow_files" {
+  repository  = "russetleaf-onprem-jobs"
+  name        = "workflow-files"
+  target      = "push"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  rules {
+    file_path_restriction {
+      restricted_file_paths = [".github/workflows/**"]
+    }
+  }
+}
