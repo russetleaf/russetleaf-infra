@@ -11,7 +11,7 @@
 # Whether WireGuard is used is pending the operator: it is a cryptographic control,
 # decision 9 of the step 1.4 spec (WireGuard between the EKS nodes with Cilium in
 # chaining mode; ADR 1001's open items if it stays off). It is var.wireguard_enabled,
-# on by default as built, so the answer is a one-line change.
+# whose default, on, is pending: the recommendation A, subject to the spike.
 # ServiceMonitors stay off until step 2.4. Argo CD takes the release over from
 # platform/cilium/overlays/aws, so later changes to the values and version are
 # ignored here.
@@ -32,7 +32,8 @@ resource "helm_release" "cilium" {
     }
     enableIPv4Masquerade = false
     routingMode          = "native"
-    # Pending the operator: decision 9 of the step 1.4 spec (cryptography)
+    # Pending the operator: decision 9 of the step 1.4 spec (cryptography); the default
+    # is pending, recommendation A, subject to the spike
     encryption = {
       enabled = var.wireguard_enabled
       type    = "wireguard"

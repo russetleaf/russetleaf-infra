@@ -68,8 +68,64 @@ run "controller_through_pod_identity" {
   }
 
   assert {
+    condition = (
+      jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals["aws:RequestTag/eks-cluster-name"] == "rl-use1" &&
+      jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-namespace"] == "kube-system" &&
+      jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-service-account"] == "karpenter"
+    )
+    error_message = "By default the trust requires kube-system/karpenter on rl-use1 (step 1.4 decision 6, pending; recommendation A)."
+  }
+
+  assert {
     condition     = length(aws_iam_policy.controller) == 6 && alltrue([for p in aws_iam_policy.controller : startswith(p.name, "rl-aws-karpenter-controller-")])
     error_message = "The reference's six policies, attached to the controller."
+  }
+}
+
+run "controller_trust_org_only" {
+  command = plan
+
+  variables {
+    pod_identity_trust_session_tags = false
+  }
+
+  assert {
+    condition     = keys(jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals) == ["aws:SourceOrgId"]
+    error_message = "Option B of step 1.4 decision 6 trusts by aws:SourceOrgId only."
+  }
+}
+
+# Step 1.5 decision 4, pending: the default is the recommendation, A
+run "no_instance_profile_writes_by_default" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for s in jsondecode(data.aws_iam_policy_document.iam_integration.json).Statement :
+      length(setintersection(toset(flatten([s.Action])), toset(["iam:CreateInstanceProfile", "iam:TagInstanceProfile", "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile", "iam:DeleteInstanceProfile"]))) == 0
+    ])
+    error_message = "By default the controller has no instance-profile write action (step 1.5 decision 4, pending; recommendation A)."
+  }
+
+  assert {
+    condition = anytrue([
+      for s in jsondecode(data.aws_iam_policy_document.resource_discovery.json).Statement :
+      s.Sid == "AllowInstanceProfileReadActions"
+    ])
+    error_message = "iam:GetInstanceProfile stays, read-only."
+  }
+}
+
+run "instance_profile_writes_kept" {
+  command = plan
+
+  variables {
+    controller_instance_profile_write = true
+  }
+
+  assert {
+    condition     = toset([for s in jsondecode(data.aws_iam_policy_document.iam_integration.json).Statement : s.Sid]) == toset(["AllowPassingInstanceRole", "AllowScopedInstanceProfileCreationActions", "AllowScopedInstanceProfileTagActions", "AllowScopedInstanceProfileActions"])
+    error_message = "Option B keeps the reference policy's three instance-profile statements."
   }
 }
 
@@ -111,7 +167,7 @@ run "node_role" {
 
   assert {
     condition     = toset(keys(aws_iam_role_policy_attachment.node)) == toset(["worker", "ecr_pull"])
-    error_message = "The node role has the worker and ECR pull policies by default: no CNI policy, and no SSM (step 1.5 decision 3, A)."
+    error_message = "The node role has the worker and ECR pull policies by default: no CNI policy, and no SSM (step 1.5 decision 3, answered 2026-12-29, recording pending)."
   }
 
   assert {

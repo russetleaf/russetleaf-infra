@@ -64,7 +64,7 @@ variable "organization_id" {
 }
 
 variable "key_administrator_arns" {
-  description = "The key custodians, who administer the Secrets key but never use it: IAM roles, never the account root. Include the role that runs the destroy, which schedules the key's deletion."
+  description = "The key custodians, who administer the Secrets key but never use it: IAM roles, never the account root. Whether the CI apply role, whose destroy at demo-down schedules the key's deletion, is one of them is pending the operator (decision 10 of the step 1.4 spec)."
   type        = list(string)
 
   validation {
@@ -77,16 +77,55 @@ variable "key_administrator_arns" {
 }
 
 variable "cluster_creator_arns" {
-  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key, as AWS requires. No default, and null leaves the CreatorGrants statement out: pending the operator, decision 5 of the step 1.4 spec (kms.tf)."
+  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key as AWS requires, in the form cluster_creator_grant sets (kms.tf)."
   type        = list(string)
-  nullable    = true
+  nullable    = false
 
   validation {
-    condition = var.cluster_creator_arns == null ? true : length(var.cluster_creator_arns) > 0 && alltrue([
+    condition = length(var.cluster_creator_arns) > 0 && alltrue([
       for a in var.cluster_creator_arns :
       can(regex("^arn:aws:iam::[0-9]{12}:role/", a))
     ])
-    error_message = "cluster_creator_arns is null or names at least one IAM role ARN."
+    error_message = "cluster_creator_arns names at least one IAM role ARN."
+  }
+}
+
+variable "cluster_creator_grant" {
+  description = "PENDING the operator, decision 5 of the step 1.4 spec; the default is the recommendation, B. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
+  type        = string
+  default     = "via-eks"
+
+  validation {
+    condition     = contains(["via-eks", "caller-account", "none"], var.cluster_creator_grant)
+    error_message = "cluster_creator_grant is via-eks, caller-account or none."
+  }
+}
+
+variable "pod_identity_trust_session_tags" {
+  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether each Pod Identity role's trust also requires the session tags eks-cluster-name, kubernetes-namespace and kubernetes-service-account of the workload it is for (true, A), or trusts by aws:SourceOrgId only (false, B)."
+  type        = bool
+  default     = true
+}
+
+variable "ebs_csi_driver_policy" {
+  description = "PENDING the operator, decision 7 of the step 1.4 spec; the default is the recommendation, A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
+  type        = string
+  default     = "AmazonEBSCSIDriverPolicyV2"
+
+  validation {
+    condition     = contains(["AmazonEBSCSIDriverPolicyV2", "AmazonEBSCSIDriverPolicy"], var.ebs_csi_driver_policy)
+    error_message = "ebs_csi_driver_policy is AmazonEBSCSIDriverPolicyV2 or AmazonEBSCSIDriverPolicy."
+  }
+}
+
+variable "audit_log_encryption" {
+  description = "PENDING the operator, decision 8 of the step 1.4 spec (cryptography); the default is the recommendation, A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused until the operator chooses it."
+  type        = string
+  default     = "aws-managed"
+
+  validation {
+    condition     = var.audit_log_encryption == "aws-managed"
+    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is built only once the operator chooses it."
   }
 }
 
@@ -113,7 +152,7 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: pending decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role)."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role), answered 2026-12-29, recording pending; the root module sets it."
   type        = bool
 }
 
@@ -180,7 +219,7 @@ variable "cilium_version" {
 }
 
 variable "wireguard_enabled" {
-  description = "Whether Cilium encrypts traffic between nodes with WireGuard. On by default as built; pending the operator, decision 9 of the step 1.4 spec (cryptography)."
+  description = "PENDING the operator, decision 9 of the step 1.4 spec (cryptography); the default is pending, recommendation A, subject to the spike. Whether Cilium encrypts traffic between nodes with WireGuard."
   type        = bool
   default     = true
 }

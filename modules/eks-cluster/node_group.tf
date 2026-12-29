@@ -13,8 +13,9 @@
 # its own, since the launch template names no AMI.
 #
 # Whether the node role carries AmazonSSMManagedInstanceCore is
-# var.node_role_ssm_managed_instance_core, with no default, pending decision 3 of the
-# step 1.5 spec (the same choice as for Karpenter's nodes).
+# var.node_role_ssm_managed_instance_core, with no default: decision 3 of the step 1.5
+# spec (the same choice as for Karpenter's nodes), answered 2026-12-29, recording
+# pending; the root module sets it.
 
 locals {
   node_group_name = "${local.name}-sys"
