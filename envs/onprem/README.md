@@ -6,7 +6,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 
 - `versions.tf`: the OpenTofu and provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`), and the AWS provider for russetleaf-onprem with the profile `rl-onprem-admin`, plus an alias `staging` that tags `Env=staging`.
-- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID, the operator's address for Access, russetleaf-onprem's account ID, and Dex's Google OAuth client and service account key (step 4.7).
+- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, the Cloudflare account's ID, the operator's address for Access, russetleaf-onprem's account ID, and Dex's Google OAuth client and service account key (step 4.7).
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
@@ -21,7 +21,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
 - `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
-- `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
+- `outputs.tf`: the schematic, the installer image, the rendered machine configs, the admin kubeconfig and the `os:admin` talosconfig (sensitive, never written to a file; step 4.7 decision 13), and the tunnel's ID and token.
 
 ## State
 
@@ -178,7 +178,7 @@ AWS_PROFILE=rl-onprem-admin python3 ../../tools/check_plan.py /dev/shm/onprem-pl
 
 The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`). Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-onprem-admin` on the command).
 
-The plan creates one `talos_machine_configuration_apply` per node, the bootstrap, the kubeconfig and the two credential files, and never replaces `talos_machine_secrets`.
+The plan creates one `talos_machine_configuration_apply` per node, the bootstrap and the kubeconfig, writes no credential file (step 4.7 decision 13), and never replaces `talos_machine_secrets`.
 
 ### Part 5: Apply
 
