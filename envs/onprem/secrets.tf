@@ -19,6 +19,8 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # Tempo's key, synced into tracing (step 7.4)
+    "rl/onprem/tracing/tempo-access-key" = "Tempo's scoped IAM access key (rl-onprem-tempo)"
   }
 }
 
@@ -65,6 +67,15 @@ resource "aws_secretsmanager_secret_version" "logging_keys" {
   secret_string = jsonencode({
     access_key_id     = aws_iam_access_key.cluster[each.key].id
     secret_access_key = aws_iam_access_key.cluster[each.key].secret
+  })
+}
+
+# Tempo's key, in the same form (step 7.4)
+resource "aws_secretsmanager_secret_version" "tempo_key" {
+  secret_id = aws_secretsmanager_secret.cluster["rl/onprem/tracing/tempo-access-key"].id
+  secret_string = jsonencode({
+    access_key_id     = aws_iam_access_key.cluster["tempo"].id
+    secret_access_key = aws_iam_access_key.cluster["tempo"].secret
   })
 }
 
