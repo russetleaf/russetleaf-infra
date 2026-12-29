@@ -111,8 +111,8 @@ data "aws_iam_policy_document" "dnssec_key" {
     }
   }
 
-  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): CreateGrant is in
-  # Route 53's documented policy but not in option A's three actions
+  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): this statement is
+  # part of option A, kms:CreateGrant only with kms:GrantIsForAWSResource true
   statement {
     sid       = "Route53DNSSECCreatesGrant"
     actions   = ["kms:CreateGrant"]
