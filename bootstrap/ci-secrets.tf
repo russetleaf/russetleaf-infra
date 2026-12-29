@@ -101,7 +101,7 @@ resource "aws_kms_alias" "ci_secrets" {
 }
 
 resource "aws_secretsmanager_secret" "ci" {
-  # checkov:skip=CKV2_AWS_57:Requirement: the GitHub Apps' private keys and the Slack webhook can be made new only on GitHub and in Slack, and ADR 1019 rejected custom rotation Lambdas for third-party credentials; used only for the three CI secrets; limited by rotation by hand on ADR 1061's schedule (the Apps' keys yearly, the webhook on the events that replace a password), each secret readable by one role only, and CloudTrail recording every read (ADR 1050)
+  # checkov:skip=CKV2_AWS_57:Requirement: the GitHub Apps' private keys and the Slack webhook are made new only by hand, on GitHub and in Slack, so no rotation function could replace them (ADR 1019 rejects custom rotation Lambdas for the Cloudflare, Slack and Google OAuth tokens, and does not cover these three); used only for the three CI secrets; limited by rotation by hand on ADR 1061's schedule (the Apps' keys yearly, the webhook on the events that replace a password), each secret readable by one role only, and CloudTrail recording every read (ADR 1050)
   for_each = local.ci_secrets
   provider = aws.shared
 

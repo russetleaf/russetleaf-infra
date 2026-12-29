@@ -18,7 +18,7 @@ resource "aws_iam_service_linked_role" "config" {
 }
 
 resource "aws_config_configuration_recorder" "this" {
-  # checkov:skip=CKV2_AWS_48:Requirement: AWS advises recording the global IAM types once, in one Region, to avoid duplicate configuration items, and each account's us-east-1 recorder records them (step 2.1b spec, decision 7); used only for the us-west-2 recorders, which record every other supported type; limited by the us-east-1 recorder recording every supported type, the global IAM types included, and Config.1 checked by Security Hub CSPM
+  # checkov:skip=CKV2_AWS_48:Requirement: the global IAM types are recorded once per account, by its us-east-1 recorder, where Security Hub CSPM runs the controls for global resources (step 2.1b spec, decision 7, and its Regional override); used only for the us-west-2 recorders, which record every other supported type; limited by the us-east-1 recorder recording every supported type, the global IAM types included, and Config.1 checked by Security Hub CSPM
   for_each = var.regions
 
   region   = each.key
