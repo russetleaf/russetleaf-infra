@@ -136,15 +136,6 @@ variable "eks_key_administrator_arns" {
   }
 }
 
-# Pending the operator: decision 5 of the step 1.4 spec (the cluster creator's grant on
-# the Secrets key). The default is the recommendation, B; the creator is the CI apply
-# role, which calls CreateCluster.
-variable "eks_cluster_creator_grant" {
-  description = "PENDING step 1.4 decision 5; the default is the recommendation, B. The CI apply role's grant on the Secrets key for CreateCluster: via-eks (B), caller-account (A) or none (C), as modules/eks-cluster's cluster_creator_grant."
-  type        = string
-  default     = "via-eks"
-}
-
 # Pending the operator: decision 9 of the step 1.4 spec (WireGuard between the EKS nodes
 # with Cilium in chaining mode; cryptography). The default is pending: the
 # recommendation A, subject to the spike.
