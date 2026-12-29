@@ -410,7 +410,7 @@ unset BW_SESSION
 
 Expected: `Your vault is locked.`
 
-Once the `russetleaf-gitops` change is merged and synced, its `bootstrap/onprem/README.md` ("The Secrets from Secrets Manager") checks that the five `ExternalSecret`s are `SecretSynced`.
+Once the `russetleaf-gitops` change is merged and synced, its `bootstrap/onprem/README.md` ("The secrets from Secrets Manager") checks that the five `ExternalSecret`s are `SecretSynced`.
 
 ## The Google login method and the notifications
 
