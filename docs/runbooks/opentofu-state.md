@@ -40,7 +40,7 @@ Expected: `main` (or the branch being worked on), then an ARN with `AWSReservedS
 
 ## Part 1: A lock left behind
 
-A lock is left when a run was interrupted (a cancelled CI job, a closed terminal). Releasing a lock that a running plan or apply holds can corrupt the state, so first make sure nothing is running.
+A lock is left when a run was interrupted (a canceled CI job, a closed terminal). Releasing a lock that a running plan or apply holds can corrupt the state, so first make sure nothing is running.
 
 1. **Read the lock's details** from the error: its `ID`, and its `Path`, which must be the state key of the root module being run.
 2. **Check that nothing is running:** no workflow run in progress in `russetleaf-infra` (pull-request plans take the lock too), and no `tofu` process on the workstation:
