@@ -44,8 +44,8 @@ locals {
 }
 
 resource "aws_route53_zone" "this" {
-  # The skip below is pending the operator, spec 1.2 decision 4 (russetleaf-docs #502)
-  # checkov:skip=CKV2_AWS_39:Query logging for a public zone sends every lookup to CloudWatch Logs in us-east-1 at a cost; not in Phase 3 step 1.2's scope, and the zone serves only the site's own records
+  # The skip below is decided A by the operator, spec 1.2 decision 4 (2026-12-29, russetleaf-docs #560)
+  # checkov:skip=CKV2_AWS_39:Decided A (spec 1.2 decision 4): no query logging; the zone serves only the site's own records, Route 53's CloudWatch query metrics count its lookups, its records change only through reviewed pull requests, and no personal data is held
   name    = var.domain_name
   comment = "rl-${var.scope}-zone (russetleaf-infra modules/cloudfront-edge)"
 

@@ -14,13 +14,10 @@ The buckets come from the [`s3-bucket`](../s3-bucket/README.md) module, and the 
 **Decided,** by the operator on 2026-12-29, as built here:
 
 - decision 1: the DNSSEC key's `prevent_destroy` and its key policy, answered A (russetleaf-docs #549);
-- decision 2: `ksk_name` is `rl_<scope>_ksk` (`rl_aws_ksk`), and `rl_<scope>_ksk_<YYYYMMDD>` for a second key during a rotation, answered A (russetleaf-docs #551). It uses underscores because Route 53 refuses hyphens: "`Name` can include numbers, letters, and underscores (_)." ([CreateKeySigningKey](https://docs.aws.amazon.com/Route53/latest/APIReference/API_CreateKeySigningKey.html)); the naming standard's "Systems that refuse hyphens".
+- decision 2: `ksk_name` is `rl_<scope>_ksk` (`rl_aws_ksk`), and `rl_<scope>_ksk_<YYYYMMDD>` for a second key during a rotation, answered A (russetleaf-docs #551). It uses underscores because Route 53 refuses hyphens: "`Name` can include numbers, letters, and underscores (_)." ([CreateKeySigningKey](https://docs.aws.amazon.com/Route53/latest/APIReference/API_CreateKeySigningKey.html)); the naming standard's "Systems that refuse hyphens";
+- decision 4: no query logging on the public zone, the `CKV2_AWS_39` skip kept, answered A (russetleaf-docs #560). Security Hub's Route53.2 is recorded as a controlled deviation in the statement of applicability's 8.15 row: Route 53's CloudWatch query metrics meet the record of lookups in part, the zone's records change only through reviewed pull requests, step 1.3's Resolver query logs cover the demo stack's own lookups, and no personal data is held.
 
-**Pending the operator,** in the step 1.2 spec (`docs/specs/phase-3/1.2-always-on-edge.md`, russetleaf-docs #502):
-
-- decision 4: the `CKV2_AWS_39` skip (no query logging on the zone).
-
-It changes with its answer before `envs/aws-edge` uses the module. Decision 3 (the core rule set's `SizeRestrictions_BODY` counts at the edge, decided A, russetleaf-docs #558) is built in the [`waf-web-acl`](../waf-web-acl/README.md) module.
+The step 1.2 spec is `docs/specs/phase-3/1.2-always-on-edge.md` in russetleaf-docs. Decision 3 (the core rule set's `SizeRestrictions_BODY` counts at the edge, decided A, russetleaf-docs #558) is built in the [`waf-web-acl`](../waf-web-acl/README.md) module.
 
 `key_administrator_arns` has no default: the root module names the key custodians as IAM roles or users, and the account root (`:root`) is refused.
 
