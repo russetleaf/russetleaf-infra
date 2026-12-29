@@ -250,55 +250,35 @@ run "node_role_with_ssm" {
   }
 }
 
-# Step 1.4 decision 5, pending: the default is the recommendation, B
-run "creator_grant_via_eks_by_default" {
+# Step 1.4 decision 5, decided 2026-12-29: B. The creator's grant is limited to this
+# account's callers and to requests made through EKS, the only form built
+run "creator_grant_limited_to_account_and_eks" {
   command = plan
 
   assert {
     condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111", "kms:ViaService" = "eks.us-east-1.amazonaws.com" })
-    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, pending; recommendation B)."
-  }
-
-  assert {
-    condition     = length(local.creator_grant_statements) == 1
-    error_message = "The CreatorGrants statement is built by default."
+    error_message = "The creator's grant is limited to this account and to EKS (step 1.4 decision 5, B)."
   }
 }
 
-run "creator_grant_caller_account" {
+run "refuses_no_cluster_creator" {
   command = plan
 
   variables {
-    cluster_creator_grant = "caller-account"
+    cluster_creator_arns = []
   }
 
-  assert {
-    condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111" })
-    error_message = "Option A limits the creator's grant to this account only."
-  }
+  expect_failures = [var.cluster_creator_arns]
 }
 
-run "without_creator_grants" {
+run "refuses_non_role_cluster_creator" {
   command = plan
 
   variables {
-    cluster_creator_grant = "none"
+    cluster_creator_arns = ["arn:aws:iam::111111111111:user/someone"]
   }
 
-  assert {
-    condition     = length(local.creator_grant_statements) == 0
-    error_message = "Option C leaves the CreatorGrants statement out."
-  }
-}
-
-run "refuses_unknown_creator_grant" {
-  command = plan
-
-  variables {
-    cluster_creator_grant = "everyone"
-  }
-
-  expect_failures = [var.cluster_creator_grant]
+  expect_failures = [var.cluster_creator_arns]
 }
 
 # Step 1.4 decision 6, decided 2026-12-29: A. Every Pod Identity role's trust requires

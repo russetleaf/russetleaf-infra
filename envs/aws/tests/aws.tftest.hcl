@@ -263,30 +263,23 @@ run "answered_decisions" {
   }
 }
 
+# Step 1.4 decision 5, decided 2026-12-29: B. The CI apply role is the cluster's
+# creator, whose grant on the Secrets key modules/eks-cluster limits through EKS
+run "cluster_creator_is_the_apply_role" {
+  command = plan
+
+  assert {
+    condition     = local.eks_cluster_creator_arns == ["arn:aws:iam::${var.aws_account_id}:role/rl-aws-github-demo-apply"]
+    error_message = "The cluster's creator, given the grant on the Secrets key, is the CI apply role only (step 1.4 decision 5, B)."
+  }
+}
+
 run "pending_decisions_default_to_recommendations" {
   command = plan
 
   assert {
-    condition     = var.eks_cluster_creator_grant == "via-eks"
-    error_message = "The creator's grant defaults to step 1.4 decision 5's recommendation (B), pending the operator."
-  }
-
-  assert {
     condition     = var.eks_wireguard_enabled == true
     error_message = "WireGuard defaults to step 1.4 decision 9's recommendation (A, subject to the spike), pending the operator."
-  }
-}
-
-run "pending_decision_5_none" {
-  command = plan
-
-  variables {
-    eks_cluster_creator_grant = "none"
-  }
-
-  assert {
-    condition     = var.eks_cluster_creator_grant == "none"
-    error_message = "Decision 5's answer is a variable, so it is a one-line change."
   }
 }
 
