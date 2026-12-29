@@ -126,6 +126,18 @@ run "cluster" {
   }
 }
 
+# Karpenter's EC2NodeClass (step 2.3) selects the nodes' security group by the tag
+# karpenter.sh/discovery: rl-use1, the same tag modules/vpc-network sets on the
+# private subnets
+run "karpenter_discovery_tag" {
+  command = plan
+
+  assert {
+    condition     = aws_ec2_tag.cluster_security_group_karpenter_discovery.key == "karpenter.sh/discovery" && aws_ec2_tag.cluster_security_group_karpenter_discovery.value == "rl-use1"
+    error_message = "The cluster security group, which the nodes use, carries karpenter.sh/discovery with the cluster's name."
+  }
+}
+
 run "node_group_al2023_fallback" {
   command = plan
 

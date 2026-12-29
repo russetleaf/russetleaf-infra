@@ -2,7 +2,7 @@
 
 The EKS cluster of aws.russetleaf.dev, built to the [step 1.4 spec](https://github.com/russetleaf/russetleaf-docs/blob/main/docs/specs/phase-3/1.4-eks-cluster.md) of the Phase 3 plan:
 
-- **The cluster** `rl-use1`: Kubernetes 1.37 with the `STANDARD` upgrade policy, Secrets encrypted with the key `alias/rl-aws-eks-secrets`, the public endpoint limited to the main network's address with private access on, authentication mode `API` with the creator's admin access off, and the access entries of [ADR 1033](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1033-identity-and-access/).
+- **The cluster** `rl-use1`: Kubernetes 1.37 with the `STANDARD` upgrade policy, Secrets encrypted with the key `alias/rl-aws-eks-secrets`, the public endpoint limited to the main network's address with private access on, authentication mode `API` with the creator's admin access off, the access entries of [ADR 1033](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1033-identity-and-access/), and Karpenter's discovery tag `karpenter.sh/discovery: rl-use1` on the cluster security group that the nodes use, for step 2.3's `EC2NodeClass`.
 - **The managed node group** `rl-use1-sys`: two `t3.medium` nodes, IMDSv2 with a hop limit of 1, encrypted gp3 volumes, nodes named by instance ID, and the kubelet settings of [ADR 1034](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1034-kubernetes-threat-model-coverage/). The node operating system is Bottlerocket by default (step 0.2 decision 5, answered B, pending a spike at the start of step 1.4); `node_os = "AL2023"` is the fallback.
 - **The add-ons**, each pinned: the VPC CNI (its own network policies off), kube-proxy and the Pod Identity agent before the nodes; CoreDNS and the EBS CSI driver after Cilium. The VPC CNI and the EBS CSI controller use EKS Pod Identity, each with its own role.
 - **Cilium** in chaining mode with the VPC CNI ([ADR 3003](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/adr/3003-cilium-chaining-on-eks/)), with Hubble, Hubble Relay and WireGuard, installed by the Helm provider and then managed by Argo CD.
@@ -41,6 +41,7 @@ No modules.
 | [aws_cloudwatch_log_metric_filter.audit](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_metric_filter) | resource |
 | [aws_cloudwatch_log_subscription_filter.audit](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_subscription_filter) | resource |
 | [aws_cloudwatch_metric_alarm.audit](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_ec2_tag.cluster_security_group_karpenter_discovery](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ec2_tag) | resource |
 | [aws_eks_access_entry.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_access_entry) | resource |
 | [aws_eks_access_policy_association.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_access_policy_association) | resource |
 | [aws_eks_addon.after_cilium](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/eks_addon) | resource |

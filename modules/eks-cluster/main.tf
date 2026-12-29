@@ -107,3 +107,14 @@ resource "aws_eks_cluster" "this" {
     aws_cloudwatch_log_group.cluster,
   ]
 }
+
+# Karpenter's discovery tag on the cluster security group, which EKS creates and the
+# managed nodes use, so that step 2.3's EC2NodeClass selects it with
+# securityGroupSelectorTerms on karpenter.sh/discovery: rl-use1, the tag
+# modules/vpc-network sets on the private subnets for subnetSelectorTerms (Karpenter,
+# NodeClasses, v1.16). EKS creates the group, so the tag is a separate resource
+resource "aws_ec2_tag" "cluster_security_group_karpenter_discovery" {
+  resource_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+  key         = "karpenter.sh/discovery"
+  value       = aws_eks_cluster.this.name
+}
