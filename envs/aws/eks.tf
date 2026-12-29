@@ -18,6 +18,9 @@
 #   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
 #   node role.
 #
+# Decision 6 (session-tag conditions in the Pod Identity roles' trust) is decided
+# 2026-12-29: A, built into modules/eks-cluster and modules/eks-karpenter with no input.
+#
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
 # - decision 4 (GuardDuty Runtime Monitoring), like decision 3 (EKS Protection, decided
@@ -25,8 +28,6 @@
 #   (GuardDutyProtectionPlans), nothing in this root;
 # - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
 #   via-eks (B), for the CI apply role;
-# - decision 6 (session-tag conditions in the Pod Identity roles' trust): the modules'
-#   pod_identity_trust_session_tags, on (A);
 # - decision 7 (the EBS CSI driver's managed policy): modules/eks-cluster's
 #   ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A);
 # - decision 8 (keys for the audit log's Firehose stream and log group):
