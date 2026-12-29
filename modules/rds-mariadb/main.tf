@@ -32,8 +32,12 @@ locals {
   ])
   restore_snapshot = var.restore_from_final_snapshot && length(local.final_snapshots) > 0 ? local.final_snapshots[length(local.final_snapshots) - 1] : null
 
-  # Named when the instance is created, so the name stays the same until the destroy
-  # that takes the snapshot; RDS stores identifiers in lower case (decision 1)
+  # The time in the name is the plan time of the apply that created the instance,
+  # not the time of the destroy that takes the snapshot: OpenTofu passes the
+  # identifier stored at creation to DeleteDBInstance, and ignore_changes keeps it.
+  # Each demo creates one instance and takes one final snapshot, so the names still
+  # sort in the order the snapshots were taken. RDS stores identifiers in lower case
+  # (decision 1)
   final_snapshot_identifier = "${var.final_snapshot_prefix}-${lower(formatdate("YYYYMMDD'T'hhmmss'Z'", plantimestamp()))}"
 }
 
@@ -80,7 +84,6 @@ resource "aws_db_instance" "this" {
   # checkov:skip=CKV_AWS_293:Deletion protection is off because the demo stack is destroyed after every demo (ADR 3006); the final snapshot keeps the content and the key outlives the stack
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring is not used: CloudWatch Database Insights in Standard mode gives database load and the top SQL statements (Phase 3 design), and the CloudWatch metrics feed the step 1.7 alarms
   # checkov:skip=CKV_AWS_161:IAM database authentication on the instance follows step 1.6 decision 2 (var.proxy_auth_scheme); clients always reach the database through the proxy with IAM tokens over TLS, and the security group admits only the proxy
-  # checkov:skip=CKV2_AWS_60:Tags are copied to snapshots (copy_tags_to_snapshot = true); the check does not read the attribute through the module
   identifier     = var.name
   engine         = "mariadb"
   engine_version = var.engine_version

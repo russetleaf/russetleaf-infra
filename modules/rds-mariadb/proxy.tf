@@ -24,7 +24,9 @@ ephemeral "aws_secretsmanager_random_password" "app" {
 }
 
 resource "aws_secretsmanager_secret" "app" {
-  # checkov:skip=CKV_AWS_149:Encrypted with KMS by the AWS managed key aws/secretsmanager, as the other cluster secrets (ADR 1050); reads are limited by IAM to the proxy's role and the db-setup Job's role
+  # Pending the operator (a brief is being written): whether the secret keeps the
+  # AWS managed key aws/secretsmanager, as built, or takes a customer-managed key
+  # checkov:skip=CKV_AWS_149:Pending the operator: built with the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050), until the key brief is answered; reads are limited by IAM to the proxy's role and the db-setup Job's role
   # checkov:skip=CKV2_AWS_57:Rotation is built when var.wordpress_secret_rotation_lambda_arn is set (the plan's fallback, alternating users); the secret is created anew with every demo stack
   count = local.iam_auth ? 0 : 1
 
@@ -92,7 +94,9 @@ data "aws_iam_policy_document" "proxy" {
     }
   }
 
-  # The secret only; it is encrypted with aws/secretsmanager, so no key statement
+  # The secret only; with aws/secretsmanager (pending the operator) no key statement
+  # is needed, and a customer-managed key would add kms:Decrypt through Secrets
+  # Manager here
   dynamic "statement" {
     for_each = local.iam_auth ? [] : [1]
     content {
@@ -135,6 +139,13 @@ resource "aws_db_proxy" "this" {
   }
 
   depends_on = [aws_iam_role_policy.proxy]
+
+  lifecycle {
+    precondition {
+      condition     = local.iam_auth || var.secrets_manager_endpoint_security_group_id != null
+      error_message = "Under SECRETS, the proxy reads its secret from Secrets Manager: give secrets_manager_endpoint_security_group_id, the interface endpoint's security group."
+    }
+  }
 }
 
 resource "aws_db_proxy_default_target_group" "this" {

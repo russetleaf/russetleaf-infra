@@ -18,7 +18,7 @@ variable "name" {
 # Pending the operator, decision 1: option A gives "rl-aws-wordpress-final", option C
 # "russetleaf-aws-final"
 variable "final_snapshot_prefix" {
-  description = "The final snapshots' names before their time, `<prefix>-<YYYYMMDDTHHMMSSZ>` in lower case; the restore logic finds the newest snapshot by this pattern. Pending the operator: step 1.6 spec decision 1 (option A, recommended, gives `rl-aws-wordpress-final`)."
+  description = "The final snapshots' names before their time, `<prefix>-<YYYYMMDDTHHMMSSZ>` in lower case; the restore logic finds the newest snapshot by this pattern. The time is when the instance was created (`plantimestamp()` at that apply), not when it was destroyed; one instance and one final snapshot per demo keep the names in the order taken. Pending the operator: step 1.6 spec decision 1 (option A, recommended, gives `rl-aws-wordpress-final`)."
   type        = string
 
   validation {
@@ -123,6 +123,12 @@ variable "private_subnet_ids" {
 variable "client_security_group_ids" {
   description = "The security groups allowed to reach the proxy on 3306: the EKS cluster's security group, which the pods' network interfaces use with the VPC CNI (step 1.4)."
   type        = list(string)
+}
+
+variable "secrets_manager_endpoint_security_group_id" {
+  description = "Under `SECRETS`, the security group of the Secrets Manager interface endpoint (`modules/network` output `endpoint_security_group_id`), which the proxy reaches on 443 to read the `wordpress` secret; that group must admit 443 from the proxy's security group (`proxy_security_group_id`). Not used under `IAM_AUTH`."
+  type        = string
+  default     = null
 }
 
 variable "region_site_code" {

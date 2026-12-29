@@ -196,7 +196,13 @@ run "proxy_with_secret" {
   command = plan
 
   variables {
-    proxy_auth_scheme = "SECRETS"
+    proxy_auth_scheme                          = "SECRETS"
+    secrets_manager_endpoint_security_group_id = "sg-0endpoints000000"
+  }
+
+  assert {
+    condition     = aws_vpc_security_group_egress_rule.proxy_to_secrets_manager[0].from_port == 443 && aws_vpc_security_group_egress_rule.proxy_to_secrets_manager[0].to_port == 443 && aws_vpc_security_group_egress_rule.proxy_to_secrets_manager[0].referenced_security_group_id == "sg-0endpoints000000"
+    error_message = "Under SECRETS, the proxy reaches the Secrets Manager endpoint on 443 only."
   }
 
   assert {
@@ -232,6 +238,21 @@ run "security_groups" {
     condition     = aws_security_group.proxy.name == "rl-use1-db-proxy" && aws_security_group.db.name == "rl-use1-db"
     error_message = "Security groups take the Region site code (naming standard)."
   }
+
+  assert {
+    condition     = length(aws_vpc_security_group_egress_rule.proxy_to_secrets_manager) == 0
+    error_message = "Under IAM_AUTH, the proxy has no secret and no rule to Secrets Manager."
+  }
+}
+
+run "secrets_needs_endpoint_group" {
+  command = plan
+
+  variables {
+    proxy_auth_scheme = "SECRETS"
+  }
+
+  expect_failures = [aws_db_proxy.this]
 }
 
 run "guardduty_needs_11_4_10" {
