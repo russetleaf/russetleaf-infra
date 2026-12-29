@@ -62,13 +62,40 @@ locals {
       description = "Denies requests outside us-east-1 and us-west-2, except to global services"
       file        = "scp-restrict-regions.json"
     }
+    # RestrictRegions with one exception (Phase 2 step 1.2 spec, decision 1 A): the
+    # deny no longer applies to a request whose bedrock:InferenceProfileArn is the
+    # United States geographic profile us.anthropic.claude-haiku-5-5 in us-east-1, so
+    # that profile can route to us-east-2 and us-west-2. Requests without the key, and
+    # every other profile, are still denied outside the two Regions, and the
+    # originating call stays limited to them (AWS, "Geographic cross-Region
+    # inference": "This exemption can't bypass the Region restriction on the
+    # originating call"). The account in the ARN is a wildcard, so no ID is in the
+    # repo. Kept on Policy Staging only, in place of RestrictRegions (rollout.tf),
+    # until its test passes in russetleaf-policy-test. PENDING THE OPERATOR: how this
+    # relaxing change reaches the real OUs (this policy swapped in per stage, or
+    # RestrictRegions edited in one apply after the test) is the operator's decision;
+    # nothing here moves it beyond Policy Staging.
+    restrict_regions_bedrock_profile = {
+      name        = "RestrictRegionsBedrockProfile"
+      description = "RestrictRegions, except the us.anthropic.claude-haiku-5-5 inference profile from us-east-1"
+      file        = "scp-restrict-regions-bedrock-profile.json"
+    }
   }
 
-  # What the Policy Staging OU gets: the SCPs above and the one the console created
-  policy_staging_scps = merge(
+  # Every SCP above and the one the console created
+  all_scps = merge(
     { for key, policy in aws_organizations_policy.scp : key => policy.id },
     { deny_leave_and_close_account = aws_organizations_policy.deny_leave_and_close_account.id },
   )
+
+  # SCPs kept off Policy Staging while a replacement is tried there in their place
+  # (RestrictRegions, replaced by RestrictRegionsBedrockProfile; Phase 2 step 1.2)
+  scps_replaced_on_policy_staging = ["restrict_regions"]
+
+  # What the Policy Staging OU gets
+  policy_staging_scps = {
+    for key, id in local.all_scps : key => id if !contains(local.scps_replaced_on_policy_staging, key)
+  }
 }
 
 resource "aws_organizations_policy" "scp" {
