@@ -169,7 +169,7 @@ run "dns_firewall_block" {
   }
 }
 
-run "pending_settings_switchable" {
+run "dns_firewall_and_flow_log_settings_follow_variables" {
   command = plan
 
   variables {
@@ -182,7 +182,7 @@ run "pending_settings_switchable" {
 
   assert {
     condition     = aws_route53_resolver_firewall_rule.others.block_response == "NXDOMAIN" && aws_route53_resolver_firewall_config.this.firewall_fail_open == "ENABLED" && aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "ENABLED" && aws_flow_log.this.max_aggregation_interval == 600
-    error_message = "Each pending setting follows its variable."
+    error_message = "The block response, fail-open, mutation protection and aggregation settings each follow their variable (decisions 2 and 3 decided A; the others pending)."
   }
 }
 
