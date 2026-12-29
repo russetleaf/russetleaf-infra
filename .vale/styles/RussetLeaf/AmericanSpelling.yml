@@ -1,0 +1,71 @@
+# American English spelling (docs/standards/documentation.md, "Voice and tone"; decision log, 2026-12-29).
+# This program is licensed under the terms of the GNU General Public License v3.0.
+# A British spelling in the project's own prose is an error. Quoted text keeps the source's
+# spelling: .vale.ini's TokenIgnores skip text in double quotes, and a blockquote spelled the
+# British way is wrapped in <!-- vale RussetLeaf.AmericanSpelling = NO --> and
+# <!-- vale RussetLeaf.AmericanSpelling = YES --> with a comment saying why.
+# The list holds only words with no American use ("analyses", the plural of "analysis", is
+# left out). Proper names and the titles of sources spelled the British way are exceptions,
+# in alphabetical order, each with its source.
+extends: substitution
+message: "Use the American spelling '%s' instead of '%s'."
+level: error
+ignorecase: true
+exceptions:
+  # GNU GRUB manual, the title of its page.
+  - Authentication and authorisation
+  # ISO/IEC 27002:2022, the title of control 5.13.
+  - Labelling of information
+  # The UK government's National Cyber Security Centre (NCSC).
+  - National Cyber Security Centre
+swap:
+  aeroplanes?: airplane
+  analys(e|ed|ing): analyze
+  apologis(e|ed|es|ing): apologize
+  armour: armor
+  authoris(e|ed|es|ing|ation|ations): authorize
+  behaviours?: behavior
+  behavioural: behavioral
+  cancell(ed|ing): canceled
+  catalogues?: catalog
+  centres?: center
+  categoris(e|ed|es|ing|ation): categorize
+  colours?: color
+  coloured: colored
+  customis(e|ed|es|ing|ation|ations): customize
+  defences?: defense
+  emphasis(e|ed|es|ing): emphasize
+  favour(s|ed|ing)?: favor
+  favourites?: favorite
+  finalis(e|ed|es|ing): finalize
+  flavours?: flavor
+  grey: gray
+  honours?: honor
+  initialis(e|ed|es|ing|ation): initialize
+  judgement: judgment
+  labelled: labeled
+  labelling: labeling
+  licences?: license
+  licenced: licensed
+  licencing: licensing
+  minimis(e|ed|es|ing): minimize
+  minimisation: minimization
+  modell(ed|ing): modeled
+  neighbours?: neighbor
+  normalis(e|ed|es|ing|ation): normalize
+  offences?: offense
+  optimis(e|ed|es|ing|ation|ations): optimize
+  organis(e|ed|es|ing): organize
+  organisations?: organization
+  practis(e|ed|es|ing): practice
+  prioritis(e|ed|es|ing|ation): prioritize
+  realis(e|ed|es|ing): realize
+  recognis(e|ed|es|ing): recognize
+  rumours?: rumor
+  serialis(e|ed|es|ing|ation): serialize
+  standardis(e|ed|es|ing|ation): standardize
+  summaris(e|ed|es|ing): summarize
+  synchronis(e|ed|es|ing|ation): synchronize
+  travell(ed|er|ers|ing): traveled
+  utilis(e|ed|es|ing|ation): utilize
+  virtualis(e|ed|es|ing|ation): virtualize
