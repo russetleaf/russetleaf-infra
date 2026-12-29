@@ -91,7 +91,7 @@ check "permission_sets_open_us_east_1" {
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "this" {
-  # checkov:skip=CKV_AWS_274:The admin and break-glass permission sets grant AdministratorAccess by design (step 2.0 spec, decisions of 2026-12-03); MFA is always required, and sessions last 4 hours (admin) or 1 hour (break-glass)
+  # checkov:skip=CKV_AWS_274:The admin and break-glass permission sets grant AdministratorAccess by design (step 2.0 spec, decisions of 2026-12-03); MFA is always required, and sessions last 4 hours (admin) or 1 hour (break-glass); break-glass is used only when admin cannot be (a broken admin permission set), and each break-glass sign-in is alerted (step 2.1b)
   for_each = local.permission_sets
 
   instance_arn       = local.instance_arn
