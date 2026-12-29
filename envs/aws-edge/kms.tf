@@ -1,3 +1,8 @@
+# PENDING the operator: step 1.2 decision 6 (a customer managed key for the database
+# dumps). The key is built as the spec's recommendation, A, which follows ADR 1043;
+# under B it is removed and the backup bucket uses SSE-S3. Not to be applied before the
+# decision is answered.
+#
 # The database dumps' key, alias/rl-aws-db-backups (ADR 1043: "Database backups in
 # S3: SSE-KMS with a customer-managed key and an S3 Bucket Key ... The key policy lets
 # only the backup role (write), the restore and staging-data Jobs (read) and S3
@@ -11,7 +16,8 @@
 locals {
   db_backups_arn = "arn:aws:s3:::${local.bucket_names.db_backups}"
 
-  # Administration only: no Encrypt, Decrypt, ReEncrypt, GenerateDataKey or
+  # Administration only, for the key custodians (who they are is PENDING the
+  # operator, step 1.2 decision 7): no Encrypt, Decrypt, ReEncrypt, GenerateDataKey or
   # CreateGrant, the same list as modules/cloudfront-edge's keys
   key_admin_actions = [
     "kms:CancelKeyDeletion",

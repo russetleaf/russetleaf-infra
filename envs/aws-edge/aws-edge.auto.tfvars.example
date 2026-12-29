@@ -10,8 +10,9 @@ cloudflare_zone_id = "00000000000000000000000000000000"
 # The key custodians, who administer the DNSSEC, RDS, backup and secrets keys: IAM roles or
 # users, never the account root. KMS refuses a new key whose policy would not let the
 # principal creating it change the policy later, so the role that applies this root
-# module must be among them; which role that is waits for the operator (README,
-# "Pending")
+# module must be among them. PENDING the operator: step 1.2 decision 7 (README,
+# "Pending"); the spec recommends B, the apply role rl-aws-github-edge-apply and the
+# operator's IAM Identity Center admin role
 key_administrator_arns = [
   "arn:aws:iam::000000000000:role/<custodian-role>",
 ]

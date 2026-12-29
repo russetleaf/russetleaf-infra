@@ -30,10 +30,13 @@ locals {
       expiration_days            = null
       noncurrent_expiration_days = 90
     }
-    # Loki's chunks and index from each demo, kept 14 days after it (plan step 1.2)
+    # Loki's chunks and index from each demo. PENDING the operator: step 1.2
+    # decision 9. The plan gives a 14-day expiry on the whole bucket, which Grafana
+    # warns corrupts Loki's store; the default of var.loki_expiration_days is the
+    # spec's recommendation, A (no bucket expiry, Loki's compactor keeps 14 days)
     loki = {
       versioned                  = false
-      expiration_days            = 14
+      expiration_days            = var.loki_expiration_days
       noncurrent_expiration_days = null
     }
     # Tempo's traces from each demo, kept 7 days after it (plan step 1.2)
@@ -44,7 +47,8 @@ locals {
     }
     # The logical dumps taken at every demo-down: 30 days, as the disaster recovery
     # plan sets for the aws.russetleaf.dev database; versioned for step 2.5's
-    # replication; SSE-KMS under their own key (kms.tf, ADR 1043)
+    # replication; SSE-KMS under their own key (kms.tf, ADR 1043; the key is PENDING
+    # the operator, step 1.2 decision 6)
     db_backups = {
       versioned                  = true
       expiration_days            = 30

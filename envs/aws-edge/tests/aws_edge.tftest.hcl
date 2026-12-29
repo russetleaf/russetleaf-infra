@@ -115,8 +115,8 @@ run "bucket_lifecycles" {
   }
 
   assert {
-    condition     = local.buckets.loki.expiration_days == 14 && local.buckets.tempo.expiration_days == 7
-    error_message = "Loki's bucket must expire objects after 14 days and Tempo's after 7 (plan step 1.2)."
+    condition     = local.buckets.loki.expiration_days == null && local.buckets.tempo.expiration_days == 7
+    error_message = "By default Loki's bucket has no expiry (step 1.2 decision 9's recommendation, A, pending) and Tempo's expires objects after 7 days (plan step 1.2)."
   }
 
   assert {
@@ -128,6 +128,30 @@ run "bucket_lifecycles" {
     condition     = !local.buckets.offline.versioned && local.buckets.offline.expiration_days == null
     error_message = "The offline-page bucket keeps its one page, unversioned, since OpenTofu holds its source."
   }
+}
+
+# Step 1.2 decision 9 is pending: option B, the plan's 14 days, must still be possible
+run "loki_expiry_option_b" {
+  command = plan
+
+  variables {
+    loki_expiration_days = 14
+  }
+
+  assert {
+    condition     = local.buckets.loki.expiration_days == 14
+    error_message = "loki_expiration_days must set the Loki bucket's expiry."
+  }
+}
+
+run "loki_expiry_shorter_than_retention_refused" {
+  command = plan
+
+  variables {
+    loki_expiration_days = 7
+  }
+
+  expect_failures = [var.loki_expiration_days]
 }
 
 run "offline_page" {

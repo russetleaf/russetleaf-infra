@@ -30,7 +30,7 @@ variable "cloudflare_zone_id" {
 }
 
 variable "key_administrator_arns" {
-  description = "The key custodians, who administer the DNSSEC, RDS, backup and secrets keys but never use them: IAM roles or users of russetleaf-aws, never the account root (ADR 1043)."
+  description = "The key custodians, who administer the DNSSEC, RDS, backup and secrets keys but never use them: IAM roles or users of russetleaf-aws, never the account root (ADR 1043). PENDING the operator: step 1.2 decision 7; the spec recommends B, the apply role rl-aws-github-edge-apply and the operator's IAM Identity Center admin role. No default, since the ARNs hold the account ID, which stays out of Git."
   type        = list(string)
 
   validation {
@@ -39,6 +39,21 @@ variable "key_administrator_arns" {
       can(regex("^arn:aws:iam::[0-9]{12}:(role|user)/", a)) && !endswith(a, ":root")
     ])
     error_message = "key_administrator_arns must name at least one IAM role or user ARN, and never the account root (:root)."
+  }
+}
+
+# PENDING the operator: step 1.2 decision 9. The default is the spec's recommendation,
+# A: no expiry rule on the Loki bucket (only the module's abort of incomplete multipart
+# uploads), with Loki's compactor keeping 14 days (step 2.4's overlay). B is 14, the
+# plan as written; C is 30, a backstop longer than the compactor's retention.
+variable "loki_expiration_days" {
+  description = "PENDING the operator (step 1.2 decision 9): days after which the Loki bucket expires every object; null, the spec's recommendation A, sets no expiry rule and leaves deletion to Loki's compactor."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.loki_expiration_days == null || try(var.loki_expiration_days >= 14, false)
+    error_message = "loki_expiration_days must be null (no expiry) or at least 14, Loki's retention (Grafana: a lifecycle policy must be longer than the retention period)."
   }
 }
 
