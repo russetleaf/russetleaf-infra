@@ -10,7 +10,7 @@ resource "aws_flow_log" "this" {
   traffic_type             = "ALL"
   log_destination_type     = "s3"
   log_destination          = "${var.log_archive_bucket_arn}/${var.flow_log_prefix}/"
-  max_aggregation_interval = 600
+  max_aggregation_interval = var.flow_log_aggregation_seconds
 
   destination_options {
     file_format                = "parquet"
@@ -22,7 +22,7 @@ resource "aws_flow_log" "this" {
 }
 
 resource "aws_route53_resolver_query_log_config" "this" {
-  name            = "${local.prefix}-query-logs"
+  name            = "${local.site_prefix}-resolver-queries"
   destination_arn = "${var.log_archive_bucket_arn}/${var.query_log_prefix}"
 
   tags = var.tags

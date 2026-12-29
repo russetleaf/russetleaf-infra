@@ -39,8 +39,13 @@ run "defaults" {
   }
 
   assert {
-    condition     = aws_subnet.private[0].cidr_block == "10.40.0.0/19" && aws_subnet.public[0].cidr_block == "10.40.192.0/22"
-    error_message = "Private subnets are /19s from the start of the range and public subnets /22s from its last quarter."
+    condition     = aws_subnet.private[0].cidr_block == "10.30.0.0/20" && aws_subnet.private[2].cidr_block == "10.30.32.0/20" && aws_subnet.public[0].cidr_block == "10.30.48.0/24" && aws_subnet.public[2].cidr_block == "10.30.50.0/24"
+    error_message = "Private subnets are /20s from the start of the range and public subnets /24s right after them (step 1.3 spec)."
+  }
+
+  assert {
+    condition     = aws_vpc_endpoint.s3.tags["Name"] == "rl-use1-s3" && aws_vpc_endpoint.interface["sts"].tags["Name"] == "rl-use1-sts" && aws_route53_resolver_firewall_rule_group.this.name == "rl-aws-dns-allow" && aws_route53_resolver_firewall_domain_list.all.name == "rl-aws-dns-block-all" && aws_route53_resolver_query_log_config.this.name == "rl-aws-resolver-queries"
+    error_message = "Endpoint, DNS Firewall and query-log names follow the step 1.3 spec."
   }
 
   assert {
@@ -64,7 +69,7 @@ run "defaults" {
   }
 
   assert {
-    condition     = aws_vpc_security_group_ingress_rule.endpoints_https.from_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.to_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.cidr_ipv4 == "10.40.0.0/16"
+    condition     = aws_vpc_security_group_ingress_rule.endpoints_https.from_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.to_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.cidr_ipv4 == "10.30.0.0/16"
     error_message = "The endpoints accept HTTPS from the VPC only."
   }
 }
@@ -97,6 +102,11 @@ run "logs_to_log_archive" {
   }
 
   assert {
+    condition     = aws_flow_log.this.max_aggregation_interval == 600
+    error_message = "Flow logs aggregate over 600 seconds by default."
+  }
+
+  assert {
     condition     = aws_route53_resolver_query_log_config.this.destination_arn == "arn:aws:s3:::rl-logs-archive-abcd1234/resolver-query-logs"
     error_message = "Resolver query logs go to the Log Archive bucket."
   }
@@ -116,8 +126,18 @@ run "dns_firewall_alert_by_default" {
   }
 
   assert {
-    condition     = contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.amazonaws.com.") && contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "ghcr.io.")
-    error_message = "The allow-list includes the AWS endpoints and GHCR."
+    condition     = contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.us-east-1.amazonaws.com.") && contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "ghcr.io.")
+    error_message = "The allow-list includes the Region's AWS endpoints and GHCR."
+  }
+
+  assert {
+    condition     = !contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.amazonaws.com.") && !contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.githubusercontent.com.") && !contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.googleapis.com.")
+    error_message = "The allow-list names services, not whole providers' domains."
+  }
+
+  assert {
+    condition     = aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "DISABLED"
+    error_message = "Mutation protection is off by default, so the demo's destroy can remove the association."
   }
 
   assert {
@@ -141,6 +161,53 @@ run "dns_firewall_block" {
   assert {
     condition     = aws_route53_resolver_firewall_rule.others.action == "BLOCK" && aws_route53_resolver_firewall_rule.others.block_response == "NODATA"
     error_message = "In BLOCK mode, lookups outside the allow-list get a NODATA answer."
+  }
+}
+
+run "pending_settings_switchable" {
+  command = plan
+
+  variables {
+    dns_firewall_mode                = "BLOCK"
+    dns_firewall_block_response      = "NXDOMAIN"
+    dns_firewall_fail_open           = true
+    dns_firewall_mutation_protection = true
+    flow_log_aggregation_seconds     = 60
+  }
+
+  assert {
+    condition     = aws_route53_resolver_firewall_rule.others.block_response == "NXDOMAIN" && aws_route53_resolver_firewall_config.this.firewall_fail_open == "ENABLED" && aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "ENABLED" && aws_flow_log.this.max_aggregation_interval == 60
+    error_message = "Each pending setting follows its variable."
+  }
+}
+
+# Tags set outside OpenTofu (the demo workflow's DemoStartedAt, the incident runbook's
+# ForensicHold) survive the next apply: the second run changes them in the
+# configuration, and the plan keeps the applied values
+run "outside_tags_kept_apply" {
+  command = apply
+
+  variables {
+    tags = {
+      DemoStartedAt = "2026-12-29T08:00:00Z"
+      ForensicHold  = "false"
+    }
+  }
+}
+
+run "outside_tags_kept_plan" {
+  command = plan
+
+  variables {
+    tags = {
+      DemoStartedAt = "2026-12-29T09:00:00Z"
+      ForensicHold  = "true"
+    }
+  }
+
+  assert {
+    condition     = aws_vpc.this.tags["DemoStartedAt"] == "2026-12-29T08:00:00Z" && aws_vpc.this.tags["ForensicHold"] == "false"
+    error_message = "The VPC must ignore changes to its DemoStartedAt and ForensicHold tags."
   }
 }
 

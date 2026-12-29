@@ -1,19 +1,22 @@
 # The aws.russetleaf.dev network (Phase 3 plan step 1.3): a VPC across three
 # Availability Zones, a public and a private subnet in each, an Internet Gateway, the
-# NAT Gateways (nat_gateway_count, pending the operator's decision in step 0.2), the
+# NAT Gateways (nat_gateway_count, pending decision 1 of the step 1.3 spec), the
 # default security group with no rules, and the subnet tags by which the AWS Load
 # Balancer Controller and Karpenter find the subnets. The endpoints, the logs and DNS
 # Firewall are in their own files.
 
 locals {
-  prefix  = "rl-${var.site_code}"
-  letters = ["a", "b", "c"]
+  # Names (step 1.3 spec, "Names"): the Region's resources take its site code, the
+  # DNS Firewall and query-log names the site's
+  prefix      = "rl-${var.site_code}"
+  site_prefix = "rl-${var.site}"
+  letters     = ["a", "b", "c"]
 
-  # Private subnets: a /19 each (on a /16) from the start of the range, for the nodes
-  # and the VPC CNI's pod addresses; public subnets: a /22 each from the last quarter,
-  # for the load balancers and the NAT Gateways
-  private_cidrs = [for i in range(3) : cidrsubnet(var.cidr_block, 3, i)]
-  public_cidrs  = [for i in range(3) : cidrsubnet(var.cidr_block, 6, 48 + i)]
+  # Private subnets: a /20 each (on a /16) from the start of the range, for the nodes
+  # and the VPC CNI's pod addresses; public subnets: a /24 each right after them, for
+  # the load balancers and the NAT Gateways (step 1.3 spec, "Addressing")
+  private_cidrs = [for i in range(3) : cidrsubnet(var.cidr_block, 4, i)]
+  public_cidrs  = [for i in range(3) : cidrsubnet(var.cidr_block, 8, 48 + i)]
 
   # Each private subnet routes through the NAT Gateway in its own zone when there is
   # one, otherwise through the last one
@@ -26,6 +29,12 @@ resource "aws_vpc" "this" {
   enable_dns_hostnames = true
 
   tags = merge(var.tags, { Name = "${local.prefix}-vpc" })
+
+  # Tags set outside OpenTofu stay as they are: the demo workflow's start time, and
+  # the incident runbook's forensic hold, which no apply may clear
+  lifecycle {
+    ignore_changes = [tags["DemoStartedAt"], tags["ForensicHold"]]
+  }
 }
 
 # The default security group with no rules (Security Hub CSPM control EC2.2): nothing

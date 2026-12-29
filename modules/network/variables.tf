@@ -1,5 +1,5 @@
 variable "site_code" {
-  description = "The Region's site code from the naming convention, the scope of every name: rl-<site_code>-<purpose> (naming standard)."
+  description = "The Region's site code from the naming convention, the scope of the Region's resources (the VPC, subnets, endpoints): rl-<site_code>-<purpose> (naming standard)."
   type        = string
   default     = "use1"
 
@@ -9,10 +9,21 @@ variable "site_code" {
   }
 }
 
-variable "cidr_block" {
-  description = "The VPC's IPv4 range. On a /16, each private subnet takes a /19 from the start of the range (room for the VPC CNI's pod addresses) and each public subnet a /22 from the start of its last quarter."
+variable "site" {
+  description = "The site's code, the scope of the names that belong to the site rather than to its Region (the DNS Firewall and query-log names): rl-<site>-<purpose> (naming standard)."
   type        = string
-  default     = "10.40.0.0/16"
+  default     = "aws"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]+$", var.site))
+    error_message = "The site code is lowercase letters and digits only."
+  }
+}
+
+variable "cidr_block" {
+  description = "The VPC's IPv4 range, outside the on-premises ranges. On a /16, each private subnet takes a /20 from the start of the range (room for the VPC CNI's pod addresses) and each public subnet a /24 right after them."
+  type        = string
+  default     = "10.30.0.0/16"
 
   validation {
     condition     = can(cidrhost(var.cidr_block, 0)) && tonumber(split("/", var.cidr_block)[1]) <= 18
@@ -32,7 +43,7 @@ variable "availability_zones" {
 }
 
 variable "nat_gateway_count" {
-  description = "NAT Gateways, one per Availability Zone from the first; the private subnets of the other zones route through the last one. 1 for the demo (Phase 3 design), 3 for zone-redundant egress; the count is pending the operator's decision (plan step 0.2)."
+  description = "NAT Gateways, one per Availability Zone from the first; the private subnets of the other zones route through the last one. 1 for the demo (Phase 3 design), 3 for zone-redundant egress; the count is pending the operator's decision (step 1.3 spec, decision 1)."
   type        = number
   default     = 1
 
@@ -81,30 +92,69 @@ variable "dns_firewall_mode" {
   }
 }
 
+variable "dns_firewall_block_response" {
+  description = "The answer a blocked lookup gets in BLOCK mode: NODATA (the name exists, with no record of that type) or NXDOMAIN (no such name). Pending the operator (step 1.3 spec)."
+  type        = string
+  default     = "NODATA"
+
+  validation {
+    condition     = contains(["NODATA", "NXDOMAIN"], var.dns_firewall_block_response)
+    error_message = "The block response is NODATA or NXDOMAIN."
+  }
+}
+
+variable "dns_firewall_fail_open" {
+  description = "Whether Resolver lets lookups through unfiltered when DNS Firewall cannot evaluate them; false fails closed. Pending the operator (step 1.3 spec)."
+  type        = bool
+  default     = false
+}
+
+variable "dns_firewall_mutation_protection" {
+  description = "Whether the rule group's association with the VPC has mutation protection, which stops it being changed or removed until turned off; off lets the demo stack's destroy remove it. Pending the operator (step 1.3 spec)."
+  type        = bool
+  default     = false
+}
+
+variable "flow_log_aggregation_seconds" {
+  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds. Pending the operator (step 1.3 spec)."
+  type        = number
+  default     = 600
+
+  validation {
+    condition     = contains([60, 600], var.flow_log_aggregation_seconds)
+    error_message = "The aggregation interval is 60 or 600 seconds."
+  }
+}
+
 variable "dns_firewall_allowed_domains" {
-  description = "The domains the stack may look up (plan step 1.3): AWS service endpoints and the VPC's internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only, so the apex is listed too where it is looked up. Every name ends with a dot, as DNS Firewall stores it."
+  description = "The domains the stack may look up (plan step 1.3), by exact name except where a service's names are not fixed: the Region's AWS endpoints, the few global AWS endpoints the stack calls, the instances' internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only. Every name ends with a dot, as DNS Firewall stores it. The list is pending the operator (step 1.3 spec)."
   type        = list(string)
   default = [
-    # AWS service endpoints, and the VPC's own internal names
-    "amazonaws.com.",
-    "*.amazonaws.com.",
-    "*.aws.",
-    "*.compute.internal.",
+    # AWS: the Region's endpoints (EKS, EC2, STS, SQS, Secrets Manager, S3, the
+    # pricing API Karpenter reads; their host names are not fixed, such as the EKS
+    # API's), the global endpoints Karpenter and the SDKs call, S3's global
+    # virtual-hosted bucket names, and the instances' internal names in us-east-1
+    "*.us-east-1.amazonaws.com.",
+    "iam.amazonaws.com.",
+    "sts.amazonaws.com.",
+    "s3.amazonaws.com.",
+    "*.s3.amazonaws.com.",
     "*.ec2.internal.",
-    # GitHub and GHCR (ADR 1004)
+    # GitHub (Argo CD's repositories) and GHCR with its blob host (ADR 1004)
     "github.com.",
-    "*.github.com.",
-    "*.githubusercontent.com.",
+    "api.github.com.",
     "ghcr.io.",
-    # Google sign-in
+    "pkg-containers.githubusercontent.com.",
+    # Google sign-in (OIDC): the authorization, token, user-info and key endpoints
     "accounts.google.com.",
-    "*.googleapis.com.",
-    # Slack
+    "oauth2.googleapis.com.",
+    "openidconnect.googleapis.com.",
+    "www.googleapis.com.",
+    # Slack: the API and incoming webhooks
     "slack.com.",
-    "*.slack.com.",
-    # The heartbeat service (Healthchecks.io)
+    "hooks.slack.com.",
+    # The heartbeat service (Healthchecks.io's ping host)
     "hc-ping.com.",
-    "healthchecks.io.",
   ]
 
   validation {

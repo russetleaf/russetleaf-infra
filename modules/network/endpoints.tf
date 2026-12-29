@@ -11,7 +11,7 @@ resource "aws_vpc_endpoint" "s3" {
   vpc_endpoint_type = "Gateway"
   route_table_ids   = aws_route_table.private[*].id
 
-  tags = merge(var.tags, { Name = "${local.prefix}-vpce-s3" })
+  tags = merge(var.tags, { Name = "${local.prefix}-s3" })
 }
 
 resource "aws_security_group" "endpoints" {
@@ -45,5 +45,5 @@ resource "aws_vpc_endpoint" "interface" {
   subnet_ids          = aws_subnet.private[*].id
   security_group_ids  = [aws_security_group.endpoints.id]
 
-  tags = merge(var.tags, { Name = "${local.prefix}-vpce-${each.key}" })
+  tags = merge(var.tags, { Name = "${local.prefix}-${each.key}" })
 }
