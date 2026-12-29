@@ -77,15 +77,27 @@ variable "key_administrator_arns" {
 }
 
 variable "cluster_creator_arns" {
-  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key, as AWS requires. Pending the operator (kms.tf)."
+  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key, as AWS requires. No default, and null leaves the CreatorGrants statement out: pending the operator's brief in the step 1.4 spec (kms.tf)."
   type        = list(string)
+  nullable    = true
 
   validation {
-    condition = length(var.cluster_creator_arns) > 0 && alltrue([
+    condition = var.cluster_creator_arns == null ? true : length(var.cluster_creator_arns) > 0 && alltrue([
       for a in var.cluster_creator_arns :
       can(regex("^arn:aws:iam::[0-9]{12}:role/", a))
     ])
-    error_message = "cluster_creator_arns must name at least one IAM role ARN."
+    error_message = "cluster_creator_arns is null or names at least one IAM role ARN."
+  }
+}
+
+variable "bottlerocket_release_version" {
+  description = "The pinned Bottlerocket AMI release of the managed node group when node_os is BOTTLEROCKET (<version>-<commit>; Bottlerocket v1.72.0, commit 6924331, the latest release on 2026-12-29). Confirmed against `aws ssm get-parameter --name /aws/service/bottlerocket/aws-k8s-1.37/x86_64/latest/image_version` when the root module is built."
+  type        = string
+  default     = "1.72.0-6924331"
+
+  validation {
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+-[0-9a-f]{7,8}$", var.bottlerocket_release_version))
+    error_message = "bottlerocket_release_version has the form <major>.<minor>.<patch>-<short commit>."
   }
 }
 
@@ -165,6 +177,12 @@ variable "cilium_version" {
   description = "The Cilium Helm chart version (the latest stable release on 2026-12-29)."
   type        = string
   default     = "1.20.6"
+}
+
+variable "wireguard_enabled" {
+  description = "Whether Cilium encrypts traffic between nodes with WireGuard. On by default as built; pending the operator, a pending brief in the step 1.4 spec (cryptography)."
+  type        = bool
+  default     = true
 }
 
 variable "view_principal_arns" {

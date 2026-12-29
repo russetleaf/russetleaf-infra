@@ -75,7 +75,14 @@ locals {
       "[settings.kubernetes.eviction-hard]",
     ],
     [for k in sort(keys(var.eviction_hard)) : "\"${k}\" = \"${var.eviction_hard[k]}\""],
-    [""],
+    [
+      "",
+      # Bottlerocket's control container runs the SSM agent: on only when the node
+      # role carries the SSM policy (step 1.5 decision 3, pending)
+      "[settings.host-containers.control]",
+      "enabled = ${var.node_role_ssm_managed_instance_core}",
+      "",
+    ],
   ))
 
   user_data = var.node_os == "AL2023" ? local.al2023_user_data : local.bottlerocket_user_data
@@ -163,6 +170,9 @@ resource "aws_eks_node_group" "system" {
   node_role_arn   = aws_iam_role.node.arn
   subnet_ids      = var.private_subnet_ids
   ami_type        = local.ami_type[var.node_os]
+  # Pinned on Bottlerocket, so a node replacement never picks up an untested AMI;
+  # on the AL2023 fallback, EKS's latest for the Kubernetes version
+  release_version = var.node_os == "BOTTLEROCKET" ? var.bottlerocket_release_version : null
   instance_types  = var.node_instance_types
   capacity_type   = "ON_DEMAND"
 

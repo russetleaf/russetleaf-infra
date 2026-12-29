@@ -164,6 +164,11 @@ run "node_group_al2023_fallback" {
   }
 
   assert {
+    condition     = aws_eks_node_group.system.release_version != "1.72.0-6924331"
+    error_message = "The Bottlerocket release pin does not apply to the AL2023 fallback."
+  }
+
+  assert {
     condition = alltrue([
       for s in ["Content-Type: application/node.eks.aws", "\n\"kind\": \"NodeConfig\"\n", "\"seccompDefault\": true", "\"podPidsLimit\": 4096", "\"memory.available\": \"300Mi\""] :
       strcontains(base64decode(aws_launch_template.node.user_data), s)
@@ -196,6 +201,16 @@ run "node_group_bottlerocket_by_default" {
   }
 
   assert {
+    condition     = aws_eks_node_group.system.release_version == "1.72.0-6924331"
+    error_message = "The Bottlerocket release is pinned."
+  }
+
+  assert {
+    condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = false")
+    error_message = "The control container (the SSM agent) is off while the node role has no SSM policy."
+  }
+
+  assert {
     condition = alltrue([
       for s in ["[settings.kubernetes]", "seccomp-default = true", "pod-pids-limit = 4096", "[settings.kubernetes.eviction-hard]", "\"memory.available\" = \"300Mi\""] :
       strcontains(base64decode(aws_launch_template.node.user_data), s)
@@ -215,6 +230,24 @@ run "node_role_with_ssm" {
   assert {
     condition     = contains(keys(aws_iam_role_policy_attachment.node), "ssm")
     error_message = "The SSM policy is attached when chosen."
+  }
+
+  assert {
+    condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = true")
+    error_message = "The control container (the SSM agent) runs when the node role has the SSM policy."
+  }
+}
+
+run "without_creator_grants" {
+  command = plan
+
+  variables {
+    cluster_creator_arns = null
+  }
+
+  assert {
+    condition     = aws_kms_key.secrets.enable_key_rotation
+    error_message = "The module plans with cluster_creator_arns null (CreatorGrants left out)."
   }
 }
 
@@ -283,6 +316,19 @@ run "cilium" {
   assert {
     condition     = yamldecode(helm_release.cilium.values[0]).hubble.relay.enabled == true && yamldecode(helm_release.cilium.values[0]).prometheus.serviceMonitor.enabled == false
     error_message = "Hubble Relay on, ServiceMonitors off until step 2.4."
+  }
+}
+
+run "cilium_without_wireguard" {
+  command = plan
+
+  variables {
+    wireguard_enabled = false
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.cilium.values[0]).encryption.enabled == false && yamldecode(helm_release.cilium.values[0]).cni.enableRouteMTUForCNIChaining == false
+    error_message = "WireGuard and its route MTU setting follow wireguard_enabled."
   }
 }
 
