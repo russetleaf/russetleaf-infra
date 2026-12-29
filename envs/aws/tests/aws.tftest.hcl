@@ -27,6 +27,13 @@ mock_provider "aws" {
     }
   }
 
+  # Zone IDs in which RDS Proxy runs; the run "proxy_zone_refused" overrides one
+  mock_data "aws_availability_zone" {
+    defaults = {
+      zone_id = "use1-az1"
+    }
+  }
+
   # No final snapshot by default: the instance starts empty
   mock_data "aws_resourcegroupstaggingapi_resources" {
     defaults = {
@@ -287,4 +294,17 @@ run "database_and_cache_clients" {
     condition     = local.database_client_security_group_ids == []
     error_message = "Until step 1.4's cluster is in this root, no security group reaches the proxy, the instance or Valkey."
   }
+}
+
+run "proxy_zone_refused" {
+  command = plan
+
+  override_data {
+    target = data.aws_availability_zone.private["us-east-1b"]
+    values = {
+      zone_id = "use1-az3"
+    }
+  }
+
+  expect_failures = [data.aws_availability_zone.private["us-east-1b"]]
 }
