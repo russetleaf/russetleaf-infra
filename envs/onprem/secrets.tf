@@ -19,6 +19,11 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # The DMARC reports mailbox's OAuth refresh token, with the client rl-onprem-dmarc-reports'
+    # ID and secret, one copy for each namespace that reads it (step 7.16, decision 3 D);
+    # set by hand
+    "rl/onprem/dmarc/reports-mailbox-token"           = "russetleaf-dmarc-reports' OAuth refresh token for parsedmarc (set by hand)"
+    "rl/onprem/workspace-audit/reports-mailbox-token" = "russetleaf-dmarc-reports' OAuth refresh token for the Workspace audit job (set by hand)"
   }
 }
 
