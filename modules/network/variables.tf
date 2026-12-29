@@ -82,7 +82,7 @@ variable "dns_firewall_mode" {
 }
 
 variable "dns_firewall_block_response" {
-  description = "The answer a blocked lookup gets in BLOCK mode: NODATA (the name exists, with no record of that type) or NXDOMAIN (no such name). Pending the operator (step 1.3 spec)."
+  description = "The answer a blocked lookup gets in BLOCK mode: NODATA (the name exists, with no record of that type) or NXDOMAIN (no such name). Decided A, NODATA (step 1.3 spec, decision 3)."
   type        = string
   default     = "NODATA"
 
