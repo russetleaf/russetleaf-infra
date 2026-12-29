@@ -1,0 +1,31 @@
+# Bottlerocket spike
+
+A throwaway root for the first task of Phase 3 step 1.4: decision 5 of the [step 0.2 spec](https://docs.russetleaf.dev/specs/phase-3/0.2-decisions/) chose Bottlerocket for the EKS nodes if a spike passes, and Amazon Linux 2023 otherwise. The [step 1.4 spec](https://docs.russetleaf.dev/specs/phase-3/1.4-eks-cluster/#tasks) sets the four pass criteria and the AVML check; the hand-off, with each command, its expected result and the cost per hour, is the [Bottlerocket spike setup guide](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/setup/bottlerocket-spike/).
+
+## What it builds
+
+In russetleaf-aws, `us-east-1`, all tagged `Spike=bottlerocket`:
+
+- **Network:** the VPC `rl-use1-bottlerocket-vpc-test` (`10.30.0.0/16`), two private subnets in the zones `use1-az1` and `use1-az2`, one public subnet with one NAT gateway, and a VPC Block Public Access exclusion for egress only.
+- **Cluster:** `rl-use1` on Kubernetes 1.37 with the `STANDARD` upgrade policy, authentication mode `API`, the public endpoint limited to the main network's `/32` (`TF_VAR_public_access_cidrs`, never committed), and the operator's Identity Center role mapped to `AmazonEKSClusterAdminPolicy`.
+- **Add-ons:** the VPC CNI on EKS Pod Identity (role `rl-aws-eks-vpc-cni-test`), kube-proxy, the Pod Identity agent and CoreDNS.
+- **Nodes:** the managed node group `rl-use1-sys`, two `t3.medium` nodes on Bottlerocket `1.72.0-6924331`, with the kubelet settings of the Kubernetes threat-model coverage in Bottlerocket's TOML settings, and the control container on with the SSM policy on the node role (`rl-aws-eks-node-test`) for the AVML check.
+- **Charts:** Cilium 1.20.6 in chaining mode with WireGuard, and Falco (chart 9.2.2) with the modern eBPF driver in least-privileged mode.
+- **Manifests applied by hand:** `manifests/kube-bench-job.yaml` and `manifests/falco-shell-test.yaml`.
+
+Left out, since no criterion needs them and nothing outlives the sitting: the customer-managed Secrets key, audit logging, the view and edit access entries, the EBS CSI driver.
+
+## State
+
+Local and encrypted with the passphrase of the other roots (`TF_VAR_state_passphrase`, from the Bitwarden item `OpenTofu russetleaf - state passphrase`). CI validates and tests this root with mocked providers and never plans or applies it.
+
+## Tests
+
+```bash
+tofu -chdir=spikes/bottlerocket init -backend=false
+tofu -chdir=spikes/bottlerocket test
+```
+
+## Removal
+
+The guide ends with `tofu destroy` and a check that nothing tagged `Spike=bottlerocket` is left. Once the spike's result is recorded in the Phase 3 decision log, this folder is deleted in a pull request of its own.
