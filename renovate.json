@@ -12,6 +12,21 @@
       "depNameTemplate": "russetleaf-gitops",
       "packageNameTemplate": "https://github.com/russetleaf/russetleaf-gitops",
       "datasourceTemplate": "git-refs"
+    },
+    {
+      "description": "The Talos version the cluster's machine configs and installer image use (talos_version in envs/onprem/locals.tf; step 2.2, decision 3). Its pull requests are never merged automatically: a Talos upgrade is applied by hand, node by node (project review finding 4c)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^envs/onprem/locals\\.tf$/"],
+      "matchStrings": ["talos_version += \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "siderolabs/talos",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
+      "matchDepNames": ["siderolabs/talos"],
+      "automerge": false
     }
   ]
 }

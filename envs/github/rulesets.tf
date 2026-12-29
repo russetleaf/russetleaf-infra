@@ -79,3 +79,220 @@ resource "github_repository_ruleset" "main" {
     }
   }
 }
+
+# The agent push credential (russetleaf-docs, the agent push credential spec, decisions 1
+# to 3, the operator's answers of 2026-12-29): the GitHub App russetleaf-agent-push, with
+# Contents write, may create and update only `agent/` branches (deleting them is left to
+# the operator), and in russetleaf-agent-state also push `main` (the step 1.2 spec's
+# decision 1, answer A). Four rulesets per repository: `agent-branches`,
+# `agent-branch-rules`, `main-updates` and `tags`. New resources without `import` blocks.
+# The bypass lists (the spec's decision 7, answer A, and decision 7b, answer B, the
+# operator's answers of 2026-12-29) name every actor that makes branches or tags in these repositories, listed from their
+# configurations on 2026-12-29: the operator (the organization's owner, `OrganizationAdmin`) and the App
+# russetleaf-renovate, which creates and deletes `renovate/` branches and turns on
+# auto-merge (installed on the four public repositories only). No workflow pushes a
+# branch or a tag, and no repository has a tag or a release.
+
+locals {
+  # The App russetleaf-renovate (GET /apps/russetleaf-renovate)
+  renovate_app_id = 5997615
+
+  # The repositories the App russetleaf-agent-push is installed on (decision 2)
+  agent_push_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-agent-state"]))
+
+  # fnmatch: `**/*` matches any number of slashes, so `agent/wip/<name>` too
+  agent_branch_pattern = "refs/heads/agent/**/*"
+}
+
+# Every branch but the agents' and the default branch: only the bypass actors create,
+# update or delete one, so the App can create and update `agent/**/*` alone
+# (`agent-branch-rules` keeps their deletion to the operator). The default branch is
+# excluded for the same purpose as decision 7b on `main-updates` (2026-12-29): with the
+# operator's bypass `always`, this ruleset refused a plain pull-request merge into
+# `main`. `main` stays protected by the ruleset `main` (pull requests, checks, no
+# deletion, no force push) and `main-updates` (no update but a merge); in
+# russetleaf-agent-state, by `agent_state_main` and `main-updates`
+resource "github_repository_ruleset" "agent_branches" {
+  for_each = local.agent_push_repos
+
+  repository  = each.key
+  name        = "agent-branches"
+  target      = "branch"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  dynamic "bypass_actors" {
+    for_each = each.key == "russetleaf-agent-state" ? [] : [local.renovate_app_id]
+    content {
+      actor_id    = bypass_actors.value
+      actor_type  = "Integration"
+      bypass_mode = "always"
+    }
+  }
+
+  conditions {
+    ref_name {
+      include = ["~ALL"]
+      exclude = [local.agent_branch_pattern, "~DEFAULT_BRANCH"]
+    }
+  }
+
+  rules {
+    creation = true
+    update   = true
+    deletion = true
+  }
+}
+
+# The agents' branches: signed commits, no force pushes, no deletion; the operator
+# bypasses, to delete a merged branch
+resource "github_repository_ruleset" "agent_branch_rules" {
+  for_each = local.agent_push_repos
+
+  repository  = each.key
+  name        = "agent-branch-rules"
+  target      = "branch"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  conditions {
+    ref_name {
+      include = [local.agent_branch_pattern]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion            = true
+    non_fast_forward    = true
+    required_signatures = true
+  }
+}
+
+# `main` is updated only by a pull request's merge, by the operator or Renovate's
+# auto-merge, so the App cannot merge a pull request with Contents write. The operator
+# and Renovate are `exempt` (the spec's decision 7b, answer B, 2026-12-29): the rule is
+# not run for them, so a plain merge (`gh pr merge --squash`, Renovate's auto-merge)
+# passes, where the mode `pull_request` refused every merge that did not choose the
+# bypass. An exempt update leaves no bypass audit entry; the merge is still recorded as
+# the pull request's, and the separate ruleset `main` still requires a pull request
+# and its checks of everyone. The App is on no list here, so it still cannot update
+# `main`. In russetleaf-agent-state, where `main` takes direct pushes, only the
+# operator and the App update it, both `always` (decision 7, answer A).
+resource "github_repository_ruleset" "main_updates" {
+  for_each = local.agent_push_repos
+
+  repository  = each.key
+  name        = "main-updates"
+  target      = "branch"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
+  }
+
+  bypass_actors {
+    actor_id    = each.key == "russetleaf-agent-state" ? var.agent_push_app_id : local.renovate_app_id
+    actor_type  = "Integration"
+    bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
+  }
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    update = true
+  }
+}
+
+# Tags: only the operator creates, moves or deletes one, so the App cannot make a tag, or
+# a release with a new tag
+resource "github_repository_ruleset" "tags" {
+  for_each = local.agent_push_repos
+
+  repository  = each.key
+  name        = "tags"
+  target      = "tag"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  conditions {
+    ref_name {
+      include = ["~ALL"]
+      exclude = []
+    }
+  }
+
+  rules {
+    creation = true
+    update   = true
+    deletion = true
+  }
+}
+
+# russetleaf-agent-state: the private repository holding the coding agent's resume file
+# (session state, never secrets), so it survives a workstation failure (decision log,
+# 2026-12-28). `main` takes direct pushes, protected by these two rulesets, with the
+# operator as the only bypass actor (the step 1.2 spec's decision 1, answer A, 2026-12-29).
+# Rulesets on a private repository need the GitHub Team plan, which the organization has
+# had since 2026-12-28. Drafted in pull request #105.
+resource "github_repository_ruleset" "agent_state_main" {
+  repository  = "russetleaf-agent-state"
+  name        = "main"
+  target      = "branch"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion            = true
+    non_fast_forward    = true
+    required_signatures = true
+  }
+}
+
+# No workflow files, so nothing in the repository ever runs on GitHub Actions
+resource "github_repository_ruleset" "agent_state_workflow_files" {
+  repository  = "russetleaf-agent-state"
+  name        = "workflow-files"
+  target      = "push"
+  enforcement = "active"
+
+  bypass_actors {
+    actor_type  = "OrganizationAdmin"
+    bypass_mode = "always"
+  }
+
+  rules {
+    file_path_restriction {
+      restricted_file_paths = [".github/workflows/**"]
+    }
+  }
+}
