@@ -23,7 +23,7 @@ The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-ser
 
 ## Running it
 
-CI plans and applies this root module with step 1.1's roles, once the pipeline knows the folder (step 1.9); nothing here has been applied. Locally, only the checks run, with no credentials:
+Every pull request validates this root module and runs its tests in the `opentofu-pr` workflow's `static` job. CI plans and applies it with step 1.1's roles once the pipeline knows the folder (step 1.9); nothing here has been applied. Locally, the same checks run, with no credentials:
 
 ```bash
 tofu init -backend=false
@@ -37,9 +37,9 @@ A change to the offline page shows within 5 minutes: the object's `Cache-Control
 
 ## Pending
 
-These need the operator before the first apply:
+These need the operator before the first apply. Each is a decision brief in the step 1.2 spec, pending, written in russetleaf-docs pull request #614:
 
-- **The key custodians:** KMS refuses a new key whose policy would not let the principal creating it change the policy later, so the role that applies this root module must be in `key_administrator_arns`. Whether that is CI's apply role or a separate custodian role is a credential's permissions, which the operator decides.
-- **The backup key:** [ADR 1043](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1043-database-encryption/) asks for SSE-KMS with a customer managed key on database backups, which the spec's list of keys does not name; `alias/rl-aws-db-backups` is built to follow the ADR and waits for the operator's confirmation, with a row in the cryptography inventory.
-- **The Cloudflare token:** which API token CI uses for the russetleaf.dev zone's NS and DS records.
-- **The Loki bucket's expiry:** the plan's 14-day expiry is built as written, but `envs/onprem` found that a blanket expiry rule can delete objects Loki still needs; the spec may move the limit to Loki's own retention instead.
+- **Decision 6, the backup key:** [ADR 1043](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1043-database-encryption/) asks for SSE-KMS with a customer managed key on database backups, which the spec's list of keys did not name; `alias/rl-aws-db-backups` is built to follow the ADR.
+- **Decision 7, the key custodians:** KMS refuses a new key whose policy would not let the principal creating it change the policy later, so the role that applies this root module must be in `key_administrator_arns`.
+- **Decision 8, the Cloudflare token:** which API token CI uses for the russetleaf.dev zone's NS and DS records.
+- **Decision 9, the Loki bucket's expiry:** the plan's 14-day expiry is built as written, but Grafana warns, and `envs/onprem` found, that a blanket expiry rule can delete objects Loki still needs.

@@ -1,7 +1,8 @@
 name: opentofu-pr
 
 # Every pull request (Phase 1 step 2.4 spec): fmt and validate for every root, tofu
-# test for the modules, and a saved plan for envs/github, the one root CI plans and
+# test for the modules and for the roots that have tests (envs/aws-edge, with mocked
+# providers; Phase 3 step 1.2), and a saved plan for envs/github, the one root CI plans and
 # applies (decision 1). No paths filter, since its jobs are required checks. Fork pull
 # requests get no OIDC token and no plan; pull_request_target is never used.
 on:
@@ -25,7 +26,7 @@ jobs:
         run: tofu fmt -check -recursive -diff
       - name: Validate every root
         run: |
-          for root in bootstrap envs/github envs/onprem envs/org envs/security; do
+          for root in bootstrap envs/aws-edge envs/github envs/onprem envs/org envs/security; do
             echo "::group::${root}"
             tofu -chdir="${root}" init -backend=false -input=false -no-color >/dev/null
             tofu -chdir="${root}" validate -no-color
@@ -33,9 +34,9 @@ jobs:
           done
       - name: Plan-check tool's tests
         run: python3 -m unittest discover -s tools/tests
-      - name: Module tests
+      - name: Module and root tests
         run: |
-          for module in modules/*/; do
+          for module in modules/*/ envs/*/; do
             if [ -d "${module}tests" ]; then
               tofu -chdir="${module}" init -backend=false -input=false -no-color >/dev/null
               tofu -chdir="${module}" test -no-color
