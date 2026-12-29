@@ -8,7 +8,8 @@ The organization's security services, run from Security Tooling as the delegated
 - `providers.tf`: one AWS provider per account, with the operator's `rl-<code>-admin` profile, in `us-east-1`; resources in `us-west-2` set `region`.
 - `config.tf` and `modules/config-recorder/`: Log Archive's Config bucket `rl-org-config-<suffix>` and its key `alias/rl-org-config`, and a recorder recording every supported type in every account and both Regions, the global IAM types only in `us-east-1`.
 - `securityhub.tf`: the finding aggregator into `us-east-1`; the standards are set by the Organizations policy in `policies/securityhub-cspm.json`.
-- `security.tfvars.example`: the account IDs, which are kept out of Git. Copy it to `security.tfvars`, which Git ignores, and fill it in.
+- `network-logs.tf` and `modules/network-logs/`: Log Archive's bucket `rl-org-network-logs-<suffix>` for the aws.russetleaf.dev demo VPC's flow logs (prefix `vpc-flow-logs/`) and Resolver query logs (prefix `resolver-query-logs/`), kept a year with Object Lock in governance mode, written by the log delivery service for russetleaf-aws only ([Phase 3 step 1.3](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-13-network-envsaws)). The bucket outlives the demo stack; `envs/aws` takes its ARN, the output `network_logs_bucket_arn`, as `log_archive_bucket_arn`. The module has a `tofu test` with a mocked provider (`tofu -chdir=modules/network-logs test`).
+- `security.tfvars.example`: the account IDs, which are kept out of Git, among them russetleaf-aws's (`aws`) since Phase 3 step 1.3. Copy it to `security.tfvars`, which Git ignores, and fill it in.
 
 ## State
 
