@@ -5,6 +5,7 @@ The stub is an `aws` executable in a temporary directory, the only directory on
 PATH, so a test can never reach the real AWS CLI or an account. It records each
 call and answers from the JSON the test writes beside it:
   get-resources-<Region>.json   the Tagging API's answer for that Region
+  get-resources-<Region>-<n>.json  its answer to the n-th call only, when present
   key-states.json               {key ARN: KeyState} for kms describe-key
   fail                          when present, every call fails (exit 255)
 """
@@ -33,7 +34,12 @@ if (here / "fail").exists():
 def opt(name):
     return args[args.index(name) + 1]
 if args[:2] == ["resourcegroupstaggingapi", "get-resources"]:
-    path = here / ("get-resources-" + opt("--region") + ".json")
+    region = opt("--region")
+    lines = (here / "calls.jsonl").read_text().splitlines()
+    count = sum(1 for line in lines if json.loads(line)[:2] == args[:2] and region in json.loads(line))
+    path = here / ("get-resources-" + region + "-" + str(count) + ".json")
+    if not path.exists():
+        path = here / ("get-resources-" + region + ".json")
     print(path.read_text() if path.exists() else json.dumps({{"ResourceTagMappingList": []}}))
 elif args[:2] == ["kms", "describe-key"]:
     states = json.loads((here / "key-states.json").read_text())
@@ -69,6 +75,9 @@ class StubbedCli(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, env, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
+        sleeper = mock.patch.object(ds.time, "sleep")
+        self.sleep = sleeper.start()
+        self.addCleanup(sleeper.stop)
         self.addCleanup(self.tmp.cleanup)
 
     def resources(self, region="us-east-1", *mappings):
@@ -110,6 +119,28 @@ class Leftovers(StubbedCli):
         for arn in (ALB_ARN, ENI_ARN, KEY_ENABLED):
             self.assertIn(f"leftover: {arn}", out)
         self.assertIn("3 leftover(s)", out)
+        # Settled 120 s, then asked three times, 120 s apart
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [120, 120, 120])
+        self.assertEqual(sum(1 for c in self.calls() if c[1] == "get-resources"), 3)
+
+    def test_a_terminated_resource_that_drops_out_is_not_reported(self):
+        # The Tagging API still lists a terminated instance at the first attempt
+        instance = f"arn:aws:ec2:us-east-1:{ACCOUNT}:instance/i-0abc"
+        (self.dir / "get-resources-us-east-1-1.json").write_text(
+            json.dumps({"ResourceTagMappingList": [mapping(instance)]}))
+        self.resources("us-east-1", mapping(SNAPSHOT_ARN))
+        code, out, err = self.run_main(["leftovers", "--settle-seconds", "30",
+                                        "--retry-seconds", "60"])
+        self.assertEqual(code, 0)
+        self.assertNotIn(instance, out)
+        self.assertIn("attempt 1 of 3", err)
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [30, 60])
+
+    def test_one_attempt_without_waiting(self):
+        self.resources("us-east-1", mapping(ENI_ARN))
+        code, _, _ = self.run_main(["leftovers", "--settle-seconds", "0", "--attempts", "1"])
+        self.assertEqual(code, 1)
+        self.sleep.assert_not_called()
 
     def test_keep_pattern(self):
         self.resources("us-east-1", mapping(ENI_ARN))
@@ -120,7 +151,8 @@ class Leftovers(StubbedCli):
     def test_every_region_is_searched(self):
         west = "arn:aws:s3:::rl-usw2-test-bucket"
         self.resources("us-west-2", mapping(west))
-        code, out, _ = self.run_main(["leftovers", "--region", "us-east-1", "--region", "us-west-2"])
+        code, out, _ = self.run_main(["leftovers", "--attempts", "1",
+                                      "--region", "us-east-1", "--region", "us-west-2"])
         self.assertEqual(code, 1)
         self.assertIn(f"leftover: {west}", out)
         self.assertEqual([c[3] for c in self.calls()], ["us-east-1", "us-west-2"])
@@ -141,6 +173,10 @@ class Leftovers(StubbedCli):
     def test_bad_keep_pattern(self):
         with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as raised:
             ds.main(["leftovers", "--keep", "("])
+        self.assertEqual(raised.exception.code, 2)
+        for argv in (["--attempts", "0"], ["--settle-seconds", "-1"], ["--retry-seconds", "-5"]):
+            with mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as raised:
+                ds.main(["leftovers", *argv])
         self.assertEqual(raised.exception.code, 2)
 
 

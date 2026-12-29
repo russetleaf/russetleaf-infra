@@ -39,10 +39,10 @@ Money, not service: aws.russetleaf.dev is a demo, and the always-on edge serves 
 2. **List what is left,** from the clone, with the profile's credentials:
 
     ```bash
-    AWS_PROFILE=rl-aws-admin python3 ~/GitHub/russetleaf-infra/tools/demo_stack.py leftovers
+    AWS_PROFILE=rl-aws-admin python3 ~/GitHub/russetleaf-infra/tools/demo_stack.py leftovers --settle-seconds 0 --attempts 1
     ```
 
-    Expected: one `leftover:` line per resource still tagged `Stack=demo`, `kept:` lines for the RDS final snapshot and a KMS key pending deletion (both meant to outlive the demo), and any `forensic hold:` line (stop here if one appears). The Resource Groups Tagging API finds only resources that carry the tag: those the Load Balancer Controller and Karpenter create carry it only through their own tag settings, and network interfaces the VPC CNI creates may carry none. So also list what is left in the VPC itself.
+    The two options skip the waits `demo-down`'s final check makes for the Tagging API to stop listing what was just deleted; a resource deleted in the last hour or so (a terminated instance, for example) can still be listed, so check such a line against its own service before acting on it. Expected: one `leftover:` line per resource still tagged `Stack=demo`, `kept:` lines for the RDS final snapshot and a KMS key pending deletion (both meant to outlive the demo), and any `forensic hold:` line (stop here if one appears). The Resource Groups Tagging API finds only resources that carry the tag: those the Load Balancer Controller and Karpenter create carry it only through their own tag settings, and network interfaces the VPC CNI creates may carry none. So also list what is left in the VPC itself.
 
 3. **Find the VPC and what is in it** (the VPC is the last thing `tofu destroy` deletes, so it is still there while anything blocks it):
 
@@ -127,7 +127,7 @@ Delete in dependency order, re-running the step 3 list after each fix: what is i
 
     A `DependencyViolation` means another group's rule still refers to it: delete the referring group first, or that rule (`aws ec2 revoke-security-group-ingress`).
 
-6. **Re-run `tofu destroy`** once step 3 shows only what OpenTofu created: re-run the `demo-down` workflow (**Actions** → `demo-down` → **Run workflow**, **Branch:** `main`, **Run workflow**, then the run's **Review deployments** → `apply` → **Approve and deploy**), which starts again from its first step and skips what is already gone. Expected: the run ends with `0 leftover(s)`.
+6. **Re-run `tofu destroy`** once step 3 shows only what OpenTofu created: re-run the `demo-down` workflow (**Actions** → `demo-down` → **Run workflow**, **Branch:** `main`, **Run workflow**, then the run's **Review deployments** → `apply` → **Approve and deploy**). Expected: the run ends with `0 leftover(s)`. This depends on a requirement on `demo-down`, which step 5.1 builds and its test checks: a re-run after a partial teardown resumes at `tofu destroy`, so each step before it passes when its work is already done or cannot apply. The logical dump in particular is skipped, with a warning in the run, when the RDS instance no longer exists (`aws rds describe-db-instances` returns `DBInstanceNotFound`), since the final snapshot `tofu destroy` took already holds the data; the silence, the heartbeat pause and the Argo CD steps pass when the cluster is gone, and the waits pass when what they wait for is gone. `envs/aws` is applied and destroyed only by the demo workflows ([Phase 3 step 1.9](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-19-russetleaf-infra-ci-for-aws)), never from the workstation, so `demo-down` is the only way to run `tofu destroy`; until the re-run works this way, the stuck teardown goes to [Escalation](#escalation).
 
 7. **A tagged resource OpenTofu does not know** (cause 6) is deleted with its own service's delete command, after recording in the incident thread what it was and who made it.
 

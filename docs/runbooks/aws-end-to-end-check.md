@@ -113,7 +113,7 @@ Expected: `main`, an ARN with `AWSReservedSSO_admin_`, and `Logged in to github.
     curl -sS -o /dev/null -w '%{http_code}\n' https://aws.russetleaf.dev/
     ```
 
-    Expected: the run `completed` with `success`; `0 leftover(s) tagged Stack=demo` (the final snapshot and the EKS key pending deletion show as `kept`); `503`. In Slack, only "aws.russetleaf.dev demo stopped" with the run time in `#rl-aws-alerts`, and no alert noise.
+    The leftovers check waits 2 minutes, and asks again up to twice, 2 minutes apart, while anything is listed, since the Tagging API goes on listing what was just deleted for a while. Expected: the run `completed` with `success`; `0 leftover(s) tagged Stack=demo` (the final snapshot and the EKS key pending deletion show as `kept`); `503`. In Slack, only "aws.russetleaf.dev demo stopped" with the run time in `#rl-aws-alerts`, and no alert noise.
 
 ## Likely causes
 
@@ -127,7 +127,7 @@ A failed check points to the step that built what it tests:
 
 ## Fixes
 
-Each failed check is fixed in Git, through a pull request to the repository that holds what failed (a **Git change**), and the check is run again; a fix that needs the stack up is made during the same session when it fits in the hour, and otherwise after `demo-down`, at the next session. A difference between this runbook and the running stack (a service name, a port, a message) is fixed in this runbook in the same session. After the run, file the **dated verification record** in `docs/verification/aws-end-to-end-<YYYY-MM-DD>.md` of this repository: each check's result, the stack time used (from check 2's start to check 8's end), OpenCost's total from check 7, and the session's cost from the next day's `demo-cost-report`; link it from the decision log.
+Each failed check is fixed in Git, through a pull request to the repository that holds what failed (a **Git change**), and the check is run again; a fix that needs the stack up is made during the same session when it fits in the hour, and otherwise after `demo-down`, at the next session. A difference between this runbook and the running stack (a service name, a port, a message) is fixed in this runbook in the same session. After the run, file the **dated verification record** in this repository's `docs/`, under the name the naming standard sets for it (proposed: `docs/verification/aws-end-to-end-<YYYY-MM-DD>.md`, pending the operator's decision in [Phase 3 step 5.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-52-full-rehearsal-and-end-to-end-verification)): each check's result, the stack time used (from check 2's start to check 8's end), OpenCost's total from check 7, and the session's cost from the next day's `demo-cost-report`; link it from the decision log.
 
 ## Escalation
 

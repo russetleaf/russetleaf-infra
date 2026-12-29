@@ -15,6 +15,14 @@ without knowing its resource types. Two subcommands:
               `PendingDeletion` state (the EKS Secrets key, which `demo-down`
               schedules for deletion), checked with `kms describe-key`.
               `--keep REGEX` keeps further ARNs. Exit 1 when anything is left.
+              The Tagging API goes on listing a deleted resource for a while
+              (a terminated instance, for example), so the check first waits
+              `--settle-seconds` (default 120), and while anything is left it
+              asks again, up to `--attempts` times (default 3) with
+              `--retry-seconds` between them (default 120); only what is still
+              listed at the last attempt is reported. The runbook, run by hand
+              after the stack is long gone, passes `--settle-seconds 0
+              --attempts 1`.
 
   age         For the hourly safety net: finds the stack's VPC (an ARN with
               `:vpc/`) and reads the start time `demo-up` tags it with,
@@ -33,7 +41,9 @@ over its limit or of unknown age), 2 the AWS CLI failed or an argument was
 invalid. The calls use the caller's credentials and need
 `tag:GetResources` and `kms:DescribeKey` only.
 
-Usage: tools/demo_stack.py leftovers [--region REGION ...] [--keep REGEX ...] [--json]
+Usage: tools/demo_stack.py leftovers [--region REGION ...] [--keep REGEX ...]
+                                     [--settle-seconds N] [--attempts N]
+                                     [--retry-seconds N] [--json]
        tools/demo_stack.py age [--region REGION ...] [--limit-hours N] [--now TIME] [--json]
 """
 import argparse
@@ -42,6 +52,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 
 STACK_TAG = ("Stack", "demo")
 START_TAG = "DemoStartedAt"
@@ -125,8 +136,16 @@ def parse_time(value):
 
 
 def leftovers_command(args):
-    resources = stack_resources(args.region)
-    leftovers, kept = classify(resources, args.keep)
+    if args.settle_seconds:
+        time.sleep(args.settle_seconds)
+    for attempt in range(1, args.attempts + 1):
+        resources = stack_resources(args.region)
+        leftovers, kept = classify(resources, args.keep)
+        if not leftovers or attempt == args.attempts:
+            break
+        print(f"{len(leftovers)} leftover(s) listed; asking again in {args.retry_seconds} s "
+              f"(attempt {attempt} of {args.attempts})", file=sys.stderr)
+        time.sleep(args.retry_seconds)
     holds = held(resources)
     result = {"leftovers": leftovers, "kept": [{"arn": a, "reason": r} for a, r in kept],
               "forensic_hold": holds}
@@ -191,6 +210,12 @@ def parse_args(argv):
                           help="list resources still tagged Stack=demo")
     left.add_argument("--keep", action="append", default=[], metavar="REGEX",
                       help="an ARN pattern expected to outlive a demo (repeatable)")
+    left.add_argument("--settle-seconds", type=int, default=120,
+                      help="wait before the first check (default: 120)")
+    left.add_argument("--attempts", type=int, default=3,
+                      help="checks while anything is left (default: 3)")
+    left.add_argument("--retry-seconds", type=int, default=120,
+                      help="wait between checks (default: 120)")
     age = sub.add_parser("age", parents=[common], help="the stack's age from its VPC's start tag")
     age.add_argument("--limit-hours", type=float, default=DEFAULT_LIMIT_HOURS,
                      help="the longest the stack may run (default: 6)")
@@ -203,6 +228,9 @@ def parse_args(argv):
                 re.compile(pattern)
             except re.error as exc:
                 parser.error(f"--keep {pattern}: {exc}")
+        if args.settle_seconds < 0 or args.retry_seconds < 0 or args.attempts < 1:
+            parser.error("--settle-seconds and --retry-seconds must be 0 or more, "
+                         "and --attempts at least 1")
     else:
         if args.limit_hours <= 0:
             parser.error("--limit-hours must be above 0")
