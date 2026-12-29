@@ -116,7 +116,9 @@ resource "aws_iam_role_policy" "firehose" {
 }
 
 resource "aws_kinesis_firehose_delivery_stream" "audit" {
-  # checkov:skip=CKV_AWS_241:The stream is encrypted at rest with an AWS-owned key; a customer-managed key would add a key to destroy and grant per demo for records held at most minutes, and the archived copy is under the Log Archive bucket's encryption and Object Lock
+  # checkov:skip=CKV_AWS_241:Pending the operator, decision 8 of the step 1.4 spec (cryptography): as built, the stream is encrypted at rest with an AWS-owned key, which holds records at most minutes before the Log Archive bucket's encryption and Object Lock take over
+  # Pending the operator: decision 8 of the step 1.4 spec (customer-managed keys for
+  # the audit log's Firehose stream and log group; cryptography). AWS-owned key as built
   name        = local.audit_stream_name
   destination = "extended_s3"
 

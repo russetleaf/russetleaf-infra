@@ -51,7 +51,9 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 
 resource "aws_cloudwatch_log_group" "cluster" {
   # checkov:skip=CKV_AWS_338:The log group keeps the audit log 1 day only (step 1.4 spec, "Audit logs"); the subscription filter copies every event to the Log Archive account's Object Lock bucket, which keeps it 1 year
-  # checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts the 1-day copy at rest with its own keys; the year-long copy is in the Log Archive bucket under that bucket's encryption, and the KMS key here is for Secrets only (ADR 3004)
+  # checkov:skip=CKV_AWS_158:Pending the operator, decision 8 of the step 1.4 spec (cryptography): as built, CloudWatch Logs encrypts the 1-day copy at rest with its own keys, and the year-long copy is in the Log Archive bucket under that bucket's encryption
+  # Pending the operator: decision 8 of the step 1.4 spec (customer-managed keys for
+  # the audit log's Firehose stream and log group; cryptography). Service keys as built
   name              = local.cluster_log_group
   retention_in_days = 1
   tags              = var.tags

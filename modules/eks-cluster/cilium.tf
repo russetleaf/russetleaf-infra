@@ -9,9 +9,9 @@
 #   VPC CNI plugin)", "set the Helm option cni.enableRouteMTUForCNIChaining to true";
 #   the page does not say WireGuard is unsupported with chaining.
 # Whether WireGuard is used is pending the operator: it is a cryptographic control,
-# a pending brief in the step 1.4 spec ("Cilium": encryption between nodes comes to
-# the operator, and ADR 1001's open items if it stays off). It is
-# var.wireguard_enabled, on by default as built, so the answer is a one-line change.
+# decision 9 of the step 1.4 spec (WireGuard between the EKS nodes with Cilium in
+# chaining mode; ADR 1001's open items if it stays off). It is var.wireguard_enabled,
+# on by default as built, so the answer is a one-line change.
 # ServiceMonitors stay off until step 2.4. Argo CD takes the release over from
 # platform/cilium/overlays/aws, so later changes to the values and version are
 # ignored here.
@@ -32,7 +32,7 @@ resource "helm_release" "cilium" {
     }
     enableIPv4Masquerade = false
     routingMode          = "native"
-    # Pending the operator (see the header)
+    # Pending the operator: decision 9 of the step 1.4 spec (cryptography)
     encryption = {
       enabled = var.wireguard_enabled
       type    = "wireguard"

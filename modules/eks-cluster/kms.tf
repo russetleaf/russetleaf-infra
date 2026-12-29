@@ -3,7 +3,7 @@
 # minimum waiting period, when the demo stack is destroyed (step 1.4 spec, "Secrets
 # key"). The custodians administer it and never use it; the cluster role uses it.
 #
-# Pending the operator: AWS's "Encrypt Kubernetes secrets with KMS" page says "make
+# Pending the operator, decision 5 of the step 1.4 spec: AWS's "Encrypt Kubernetes secrets with KMS" page says "make
 # sure that the kms:DescribeKey and kms:CreateGrant actions are permitted on the
 # policy for the principal that calls the create-cluster API", which the spec's
 # "use only to the cluster role" does not include. The CreatorGrants statement below
@@ -74,8 +74,8 @@ data "aws_iam_policy_document" "secrets_key" {
   # Pending the operator (see the header): the creator's grant for CreateCluster.
   # AWS says kms:GrantIsForAWSResource "is not supported for the CreateCluster
   # action", so the grant is limited to this account's callers instead. Built only
-  # when var.cluster_creator_arns is set (null leaves it out), pending the brief in
-  # the step 1.4 spec
+  # when var.cluster_creator_arns is set (null leaves it out), pending decision 5
+  # of the step 1.4 spec
   dynamic "statement" {
     for_each = var.cluster_creator_arns == null ? [] : [var.cluster_creator_arns]
     content {

@@ -77,7 +77,7 @@ variable "key_administrator_arns" {
 }
 
 variable "cluster_creator_arns" {
-  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key, as AWS requires. No default, and null leaves the CreatorGrants statement out: pending the operator's brief in the step 1.4 spec (kms.tf)."
+  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key, as AWS requires. No default, and null leaves the CreatorGrants statement out: pending the operator, decision 5 of the step 1.4 spec (kms.tf)."
   type        = list(string)
   nullable    = true
 
@@ -180,7 +180,7 @@ variable "cilium_version" {
 }
 
 variable "wireguard_enabled" {
-  description = "Whether Cilium encrypts traffic between nodes with WireGuard. On by default as built; pending the operator, a pending brief in the step 1.4 spec (cryptography)."
+  description = "Whether Cilium encrypts traffic between nodes with WireGuard. On by default as built; pending the operator, decision 9 of the step 1.4 spec (cryptography)."
   type        = bool
   default     = true
 }

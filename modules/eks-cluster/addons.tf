@@ -23,9 +23,9 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # The policy the spec names; AWS now also lists AmazonEBSCSIDriverPolicyV2
-      # (tag-based scoping), a narrower choice noted for the operator in the pull
-      # request
+      # Pending the operator: decision 7 of the step 1.4 spec (the EBS CSI driver's
+      # managed policy). The policy the spec names, as built; AWS now also lists
+      # AmazonEBSCSIDriverPolicyV2 (tag-based scoping), the narrower option
       policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
     }
   }
@@ -56,6 +56,9 @@ locals {
   }
 }
 
+# Pending the operator: decision 6 of the step 1.4 spec (session-tag conditions in
+# the Pod Identity roles' trust). As built, the trust is limited by aws:SourceOrgId
+# only, with no condition on the session tags EKS Pod Identity sets
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
