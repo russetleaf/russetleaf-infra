@@ -83,7 +83,7 @@ resource "aws_cloudwatch_log_group" "db" {
 resource "aws_db_instance" "this" {
   # checkov:skip=CKV_AWS_293:Deletion protection is off because the demo stack is destroyed after every demo (ADR 3006); the final snapshot keeps the content and the key outlives the stack
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring is not used: CloudWatch Database Insights in Standard mode gives database load and the top SQL statements (Phase 3 design), and the CloudWatch metrics feed the step 1.7 alarms
-  # checkov:skip=CKV_AWS_161:IAM database authentication on the instance follows step 1.6 decision 2 (var.proxy_auth_scheme); clients always reach the database through the proxy with IAM tokens over TLS, and the security group admits only the proxy
+  # checkov:skip=CKV_AWS_161:IAM database authentication on the instance follows step 1.6 decision 2 (var.proxy_auth_scheme), on under IAM_AUTH and off only under the SECRETS fallback; the security group admits the proxy, whose clients log in with IAM tokens over TLS, and, by step 1.6 decision 8 (B), the db-setup Job from the EKS pods, which logs in straight to the instance as the RDS-managed master user over TLS (require_secure_transport)
   identifier     = var.name
   engine         = "mariadb"
   engine_version = var.engine_version
