@@ -1,0 +1,149 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+#
+# The RDS IAM spike's namespace, service accounts and PHP scripts (Phase 3 step 1.6
+# spec, approach 1). wordpress-test is the naming standard's temporary test namespace
+# for WordPress, created and deleted in the same sitting, at the restricted Pod
+# Security level. The service accounts are the ones the spike's Pod Identity
+# associations name (iam.tf). The endpoints come from the ConfigMap rds-iam-spike,
+# which the README creates from tofu output, so nothing here holds an account ID.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: wordpress-test
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rds-iam-test
+  namespace: wordpress-test
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: db-setup-test
+  namespace: wordpress-test
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rds-iam-scripts
+  namespace: wordpress-test
+data:
+  # Shared by both scripts: one connection attempt, reported as PASS or FAIL against
+  # what is expected; secrets are never printed, only the server's error message
+  lib.php: |
+    <?php
+    declare(strict_types=1);
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $failures = 0;
+
+    /**
+     * Connects to $host:3306; with $ca, over TLS, verifying the server's certificate
+     * and name against $ca. Returns the connection, or the error message.
+     */
+    function rl_connect(string $host, string $user, string $pass, ?string $ca): mysqli|string {
+        $db    = mysqli_init();
+        $flags = 0;
+        if (null !== $ca) {
+            $db->ssl_set(null, null, $ca, null, null);
+            $db->options(MYSQLI_OPT_SSL_VERIFY_SERVER_CERT, true);
+            $flags = MYSQLI_CLIENT_SSL;
+        }
+        try {
+            $db->real_connect($host, $user, $pass, null, 3306, null, $flags);
+            return $db;
+        } catch (mysqli_sql_exception $e) {
+            return $e->getMessage();
+        }
+    }
+
+    function rl_expect(string $name, bool $want_login, mysqli|string $result): ?mysqli {
+        global $failures;
+        $ok = $want_login === ($result instanceof mysqli);
+        if (!$ok) {
+            ++$failures;
+        }
+        $detail = $result instanceof mysqli ? 'logged in' : 'refused: ' . $result;
+        printf("%s  %s (%s)\n", $ok ? 'PASS' : 'FAIL', $name, $detail);
+        return $result instanceof mysqli ? $result : null;
+    }
+
+    function rl_value(mysqli $db, string $sql): string {
+        $row = $db->query($sql)->fetch_row();
+        return null === $row ? '' : (string) end($row);
+    }
+
+  # The setup pod: as the master user, straight to the instance (decision 8, B),
+  # creates the spike's database and the wordpress user with the AWS authentication
+  # plugin ("CREATE USER ... IDENTIFIED WITH AWSAuthenticationPlugin AS 'RDS'", RDS
+  # User Guide, "Creating a database account using IAM authentication")
+  db-setup-test.php: |
+    <?php
+    declare(strict_types=1);
+    require __DIR__ . '/lib.php';
+
+    $host   = (string) getenv('INSTANCE_ADDRESS');
+    $master = json_decode((string) file_get_contents('/work/master.json'), true, 4, JSON_THROW_ON_ERROR);
+
+    // The RDS CA bundle for us-east-1, which the instance's certificate chains to
+    $ca  = '/tmp/rds-ca.pem';
+    $pem = file_get_contents('https://truststore.pki.rds.amazonaws.com/us-east-1/us-east-1-bundle.pem');
+    if (false === $pem || !str_contains($pem, 'BEGIN CERTIFICATE')) {
+        fwrite(STDERR, "FAIL  could not download the RDS CA bundle\n");
+        exit(1);
+    }
+    file_put_contents($ca, $pem);
+
+    rl_expect('master user straight to the instance without TLS is refused', false, rl_connect($host, $master['username'], $master['password'], null));
+
+    $db = rl_expect('master user straight to the instance over TLS, server verified', true, rl_connect($host, $master['username'], $master['password'], $ca));
+    if (null !== $db) {
+        $db->query('CREATE DATABASE IF NOT EXISTS spike');
+        $db->query("CREATE USER IF NOT EXISTS 'wordpress'@'%' IDENTIFIED WITH AWSAuthenticationPlugin AS 'RDS'");
+        $db->query("ALTER USER 'wordpress'@'%' REQUIRE SSL");
+        $db->query("GRANT SELECT, INSERT, UPDATE, CREATE ON spike.* TO 'wordpress'@'%'");
+        printf("INFO  wordpress's plugin: %s\n", rl_value($db, "SELECT plugin FROM mysql.user WHERE User = 'wordpress'"));
+        printf("INFO  TLS to the instance: %s\n", rl_value($db, "SHOW SESSION STATUS LIKE 'Ssl_version'"));
+    }
+
+    printf("%s\n", 0 === $failures ? 'SETUP PASSED' : "SETUP FAILED ({$failures})");
+    exit($failures);
+
+  # The test pod: as wordpress, through the proxy, with the IAM token that the init
+  # container generated. The proxy presents an ACM certificate ("RDS Proxy uses
+  # certificates from the AWS Certificate Manager (ACM)"), which chains to Amazon
+  # Trust Services' roots in the system bundle
+  rds-iam-test.php: |
+    <?php
+    declare(strict_types=1);
+    require __DIR__ . '/lib.php';
+
+    $host   = (string) getenv('PROXY_ENDPOINT');
+    $token  = trim((string) file_get_contents('/work/token'));
+    $system = '/etc/ssl/certs/ca-certificates.crt';
+
+    $db = rl_expect('IAM token through the proxy over TLS, server verified (end-to-end IAM)', true, rl_connect($host, 'wordpress', $token, $system));
+    if (null !== $db) {
+        printf("INFO  CURRENT_USER(): %s\n", rl_value($db, 'SELECT CURRENT_USER()'));
+        $db->query('CREATE TABLE IF NOT EXISTS spike.t (id INT PRIMARY KEY, note VARCHAR(64))');
+        $db->query("INSERT INTO spike.t VALUES (1, 'iam') ON DUPLICATE KEY UPDATE note = 'iam'");
+        $note = rl_value($db, 'SELECT note FROM spike.t WHERE id = 1');
+        $ok   = 'iam' === $note;
+        if (!$ok) {
+            ++$failures;
+        }
+        printf("%s  write and read through the proxy (read back %s)\n", $ok ? 'PASS' : 'FAIL', '' === $note ? 'nothing' : $note);
+        // Informational: "SSL session variables are not set for SSL connections to a
+        // database using RDS Proxy" (RDS Proxy concepts), so this may be empty
+        printf("INFO  Ssl_cipher through the proxy: '%s'\n", rl_value($db, "SHOW SESSION STATUS LIKE 'Ssl_cipher'"));
+    }
+
+    rl_expect('IAM token through the proxy without TLS is refused', false, rl_connect($host, 'wordpress', $token, null));
+    rl_expect('a plain password through the proxy over TLS is refused', false, rl_connect($host, 'wordpress', 'not-a-token', $system));
+
+    printf("%s\n", 0 === $failures ? 'SPIKE PASSED' : "SPIKE FAILED ({$failures})");
+    exit($failures);

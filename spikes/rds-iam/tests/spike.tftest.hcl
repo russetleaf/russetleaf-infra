@@ -69,7 +69,7 @@ variables {
   aws_account_id            = "111111111111"
   vpc_id                    = "vpc-0123456789abcdef0"
   private_subnet_ids        = ["subnet-aaaa", "subnet-bbbb"]
-  cluster_security_group_id = "sg-0eks0cluster0000"
+  cluster_security_group_id = "sg-0123456789abcdef0"
   rds_kms_key_arn           = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
   secrets_kms_key_arn       = "arn:aws:kms:us-east-1:111111111111:key/11111111-1111-1111-1111-111111111111"
 }
