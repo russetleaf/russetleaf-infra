@@ -228,6 +228,11 @@ run "database" {
     condition     = output.db_proxy_endpoint == module.database.proxy_endpoint && output.db_master_user_secret_arn == module.database.master_user_secret_arn && output.db_proxy_resource_id == module.database.proxy_resource_id
     error_message = "The root passes the proxy's endpoint and resource ID and the master secret on for steps 1.7 and 3.1."
   }
+
+  assert {
+    condition     = output.db_instance_address == module.database.instance_address
+    error_message = "The root passes the instance's address on for step 3.1's db-setup Job, which connects straight to it (decision 8, B)."
+  }
 }
 
 run "database_secrets_fallback" {
