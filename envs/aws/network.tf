@@ -15,10 +15,16 @@ locals {
     for line in split("\n", file("${path.module}/dns-allowed-domains.txt")) :
     trimspace(line) if trimspace(line) != "" && !startswith(trimspace(line), "#")
   ]
+
+  # The module's default, given here so that database.tf can check the zones' IDs
+  # against RDS Proxy's limits
+  availability_zones = ["us-east-1a", "us-east-1b", "us-east-1c"]
 }
 
 module "network" {
   source = "../../modules/vpc-network"
+
+  availability_zones = local.availability_zones
 
   log_archive_bucket_arn               = var.log_archive_bucket_arn
   dns_firewall_managed_threat_list_ids = var.dns_firewall_managed_threat_list_ids

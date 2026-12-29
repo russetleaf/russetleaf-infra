@@ -44,6 +44,24 @@ locals {
   database_client_security_group_ids = []
 }
 
+# RDS Proxy uses every private subnet, and "US East (N. Virginia) Region does not
+# support RDS Proxy in the use1-az3 Availability Zone" (Amazon RDS Proxy, Quotas and
+# limitations). Zone names map to zone IDs differently in each account, so the plan
+# stops here, before any resource is created, if one of the network's zones is
+# use1-az3 in russetleaf-aws
+data "aws_availability_zone" "private" {
+  for_each = toset(local.availability_zones)
+
+  name = each.key
+
+  lifecycle {
+    postcondition {
+      condition     = self.zone_id != "use1-az3"
+      error_message = "${each.key} is use1-az3 in this account, where RDS Proxy does not run: choose another zone in local.availability_zones (network.tf)."
+    }
+  }
+}
+
 module "database" {
   source = "../../modules/rds-mariadb"
 
