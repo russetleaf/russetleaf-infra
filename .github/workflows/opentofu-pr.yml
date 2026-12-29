@@ -31,7 +31,7 @@ jobs:
             tofu -chdir="${root}" validate -no-color
             echo "::endgroup::"
           done
-      - name: Plan-check tool's tests
+      - name: Python tools' tests (check_plan, demo_cost_report, demo_stack)
         run: python3 -m unittest discover -s tools/tests
       - name: Module tests
         run: |
