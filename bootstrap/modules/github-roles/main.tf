@@ -4,7 +4,9 @@
 # not change with a rename) and a literal sub in GitHub's immutable subject format.
 # Conditions on different keys are combined with AND, so each case is its own
 # statement. The roles' access to state and the passphrase is in the root module
-# (state-access.tf), next to the bucket, key and secret it names.
+# (state-access.tf), next to the bucket, key and secret it names. An account holding
+# more than one root module (russetleaf-aws, Phase 3 step 1.1 spec) gets an apply role
+# per environment instead, each trusting only its own workflows.
 
 terraform {
   required_providers {
@@ -125,6 +127,40 @@ data "aws_iam_policy_document" "trust_apply" {
   }
 }
 
+data "aws_iam_policy_document" "trust_env_apply" {
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  for_each = var.environments
+
+  # One environment's apply role (Phase 3 step 1.1 spec): only jobs in the protected
+  # apply environment (a required reviewer, main only), on main, in one of the
+  # environment's named workflows (for the demo stack, demo-up and demo-down), so no
+  # other workflow, a merge's apply included, can apply that root module. The
+  # workflow claim is the workflow's name, as in the drift and Prowler statements.
+  statement {
+    sid     = "ApplyEnvironmentWorkflows"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [local.provider_arn]
+    }
+    dynamic "condition" {
+      for_each = merge(
+        { for k, v in local.common : k => [v] },
+        {
+          "${local.token}:sub"      = [local.sub_apply]
+          "${local.token}:ref"      = ["refs/heads/main"]
+          "${local.token}:workflow" = each.value.apply_workflows
+        },
+      )
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = condition.value
+      }
+    }
+  }
+}
+
 data "aws_iam_policy_document" "trust_audit" {
   # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
   # Prowler on main (step 7.5), by its workflow name only
@@ -181,6 +217,16 @@ resource "aws_iam_role" "apply" {
   depends_on = [aws_iam_openid_connect_provider.github]
 }
 
+resource "aws_iam_role" "env_apply" {
+  for_each = var.environments
+
+  name                 = "rl-${var.account_code}-github-${each.key}-apply"
+  description          = "OpenTofu applies of the ${each.key} environment from GitHub Actions: the ${join(" and ", each.value.apply_workflows)} workflows in the apply environment on main; the steps that add its resources add its permissions"
+  assume_role_policy   = data.aws_iam_policy_document.trust_env_apply[each.key].json
+  max_session_duration = 3600
+
+  depends_on = [aws_iam_openid_connect_provider.github]
+}
 
 resource "aws_iam_role" "audit" {
   name                 = "rl-${var.account_code}-github-audit"
