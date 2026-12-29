@@ -56,6 +56,11 @@ run "edge_five_rules" {
   }
 
   assert {
+    condition     = one([for r in aws_wafv2_web_acl.this.rule : [for o in r.statement[0].managed_rule_group_statement[0].rule_action_override : o.name if length(o.action_to_use[0].count) == 1] if r.name == "AWSManagedRulesCommonRuleSet"]) == ["SizeRestrictions_BODY"]
+    error_message = "The edge must count the core rule set's SizeRestrictions_BODY by default (spec 1.2 decision 3, decided A)."
+  }
+
+  assert {
     condition = toset([for r in aws_wafv2_web_acl.this.rule : r.visibility_config[0].metric_name]) == toset([
       "rl-aws-xmlrpc-block", "rl-aws-wp-login-rate", "rl-aws-edge-ip-reputation",
       "rl-aws-edge-known-bad-inputs", "rl-aws-edge-core-rule-set",

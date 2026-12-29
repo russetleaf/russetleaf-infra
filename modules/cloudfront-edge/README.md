@@ -20,7 +20,7 @@ The buckets come from the [`s3-bucket`](../s3-bucket/README.md) module, and the 
 
 - decision 4: the `CKV2_AWS_39` skip (no query logging on the zone).
 
-It changes with its answer before `envs/aws-edge` uses the module. Decision 3 (the core rule set's `SizeRestrictions_BODY`) belongs to the [`waf-web-acl`](../waf-web-acl/README.md) module.
+It changes with its answer before `envs/aws-edge` uses the module. Decision 3 (the core rule set's `SizeRestrictions_BODY` counts at the edge, decided A, russetleaf-docs #558) is built in the [`waf-web-acl`](../waf-web-acl/README.md) module.
 
 `key_administrator_arns` has no default: the root module names the key custodians as IAM roles or users, and the account root (`:root`) is refused.
 
