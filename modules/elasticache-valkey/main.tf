@@ -61,7 +61,6 @@ resource "aws_vpc_security_group_ingress_rule" "from_clients" {
 }
 
 resource "aws_elasticache_replication_group" "this" {
-  # checkov:skip=CKV_AWS_191:The key at rest is var.kms_key_arn, pending the operator; null uses ElastiCache's AWS-owned key, and the cache holds only objects WordPress rebuilds
   # checkov:skip=CKV_AWS_31:TLS is required in transit and the AUTH token is set through the write-only auth_token_wo, which the check does not read
   replication_group_id = var.name
   description          = "aws.russetleaf.dev object cache"

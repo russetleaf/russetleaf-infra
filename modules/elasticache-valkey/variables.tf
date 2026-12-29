@@ -22,12 +22,16 @@ variable "node_type" {
   default     = "cache.t4g.small"
 }
 
-# Pending the operator (cryptography): the spec sets TLS in transit and says nothing
-# of the key at rest; null uses ElastiCache's AWS-owned key
+# The key at rest: the RDS key, step 1.6 spec decision 6 (decided 2026-12-29: B); its
+# policy lets ElastiCache use it through kms:ViaService (modules/cloudfront-edge)
 variable "kms_key_arn" {
-  description = "The customer-managed key for encryption at rest, or null for ElastiCache's AWS-owned key. No default: the spec does not choose, so the choice is brought to the operator with the root module."
+  description = "The ARN of the customer-managed key `alias/rl-aws-rds` from `envs/aws-edge` (step 1.2, with prevent_destroy), for encryption at rest: the key that protects the database also protects the cache's copies of its rows (step 1.6 spec decision 6, decided 2026-12-29: B)."
   type        = string
-  nullable    = true
+
+  validation {
+    condition     = can(regex("^arn:aws:kms:", var.kms_key_arn))
+    error_message = "kms_key_arn is a KMS key ARN: the RDS key alias/rl-aws-rds (decision 6), never null, which would fall back to ElastiCache's AWS-owned key."
+  }
 }
 
 variable "vpc_id" {

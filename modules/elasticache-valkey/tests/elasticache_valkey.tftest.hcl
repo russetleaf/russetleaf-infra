@@ -13,7 +13,7 @@ mock_provider "aws" {
 
 variables {
   engine_version            = "8.1"
-  kms_key_arn               = null
+  kms_key_arn               = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
   vpc_id                    = "vpc-0123456789abcdef0"
   private_subnet_ids        = ["subnet-aaaa", "subnet-bbbb", "subnet-cccc"]
   client_security_group_ids = ["sg-0eks0cluster0000"]
@@ -40,6 +40,11 @@ run "replication_group" {
   assert {
     condition     = aws_elasticache_replication_group.this.transit_encryption_enabled && aws_elasticache_replication_group.this.transit_encryption_mode == "required" && aws_elasticache_replication_group.this.at_rest_encryption_enabled == "true"
     error_message = "TLS required in transit; encrypted at rest."
+  }
+
+  assert {
+    condition     = aws_elasticache_replication_group.this.kms_key_id == var.kms_key_arn
+    error_message = "Encrypted at rest with the RDS key alias/rl-aws-rds (step 1.6 spec decision 6, decided 2026-12-29: B)."
   }
 
   assert {
@@ -79,4 +84,24 @@ run "name_limits" {
   }
 
   expect_failures = [var.name]
+}
+
+run "key_required" {
+  command = plan
+
+  variables {
+    kms_key_arn = null
+  }
+
+  expect_failures = [var.kms_key_arn]
+}
+
+run "key_is_a_kms_arn" {
+  command = plan
+
+  variables {
+    kms_key_arn = "alias/rl-aws-rds"
+  }
+
+  expect_failures = [var.kms_key_arn]
 }
