@@ -13,7 +13,15 @@ In russetleaf-aws, `us-east-1`, all tagged `Spike=bottlerocket`:
 - **Charts:** Cilium 1.20.6 in chaining mode with WireGuard, and Falco (chart 9.2.2) with the modern eBPF driver in least-privileged mode.
 - **Manifests applied by hand:** `manifests/kube-bench-job.yaml` and `manifests/falco-shell-test.yaml`.
 
-Left out, since no criterion needs them and nothing outlives the sitting: the customer-managed Secrets key, audit logging, the view and edit access entries, the EBS CSI driver.
+Left out, since no criterion needs them and nothing outlives the sitting: the view and edit access entries and the EBS CSI driver.
+
+Pending the operator, in the step 1.4 spec's [pending decisions on the spike's security settings](https://docs.russetleaf.dev/specs/phase-3/1.4-eks-cluster/#pending-decisions-2026-12-29-the-bottlerocket-spikes-security-settings), each built as its option A until answered:
+
+- **Decision 1, audit logging:** none (option B would send the audit log to CloudWatch for a day).
+- **Decision 2, the Secrets key:** EKS's default AWS owned key, no customer-managed key.
+- **Decision 3, the VPC Block Public Access exclusion:** egress only, on the whole spike VPC, in russetleaf-aws (option B would put it on the NAT gateway's public subnet only).
+
+The SSM policy on the node role is not pending: decision 3 of the step 1.5 spec (decided A, no SSM policy on Karpenter's node role) states it as a spike-only exception for the AVML check.
 
 ## State
 

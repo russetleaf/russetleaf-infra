@@ -4,8 +4,10 @@
 # public endpoint limited to the main network's /32 with private access on, and the
 # add-ons installed by EKS with the VPC CNI on Pod Identity (decision 2 of the step 0.2
 # spec, A). Left out, because no criterion needs them and the cluster lives for one
-# sitting with no data: the customer-managed Secrets key, audit logging and its
-# Firehose pipeline, the view and edit access entries, the EBS CSI driver.
+# sitting with no data: the view and edit access entries and the EBS CSI driver (the
+# agent's choices); and, pending the operator, audit logging (the step 1.4 spec's
+# spike decision 1) and the customer-managed Secrets key (spike decision 2), each
+# built as its option A until answered.
 
 data "aws_caller_identity" "current" {}
 
@@ -38,8 +40,8 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 }
 
 resource "aws_eks_cluster" "this" {
-  # checkov:skip=CKV_AWS_37:A throwaway cluster for one sitting; audit logging and its Log Archive pipeline are step 1.4's, in modules/eks-cluster
-  # checkov:skip=CKV_AWS_58:A throwaway cluster that holds no Secrets of value; the customer-managed Secrets key is step 1.4's, in modules/eks-cluster
+  # checkov:skip=CKV_AWS_37:Pending the operator (step 1.4 spec, spike decision 1, built as option A): a throwaway cluster for one sitting; audit logging and its Log Archive pipeline are step 1.4's, in modules/eks-cluster
+  # checkov:skip=CKV_AWS_58:Pending the operator (step 1.4 spec, spike decision 2, built as option A): a throwaway cluster that holds no Secrets of value; the customer-managed Secrets key is step 1.4's, in modules/eks-cluster
   # checkov:skip=CKV_AWS_38:The public endpoint admits only var.public_access_cidrs, whose validation accepts /32 addresses only (the main network's); Checkov cannot see a variable's value
   # checkov:skip=CKV_AWS_39:The operator's workstation reaches the API from the main network's /32, as in the step 1.4 spec ("Endpoint"); every caller is authenticated by IAM and authorized by access entries
   # checkov:skip=CKV_AWS_339:Checkov 3.4.14's version list predates Kubernetes 1.37, which AWS lists in standard support until December 1, 2027 (step 1.4 spec, read 2026-12-29)

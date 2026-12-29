@@ -10,8 +10,8 @@
 # AmazonSSMManagedInstanceCore and the control container (the SSM agent) is on, so the
 # guide can enable the admin container through apiclient and run AVML there. Decision
 # 3 of the step 1.5 spec is decided A (2026-12-29): the real Karpenter node role does
-# not carry the SSM policy; this is a spike-only exception, and the role is destroyed
-# with the spike.
+# not carry the SSM policy, and that decision states this spike-only exception; the
+# role is destroyed with the spike.
 
 locals {
   node_group_name = "${local.name}-sys"

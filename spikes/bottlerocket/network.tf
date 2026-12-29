@@ -3,7 +3,10 @@
 # public subnet with one NAT gateway for the nodes' egress (image pulls, the Bottlerocket
 # host containers, the AVML download), and the VPC excluded from VPC Block Public
 # Access for egress only. ADR 1019 allows exclusions "only for the VPCs that need the
-# internet"; this one needs egress and nothing inbound. The range is the demo VPC's
+# internet"; this one needs egress and nothing inbound. Pending the operator: an
+# exclusion in the real account, scoped to the whole VPC, before step 7.15's alert
+# exists, is the step 1.4 spec's spike decision 3, built as its option A (option B
+# moves it to the NAT gateway's public subnet). The range is the demo VPC's
 # (modules/network), since the spike is destroyed before step 1.3's VPC exists.
 
 # Two zones pinned by ID, which is the same physical zone in every account (zone
@@ -41,6 +44,7 @@ resource "aws_default_security_group" "this" {
   tags   = { Name = "${local.prefix}-default-test" }
 }
 
+# Pending the operator: step 1.4 spec, spike decision 3 (built as option A)
 resource "aws_vpc_block_public_access_exclusion" "egress" {
   vpc_id                          = aws_vpc.this.id
   internet_gateway_exclusion_mode = "allow-egress"
