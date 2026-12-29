@@ -90,3 +90,37 @@ variable "slack_onprem_alerts_webhook_url" {
   type        = string
   sensitive   = true
 }
+
+# Pending inputs of the summary queues (sqs.tf): no default, since the Phase 2 step 1.2
+# spec's decisions that set them are pending the operator; each is set in
+# onprem.auto.tfvars once its decision is answered.
+
+variable "summary_queue_names" {
+  description = "PENDING decision 6 (Phase 2 step 1.2 spec): the names of the production dead-letter queue (prod_dlq), the staging queue (staging) and the staging dead-letter queue (staging_dlq), once the naming standard has rules for them."
+  type = object({
+    prod_dlq    = string
+    staging     = string
+    staging_dlq = string
+  })
+
+  validation {
+    condition     = alltrue([for n in values(var.summary_queue_names) : can(regex("^rl-onprem-[a-z0-9-]{1,70}$", n))])
+    error_message = "Each summary queue name must start rl-onprem- and use lower-case letters, digits and hyphens, within SQS's 80 characters."
+  }
+}
+
+variable "summary_queue_sse" {
+  description = "PENDING decision 4 (Phase 2 step 1.2 spec): the summary queues' encryption at rest, sqs for SSE-SQS (option A) or kms for SSE-KMS (options B and C, with summary_queue_kms_key_id)."
+  type        = string
+
+  validation {
+    condition     = contains(["sqs", "kms"], var.summary_queue_sse)
+    error_message = "summary_queue_sse must be sqs or kms."
+  }
+}
+
+variable "summary_queue_kms_key_id" {
+  description = "PENDING decision 4 (Phase 2 step 1.2 spec): the KMS key for SSE-KMS (alias/aws/sqs under option B; option C's customer-managed key is not built yet), or null under SSE-SQS. Set explicitly, even to null."
+  type        = string
+  nullable    = true
+}

@@ -1,3 +1,14 @@
 # Copy to onprem.auto.tfvars (ignored by Git; OpenTofu loads it without -var-file) and fill in. The ID is in the AWS access
 # portal, or: aws sts get-caller-identity --profile rl-onprem-admin --query Account
 aws_account_id = "000000000000" # russetleaf-onprem
+
+# The summary queues (sqs.tf): PENDING the operator's answers to the Phase 2 step 1.2 spec's decision 6 (the names) and
+# decision 4 (the encryption). No value is given here on purpose; once each decision is answered, uncomment its lines
+# and write the answer's values.
+# summary_queue_names = {
+#   prod_dlq    = "<decision 6>"
+#   staging     = "<decision 6>"
+#   staging_dlq = "<decision 6>"
+# }
+# summary_queue_sse        = "<decision 4: sqs or kms>"
+# summary_queue_kms_key_id = null # <decision 4: a key under kms>
