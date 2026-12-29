@@ -7,7 +7,8 @@ Fails (exit 1) on:
   - a repo path to an existing document in code formatting, e.g. `docs/phase-1-.../adr/1032-....md`
     or `docs/phase-1-russetleaf-dev/disaster-recovery.md`, instead of a link
 
-Allowed: an ADR's title and mentions of its own number, headings, code blocks, HTML comments, and
+Allowed: an ADR's title and mentions of its own number, headings, code blocks (``` or ~~~ fences),
+the inside of HTML comments (text before or after a comment on the same line is checked), and
 paths to files that do not exist yet (such as future runbooks).
 
 Usage: tools/check_doc_links.py [files...]   (default: every Markdown file in the repo)
@@ -20,6 +21,7 @@ from pathlib import Path
 LINK = re.compile(r'\[[^\]]*\]\([^)]*\)')
 PLAIN_ADR = re.compile(r'\bADRs? (\d{4})((?:(?:, and |, | and |–)\d{4})*)')
 DOC_PATH = re.compile(r'`(docs/[A-Za-z0-9_./-]+\.md)`')
+FENCE = re.compile(r'^(`{3,}|~{3,})')
 
 
 def markdown_files():
@@ -27,24 +29,50 @@ def markdown_files():
     return [Path(p) for p in out.split()]
 
 
+def strip_comments(line, comment):
+    """Return the line's text outside HTML comments, and whether a comment is still open at its end.
+
+    `comment` says whether the line starts inside a comment opened on an earlier line."""
+    kept = []
+    while line:
+        if comment:
+            end = line.find('-->')
+            if end < 0:
+                return ''.join(kept), True
+            line, comment = line[end + 3:], False
+        else:
+            start = line.find('<!--')
+            if start < 0:
+                kept.append(line)
+                break
+            kept.append(line[:start])
+            line, comment = line[start + 4:], True
+    return ''.join(kept), comment
+
+
 def check(path):
     own = path.name[:4] if path.parent.name == 'adr' else None
     problems = []
-    fence = comment = False
+    fence = None  # the opening fence's marker (``` or ~~~, or longer) while inside a code block
+    comment = False
     for n, line in enumerate(path.read_text().splitlines(), 1):
-        stripped = line.lstrip()
-        if stripped.startswith('```'):
-            fence = not fence
+        stripped = line.strip()
+        if fence:
+            # A fence closes with the same character, at least as long, and nothing after it.
+            closing = FENCE.match(stripped)
+            if closing and closing.group(1)[0] == fence[0] and len(closing.group(1)) >= len(fence) \
+                    and stripped == closing.group(1):
+                fence = None
             continue
-        if '<!--' in line:
-            comment = '-->' not in line.split('<!--', 1)[1]
+        if not comment:
+            opening = FENCE.match(stripped)
+            if opening:
+                fence = opening.group(1)
+                continue
+        text, comment = strip_comments(line, comment)
+        if not text.strip() or text.lstrip().startswith('#'):
             continue
-        if comment:
-            comment = '-->' not in line
-            continue
-        if fence or stripped.startswith('#'):
-            continue
-        text = LINK.sub('', line)
+        text = LINK.sub('', text)
         for m in PLAIN_ADR.finditer(text):
             nums = re.findall(r'\d{4}', m.group(0))
             if any(num != own for num in nums):
