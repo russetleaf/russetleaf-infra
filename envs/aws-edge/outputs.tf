@@ -47,6 +47,11 @@ output "db_backups_kms_key_arn" {
   value       = aws_kms_key.db_backups.arn
 }
 
+output "secrets_kms_key_arn" {
+  description = "The demo stack's secrets key's ARN (alias/rl-aws-secrets), for envs/aws's Secrets Manager entries (kms_key_id), the DB instance's master_user_secret_kms_key_id and the readers' kms:Decrypt (step 1.6 decision 7: B)."
+  value       = aws_kms_key.secrets.arn
+}
+
 output "edge_web_acl_arn" {
   description = "The edge web ACL rl-aws-edge's ARN."
   value       = module.edge_web_acl.arn

@@ -7,7 +7,7 @@ aws_account_id = "000000000000" # russetleaf-aws
 # Bitwarden item (envs/onprem README, Part 1)
 cloudflare_zone_id = "00000000000000000000000000000000"
 
-# The key custodians, who administer the DNSSEC, RDS and backup keys: IAM roles or
+# The key custodians, who administer the DNSSEC, RDS, backup and secrets keys: IAM roles or
 # users, never the account root. KMS refuses a new key whose policy would not let the
 # principal creating it change the policy later, so the role that applies this root
 # module must be among them; which role that is waits for the operator (README,
@@ -15,3 +15,10 @@ cloudflare_zone_id = "00000000000000000000000000000000"
 key_administrator_arns = [
   "arn:aws:iam::000000000000:role/<custodian-role>",
 ]
+
+# Optional: roles beyond the demo apply role that write the demo stack's secrets
+# under alias/rl-aws-secrets, such as the IAM Identity Center role that sets the
+# hand-set values (step 1.6 decision 7: B)
+# secrets_key_extra_writer_arns = [
+#   "arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/<permission-set-role>",
+# ]

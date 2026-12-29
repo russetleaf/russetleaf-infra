@@ -201,6 +201,72 @@ run "account_root_refused_as_backup_user" {
   expect_failures = [var.db_backup_writer_arns]
 }
 
+run "secrets_key" {
+  command = plan
+
+  assert {
+    condition     = aws_kms_alias.secrets.name == "alias/rl-aws-secrets" && aws_kms_key.secrets.enable_key_rotation && aws_kms_key.secrets.deletion_window_in_days == 30
+    error_message = "The demo stack's secrets key must be alias/rl-aws-secrets, with yearly rotation (step 1.6 decision 7: B)."
+  }
+
+  assert {
+    condition = local.secrets_key_reader_arns == [
+      "arn:aws:iam::111111111111:role/rl-aws-external-secrets-read",
+      "arn:aws:iam::111111111111:role/rl-aws-rds-proxy-wordpress",
+      "arn:aws:iam::111111111111:role/rl-aws-db-setup-secrets",
+    ]
+    error_message = "Only External Secrets, the proxy and db-setup may decrypt the demo stack's secrets (step 1.6 decision 7: B)."
+  }
+
+  assert {
+    condition     = local.secrets_key_writer_arns == ["arn:aws:iam::111111111111:role/rl-aws-github-demo-apply"]
+    error_message = "By default only the demo apply role writes the demo stack's secrets."
+  }
+
+  assert {
+    condition     = local.secrets_key_statements == ["CustodiansAdminister", "WritersThroughSecretsManager", "WritersGrantToRDS", "ReadersThroughSecretsManager"]
+    error_message = "The secrets key's policy must hold the custodians' administration, the writers' use and grants, and the readers' decryption, and nothing else."
+  }
+
+  assert {
+    condition     = output.secrets_kms_key_arn != null
+    error_message = "envs/aws needs the secrets key's ARN for the secrets and master_user_secret_kms_key_id."
+  }
+}
+
+run "secrets_key_extra_writer" {
+  command = plan
+
+  variables {
+    secrets_key_extra_writer_arns = ["arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_0123456789abcdef"]
+  }
+
+  assert {
+    condition     = length(local.secrets_key_writer_arns) == 2 && contains(local.secrets_key_writer_arns, "arn:aws:iam::111111111111:role/rl-aws-github-demo-apply")
+    error_message = "An extra writer is added to the demo apply role, never in its place."
+  }
+}
+
+run "account_root_refused_as_secrets_writer" {
+  command = plan
+
+  variables {
+    secrets_key_extra_writer_arns = ["arn:aws:iam::111111111111:root"]
+  }
+
+  expect_failures = [var.secrets_key_extra_writer_arns]
+}
+
+run "secrets_reader_names_checked" {
+  command = plan
+
+  variables {
+    secrets_key_reader_role_names = ["Not A Role"]
+  }
+
+  expect_failures = [var.secrets_key_reader_role_names]
+}
+
 run "account_id_checked" {
   command = plan
 

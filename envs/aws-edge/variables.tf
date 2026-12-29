@@ -30,7 +30,7 @@ variable "cloudflare_zone_id" {
 }
 
 variable "key_administrator_arns" {
-  description = "The key custodians, who administer the DNSSEC, RDS and backup keys but never use them: IAM roles or users of russetleaf-aws, never the account root (ADR 1043)."
+  description = "The key custodians, who administer the DNSSEC, RDS, backup and secrets keys but never use them: IAM roles or users of russetleaf-aws, never the account root (ADR 1043)."
   type        = list(string)
 
   validation {
@@ -71,5 +71,43 @@ variable "db_backup_reader_arns" {
       can(regex("^arn:aws:iam::[0-9]{12}:role/", a))
     ])
     error_message = "db_backup_reader_arns must name IAM roles only, never the account root."
+  }
+}
+
+# The secrets key's users (step 1.6 decision 7: B). They are demo-stack roles, named
+# here before they exist, and matched by aws:PrincipalArn (secrets_key.tf)
+variable "secrets_key_reader_role_names" {
+  description = "The roles that decrypt the demo stack's secrets, through Secrets Manager only: External Secrets (step 1.7), the RDS Proxy (step 1.6) and the db-setup Job (step 1.7)."
+  type        = list(string)
+  default     = ["rl-aws-external-secrets-read", "rl-aws-rds-proxy-wordpress", "rl-aws-db-setup-secrets"]
+
+  validation {
+    condition     = alltrue([for n in var.secrets_key_reader_role_names : can(regex("^rl-aws-[a-z0-9-]+$", n))])
+    error_message = "secrets_key_reader_role_names must be role names rl-aws-<who uses it>-<purpose> (naming standard)."
+  }
+}
+
+variable "secrets_key_writer_role_names" {
+  description = "The roles that create and write the demo stack's secrets through Secrets Manager: the demo apply role (step 1.1)."
+  type        = list(string)
+  default     = ["rl-aws-github-demo-apply"]
+
+  validation {
+    condition     = length(var.secrets_key_writer_role_names) > 0 && alltrue([for n in var.secrets_key_writer_role_names : can(regex("^rl-aws-[a-z0-9-]+$", n))])
+    error_message = "secrets_key_writer_role_names must name at least one role rl-aws-<who uses it>-<purpose> (naming standard)."
+  }
+}
+
+variable "secrets_key_extra_writer_arns" {
+  description = "Other roles that write the demo stack's secrets, by full ARN, such as the IAM Identity Center role that sets the hand-set values (its path is aws-reserved/sso.amazonaws.com/); kept out of Git with the account ID."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for a in var.secrets_key_extra_writer_arns :
+      can(regex("^arn:aws:iam::[0-9]{12}:role/", a))
+    ])
+    error_message = "secrets_key_extra_writer_arns must name IAM roles only, never the account root."
   }
 }
