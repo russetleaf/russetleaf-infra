@@ -1,0 +1,45 @@
+# envs/aws-edge: the always-on edge of aws.russetleaf.dev
+
+The part of aws.russetleaf.dev that runs around the clock in russetleaf-aws, for about $1 a month ([Phase 3 step 1.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-12-always-on-edge-envsaws-edge), [ADR 3006](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/adr/3006-on-demand-demo-stack/), [ADR 3009](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/adr/3009-edge-waf-on-cloudfront-free-plan/), [ADR 3010](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/adr/3010-aws-site-on-a-subdomain/)): the delegated, DNSSEC-signed Route 53 zone, the CloudFront distribution on the flat-rate Free plan with its five-rule edge web ACL, which serves the offline page with status 503 whenever the demo stack is down, and the buckets, keys and secret that outlive every demo. The demo stack, `envs/aws`, reads this root module's outputs. The step's spec is `docs/specs/phase-3/1.2-always-on-edge.md` in russetleaf-docs.
+
+## Files
+
+- `versions.tf`: the OpenTofu and provider versions, the S3 backend under the key `envs/aws-edge/terraform.tfstate`, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
+- `providers.tf`: the AWS provider, limited to russetleaf-aws, with the default tags `Project`, `Site=aws`, `Env=prod`, `Stack=edge` and `ManagedBy`; the Cloudflare provider, which reads its token from `CLOUDFLARE_API_TOKEN`; and the random provider.
+- `edge.tf`: the edge web ACL `rl-aws-edge` (module [`waf-web-acl`](../../modules/waf-web-acl/README.md)), with `SizeRestrictions_BODY` counting (spec decision 3, decided A), and the edge itself (module [`cloudfront-edge`](../../modules/cloudfront-edge/README.md)): the zone and its NS records at Cloudflare, the certificates, the distribution and its Free plan subscription, the origin secret `rl/aws/edge/origin-verify`, SES with DKIM, the keys `alias/rl-aws-rds` and `alias/rl-aws-dnssec`, the key-signing key `rl_aws_ksk` (decision 2, decided A), and the DS record at Cloudflare, last.
+- `s3.tf`: the five buckets (module [`s3-bucket`](../../modules/s3-bucket/README.md)), `rl-aws-<purpose>-<suffix>`: `offline`, `media` (versioned, old versions kept 90 days), `loki` (14 days), `tempo` (7 days) and `db-backups` (versioned, 30 days, under its own key), and the offline page, `offline/index.html`, uploaded from this folder so its content is reviewed in pull requests.
+- `kms.tf`: the database dumps' key `alias/rl-aws-db-backups` ([ADR 1043](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1043-database-encryption/)), administered by the key custodians and used, through S3 and for the backup bucket only, by the roles in `db_backup_writer_arns` and `db_backup_reader_arns`, both empty until the steps that build those roles.
+- `outputs.tf`: the values `envs/aws` reads: the zone ID, the certificate ARNs, the origin secret's header and ARN, the bucket names and the keys' ARNs.
+- `aws-edge.auto.tfvars.example`: the variables that are kept out of Git. Copy it to `aws-edge.auto.tfvars`, which Git ignores, and fill it in.
+- `tests/`: `tofu test` with mocked providers, which needs no credentials.
+
+Every resource that must outlive a demo has `prevent_destroy`: the zone, the distribution, the five buckets, the three keys and the secret. Removing one takes a deliberate change to the code. The DNSSEC key goes last of all, after the DS record is gone and its TTL has passed, as AWS's order for disabling DNSSEC requires.
+
+The replication of the media and backup buckets to the Backup account waits for Phase 1 step 2.5 (spec decision 5, decided B; improvement I1-172 in russetleaf-docs): until then both buckets stay in russetleaf-aws only, versioned.
+
+## State
+
+The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-services, under the key `envs/aws-edge/terraform.tfstate`, with the backend set up on the workstation as the [bootstrap README](../../bootstrap/README.md#state) describes (`backend.hcl` and `.envrc`). OpenTofu refuses to write the state, or a saved plan, unencrypted (`enforced = true`). The state holds the origin secret's value, which CloudFront's origin configuration needs.
+
+## Running it
+
+CI plans and applies this root module with step 1.1's roles, once the pipeline knows the folder (step 1.9); nothing here has been applied. Locally, only the checks run, with no credentials:
+
+```bash
+tofu init -backend=false
+tofu validate
+tofu test
+```
+
+The order of the first apply matters for DNSSEC: the module adds the DS record at Cloudflare only after signing is on and the key-signing key is active, so the chain of trust never points at a missing key. To undo DNSSEC, remove the DS record first, wait for its TTL, and only then disable signing ([Disabling DNSSEC signing](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring-dnssec-disable.html)).
+
+A change to the offline page shows within 5 minutes: the object's `Cache-Control` is `max-age=300`, which CloudFront's managed `CachingOptimized` policy follows.
+
+## Pending
+
+These need the operator before the first apply:
+
+- **The key custodians:** KMS refuses a new key whose policy would not let the principal creating it change the policy later, so the role that applies this root module must be in `key_administrator_arns`. Whether that is CI's apply role or a separate custodian role is a credential's permissions, which the operator decides.
+- **The backup key:** [ADR 1043](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1043-database-encryption/) asks for SSE-KMS with a customer managed key on database backups, which the spec's list of keys does not name; `alias/rl-aws-db-backups` is built to follow the ADR and waits for the operator's confirmation, with a row in the cryptography inventory.
+- **The Cloudflare token:** which API token CI uses for the russetleaf.dev zone's NS and DS records.
+- **The Loki bucket's expiry:** the plan's 14-day expiry is built as written, but `envs/onprem` found that a blanket expiry rule can delete objects Loki still needs; the spec may move the limit to Loki's own retention instead.

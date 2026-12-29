@@ -1,0 +1,17 @@
+# Copy to aws-edge.auto.tfvars (ignored by Git; OpenTofu loads it without -var-file) and
+# fill in. The account ID is in the AWS access portal, or:
+# aws sts get-caller-identity --profile rl-aws-admin --query Account
+aws_account_id = "000000000000" # russetleaf-aws
+
+# The russetleaf.dev zone's ID, the Zone ID field of the Cloudflare API token's
+# Bitwarden item (envs/onprem README, Part 1)
+cloudflare_zone_id = "00000000000000000000000000000000"
+
+# The key custodians, who administer the DNSSEC, RDS and backup keys: IAM roles or
+# users, never the account root. KMS refuses a new key whose policy would not let the
+# principal creating it change the policy later, so the role that applies this root
+# module must be among them; which role that is waits for the operator (README,
+# "Pending")
+key_administrator_arns = [
+  "arn:aws:iam::000000000000:role/<custodian-role>",
+]
