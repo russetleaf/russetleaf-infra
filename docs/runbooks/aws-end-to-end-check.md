@@ -52,20 +52,28 @@ Expected: `main`, an ARN with `AWSReservedSSO_admin_`, and `Logged in to github.
 
     Expected: the run `completed` with `success`; `200`; `Demo stack up since <time>`, the start the stack time is measured from. In Slack, "aws.russetleaf.dev demo started" in `#rl-aws-alerts` and the kube-bench counts in `#rl-security`.
 
-3. **Tracing:** a page request produces one trace in Tempo covering WordPress, the database and the cache. Request a page, then open Grafana by port-forward (there is no Cloudflare Access on this site), from a machine the cluster's endpoint accepts:
+3. **Tracing:** a page request sent with a known trace header produces that trace in Tempo, covering WordPress, the database and the cache. Send the request with a W3C `traceparent` header whose trace ID is made here and printed, so the trace found is the one this request started, not another visitor's:
 
     ```bash
-    curl -sS -o /dev/null -w '%{http_code}\n' https://aws.russetleaf.dev/
+    trace_id="$(openssl rand -hex 16)"
+    span_id="$(openssl rand -hex 8)"
+    echo "trace ID: ${trace_id}"
+    curl -sS -o /dev/null -w '%{http_code}\n' -H "traceparent: 00-${trace_id}-${span_id}-01" https://aws.russetleaf.dev/
+    ```
+
+    Expected: the trace ID (32 hexadecimal characters) and `200`. Write the trace ID down for the record. The header reaches WordPress only if the CloudFront origin request policy forwards `traceparent` (step 1.2) and WordPress's OpenTelemetry instrumentation reads the W3C trace context (step 3.1); the rehearsal confirms both. Then open Grafana by port-forward (there is no Cloudflare Access on this site), from a machine the cluster's endpoint accepts:
+
+    ```bash
     kubectl -n monitoring port-forward svc/grafana 3000:80
     ```
 
-    In Grafana (`http://localhost:3000`): **Explore** → the Tempo data source → **TraceQL**, the query below, **Run query**, and open the newest trace.
+    In Grafana (`http://localhost:3000`): **Explore** → the Tempo data source → **TraceQL**, the query below with the trace ID written down in place of `<trace ID>`, **Run query**, and open the trace.
 
     ```text
-    { resource.service.name = "wordpress" }
+    { trace:id = "<trace ID>" }
     ```
 
-    Expected: one trace whose spans include the WordPress request, its database queries through RDS Proxy and its object-cache calls to Valkey.
+    Expected: exactly one trace with that ID, whose spans include the WordPress request, its database queries through RDS Proxy and its object-cache calls to Valkey. No trace with that ID means the header was dropped on the way (CloudFront, the ALB or the instrumentation), which fails the check even if other traces exist.
 
 4. **Progressive delivery:** an Argo Rollouts canary promotes on passing analysis and aborts on failing analysis. Release a new WordPress version through the normal promotion pull request in `russetleaf-gitops`, then watch it:
 
@@ -127,7 +135,11 @@ A failed check points to the step that built what it tests:
 
 ## Fixes
 
-Each failed check is fixed in Git, through a pull request to the repository that holds what failed (a **Git change**), and the check is run again; a fix that needs the stack up is made during the same session when it fits in the hour, and otherwise after `demo-down`, at the next session. A difference between this runbook and the running stack (a service name, a port, a message) is fixed in this runbook in the same session. After the run, file the **dated verification record** in this repository's `docs/`, under the name the naming standard sets for it (proposed: `docs/verification/aws-end-to-end-<YYYY-MM-DD>.md`, pending the operator's decision in [Phase 3 step 5.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-52-full-rehearsal-and-end-to-end-verification)): each check's result, the stack time used (from check 2's start to check 8's end), OpenCost's total from check 7, and the session's cost from the next day's `demo-cost-report`; link it from the decision log.
+Each failed check is fixed in Git, through a pull request to the repository that holds what failed (a **Git change**), and the check is run again; a fix that needs the stack up is made during the same session when it fits in the hour, and otherwise after `demo-down`, at the next session. A difference between this runbook and the running stack (a service name, a port, a message) is fixed in this runbook in the same session. After the run, file the **dated verification record** in this repository's `docs/`, under the name the naming standard sets for it (proposed: `docs/verification/aws-end-to-end-<YYYY-MM-DD>.md`, pending the operator's decision in [Phase 3 step 5.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-52-full-rehearsal-and-end-to-end-verification)): each check's result and its evidence (a command's output, a Slack message's time, check 3's trace ID), the stack time used (from check 2's start to check 8's end), OpenCost's total from check 7, and the session's cost from the next day's `demo-cost-report`; link it from the decision log. The record is published in a public repository, so before it is committed, every AWS account ID, IP address and ARN in it is masked (`<account-id>`, `<address>`, and each ARN with its account ID masked), as step 5.2's spec requires and the [security policy](https://docs.russetleaf.dev/security/policy/#why-account-ids-are-not-published) sets. The search below, run from the clone's top folder, prints nothing for a record ready to commit:
+
+```bash
+grep -nE '[0-9]{12}|arn:aws|([0-9]{1,3}\.){3}[0-9]{1,3}' docs/verification/aws-end-to-end-<YYYY-MM-DD>.md
+```
 
 ## Escalation
 
@@ -137,4 +149,4 @@ A failed check is not an incident unless it shows a security control not working
 
 - [Phase 3 plan, step 5.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-52-full-rehearsal-and-end-to-end-verification) (this check) and [step 4.2](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/plan/#step-42-cost-review) (the cost report)
 - `tools/demo_stack.py` and `tools/demo_cost_report.py`, the [demo teardown runbook](demo-teardown-stuck.md)
-- References, checked again at the rehearsal: Grafana Tempo, [TraceQL](https://grafana.com/docs/tempo/latest/traceql/); Argo Rollouts, [kubectl plugin](https://argoproj.github.io/argo-rollouts/features/kubectl-plugin/); Kubernetes, [`kubectl run`](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/) (`--dry-run=server`); OpenCost, [API](https://opencost.io/docs/integrations/api/)
+- References, checked again at the rehearsal: Grafana Tempo, [TraceQL](https://grafana.com/docs/tempo/latest/traceql/) (the `trace:id` intrinsic); W3C, [Trace Context](https://www.w3.org/TR/trace-context/) (the `traceparent` header); Argo Rollouts, [kubectl plugin](https://argoproj.github.io/argo-rollouts/features/kubectl-plugin/); Kubernetes, [`kubectl run`](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_run/) (`--dry-run=server`); OpenCost, [API](https://opencost.io/docs/integrations/api/)
