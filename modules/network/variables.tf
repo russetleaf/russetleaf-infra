@@ -105,7 +105,7 @@ variable "dns_firewall_mutation_protection" {
 }
 
 variable "flow_log_aggregation_seconds" {
-  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds; 60 matches the 1 minute AWS always uses on Nitro instances. Pending the operator (step 1.3 spec)."
+  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds; 60 matches the 1 minute AWS always uses on Nitro instances. Pending the operator, decision 6 of the step 1.3 spec."
   type        = number
   default     = 60
 
@@ -116,7 +116,7 @@ variable "flow_log_aggregation_seconds" {
 }
 
 variable "dns_firewall_allowed_domains" {
-  description = "The domains the stack may look up (plan step 1.3), by exact name except where a service's names are not fixed: the Region's AWS endpoints, the few global AWS endpoints the stack calls, the instances' internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only. Every name ends with a dot, as DNS Firewall stores it. The list is pending the operator (step 1.3 spec)."
+  description = "The domains the stack may look up (plan step 1.3), by exact name except where a service's names are not fixed: the Region's AWS endpoints, the few global AWS endpoints the stack calls, the instances' internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only. Every name ends with a dot, as DNS Firewall stores it. The list is pending the operator, decision 5 of the step 1.3 spec."
   type        = list(string)
   default = [
     # AWS: the Region's endpoints (EKS, EC2, STS, SQS, Secrets Manager, S3, the
