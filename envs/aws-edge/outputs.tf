@@ -38,7 +38,7 @@ output "bucket_names" {
 }
 
 output "rds_kms_key_arn" {
-  description = "The RDS key's ARN (alias/rl-aws-rds), for envs/aws's DB instance (storage_encrypted)."
+  description = "The RDS key's ARN (alias/rl-aws-rds), for envs/aws's DB instance (storage_encrypted) and Valkey replication group (kms_key_id)."
   value       = module.edge.rds_kms_key_arn
 }
 
