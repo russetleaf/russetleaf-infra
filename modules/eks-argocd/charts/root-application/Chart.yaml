@@ -1,0 +1,8 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+# The root Application of rl-use1 (Phase 3 step 1.8), installed by modules/eks-argocd
+# after the argo-cd chart, so its CRD exists when Helm checks the Application kind.
+apiVersion: v2
+name: root-application
+description: The root Application of the EKS cluster of the AWS demo stack
+type: application
+version: 1.0.0
