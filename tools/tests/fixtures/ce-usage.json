@@ -32,7 +32,8 @@
       ],
       "Estimated": false
     },
-    {"TimePeriod": {"Start": "2026-12-28", "End": "2026-12-29"}, "Total": {}, "Groups": [], "Estimated": true}
+    {"TimePeriod": {"Start": "2026-12-28", "End": "2026-12-29"}, "Total": {}, "Groups": [], "Estimated": false},
+    {"TimePeriod": {"Start": "2026-12-29", "End": "2026-12-30"}, "Total": {}, "Groups": [], "Estimated": true}
   ],
   "DimensionValueAttributes": []
 }

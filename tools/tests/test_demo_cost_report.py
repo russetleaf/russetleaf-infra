@@ -70,14 +70,26 @@ class Parsing(unittest.TestCase):
 class LastDemo(unittest.TestCase):
     hours = dc.hours_by_day(USAGE["ResultsByTime"])
 
-    def test_reported_the_day_after_the_first_day_without_hours(self):
-        block = dc.last_demo(self.hours, datetime.date(2026, 12, 29), force=False)
+    def test_reported_after_two_whole_days_without_hours(self):
+        block = dc.last_demo(self.hours, datetime.date(2026, 12, 30), force=False)
         self.assertEqual(block, ["2026-12-26", "2026-12-27"])
 
     def test_not_reported_again_the_next_day(self):
-        self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 30), False), [])
-        self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 30), True),
+        self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 31), False), [])
+        self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 31), True),
                          ["2026-12-26", "2026-12-27"])
+
+    def test_not_reported_after_one_day_without_hours(self):
+        # Yesterday's figures may still be estimated or incomplete
+        self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 29), False), [])
+
+    def test_not_reported_while_a_day_after_it_is_missing(self):
+        hours = dict(self.hours)
+        del hours["2026-12-29"]
+        self.assertEqual(dc.last_demo(hours, datetime.date(2026, 12, 30), False), [])
+        hours = dict(self.hours)
+        del hours["2026-12-28"]
+        self.assertEqual(dc.last_demo(hours, datetime.date(2026, 12, 30), False), [])
 
     def test_not_reported_while_the_demo_may_still_run(self):
         self.assertEqual(dc.last_demo(self.hours, datetime.date(2026, 12, 28), False), [])
@@ -89,27 +101,27 @@ class LastDemo(unittest.TestCase):
 class Main(unittest.TestCase):
     def test_report(self):
         calls = []
-        code, out, _ = run_main(["--today", "2026-12-29"], fake_aws(calls=calls))
+        code, out, _ = run_main(["--today", "2026-12-30"], fake_aws(calls=calls))
         self.assertEqual(code, 0)
         self.assertEqual(out.strip(), EXPECTED)
-        self.assertIn("Start=2026-12-22,End=2026-12-29", calls[0])
+        self.assertIn("Start=2026-12-23,End=2026-12-30", calls[0])
         self.assertIn("Type=TAG,Key=Site", calls[0])
         self.assertIn("Type=TAG,Key=Stack", calls[0])
         flt = json.loads(calls[1][calls[1].index("--filter") + 1])
         self.assertEqual(flt, {"Tags": {"Key": "Stack", "Values": ["demo"]}})
 
     def test_json_output(self):
-        code, out, _ = run_main(["--today", "2026-12-29", "--json"])
+        code, out, _ = run_main(["--today", "2026-12-30", "--json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), {"text": EXPECTED})
 
     def test_estimate_changes_the_comparison(self):
-        code, out, _ = run_main(["--today", "2026-12-29", "--estimate", "0.80"])
+        code, out, _ = run_main(["--today", "2026-12-30", "--estimate", "0.80"])
         self.assertEqual(code, 0)
         self.assertIn("estimate $0.80/hour (-10%)", out)
 
     def test_nothing_to_report_prints_nothing(self):
-        code, out, err = run_main(["--today", "2026-12-30"])
+        code, out, err = run_main(["--today", "2026-12-31"])
         self.assertEqual((code, out), (0, ""))
         self.assertIn("No demo to report", err)
 
@@ -119,7 +131,7 @@ class Main(unittest.TestCase):
             result["Estimated"] = False
             if result["TimePeriod"]["Start"] == "2026-12-24":
                 result["Groups"] = result["Groups"][1:]
-        code, out, _ = run_main(["--today", "2026-12-29"], fake_aws(cost=cost))
+        code, out, _ = run_main(["--today", "2026-12-30"], fake_aws(cost=cost))
         self.assertEqual(code, 0)
         self.assertNotIn("estimated", out)
         self.assertNotIn("without the cluster", out)
@@ -133,7 +145,7 @@ class Main(unittest.TestCase):
 
     def test_invalid_arguments(self):
         with mock.patch("sys.stderr", io.StringIO()):
-            for argv in (["--days", "2"], ["--estimate", "0"], ["--today", "tomorrow"]):
+            for argv in (["--days", "3"], ["--estimate", "0"], ["--today", "tomorrow"]):
                 with self.assertRaises(SystemExit) as raised:
                     dc.parse_args(argv)
                 self.assertEqual(raised.exception.code, 2)

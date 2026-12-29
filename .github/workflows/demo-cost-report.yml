@@ -1,8 +1,9 @@
 name: demo-cost-report
 
 # DRAFT (Phase 3 step 4.2): the daily per-demo cost report. tools/demo_cost_report.py
-# reads Cost Explorer grouped by the Site and Stack tags and, the day after a demo,
-# writes "Last demo: $X for Y hours ($Z/hour)" against the $0.70/hour estimate.
+# reads Cost Explorer grouped by the Site and Stack tags and, once two whole days
+# after a demo show no cluster hours, writes "Last demo: $X for Y hours ($Z/hour)"
+# against the $0.70/hour estimate.
 # Cost Explorer's data lags about 24 hours, so the run is daily.
 #
 # Not yet wired: step 4.2 adds the OIDC role (ce:GetCostAndUsage only, its trust

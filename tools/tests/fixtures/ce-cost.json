@@ -61,6 +61,14 @@
       "TimePeriod": {"Start": "2026-12-28", "End": "2026-12-29"},
       "Total": {},
       "Groups": [
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-29", "End": "2026-12-30"},
+      "Total": {},
+      "Groups": [
         {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1100000000", "Unit": "USD"}}}
       ],
       "Estimated": true

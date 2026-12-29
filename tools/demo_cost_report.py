@@ -16,9 +16,11 @@ granularity is an extra-cost opt-in):
     counts the hours the demo's cluster existed, so the hours come from the bill
     itself and need no record kept by the demo workflows
 
-A day with cluster hours is a demo day. A demo is reported once: the run on the
-day after the first day with no cluster hours, that is when the last demo day is
-two days before today (UTC) and yesterday had no cluster hours. Demos on
+A day with cluster hours is a demo day. A demo is reported once, after two whole
+days without cluster hours: when the last demo day is three days before today
+(UTC), and the two days after it are both in Cost Explorer's answer with no
+cluster hours. Yesterday's figures can still be estimated or missing, so one day
+without hours is not taken as proof that the demo has ended. Demos on
 consecutive days are reported together, since daily figures cannot separate them.
 `--force` reports the latest demo whatever its date (a run started by hand).
 
@@ -128,15 +130,22 @@ def hours_by_day(results):
 
 
 def last_demo(hours, today, force):
-    """Return the sorted days of the demo to report, or [] when there is none yet."""
+    """Return the sorted days of the demo to report, or [] when there is none yet.
+
+    Without `--force`, the last demo day must be three days before today and the
+    two days after it must both be in Cost Explorer's answer with no cluster hours:
+    yesterday's figures can still be estimated or missing, so one day without hours
+    is not proof that the demo has ended.
+    """
     demo_days = sorted(d for d, h in hours.items() if h > 0)
     if not demo_days:
         return []
     last = demo_days[-1]
-    yesterday = (today - datetime.timedelta(days=1)).isoformat()
-    day_before = (today - datetime.timedelta(days=2)).isoformat()
-    if not force and (last != day_before or hours.get(yesterday, Decimal(0)) > 0):
-        return []
+    if not force:
+        after = [(today - datetime.timedelta(days=n)).isoformat() for n in (2, 1)]
+        three_days_ago = (today - datetime.timedelta(days=3)).isoformat()
+        if last != three_days_ago or any(day not in hours or hours[day] > 0 for day in after):
+            return []
     block = [last]
     day = datetime.date.fromisoformat(last)
     while True:
@@ -187,8 +196,8 @@ def parse_args(argv):
     parser.add_argument("--json", action="store_true",
                         help='print {"text": ...}, a Slack message body')
     args = parser.parse_args(argv)
-    if args.days < 3:
-        parser.error("--days must be at least 3")
+    if args.days < 4:
+        parser.error("--days must be at least 4")
     if args.estimate <= 0:
         parser.error("--estimate must be above 0")
     return args
@@ -206,8 +215,8 @@ def main(argv=None):
         return ERR_AWS
     block = last_demo(hours, args.today, args.force)
     if not block:
-        print(f"No demo to report from {start} to {end} (a demo is reported the day "
-              "after its first day without cluster hours)", file=sys.stderr)
+        print(f"No demo to report from {start} to {end} (a demo is reported after two "
+              "whole days without cluster hours)", file=sys.stderr)
         return 0
     text = report(costs, estimated, hours, block, args.estimate)
     print(json.dumps({"text": text}) if args.json else text)
