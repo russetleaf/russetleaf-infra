@@ -101,17 +101,6 @@ variable "cluster_creator_grant" {
   }
 }
 
-variable "audit_log_encryption" {
-  description = "PENDING the operator, decision 8 of the step 1.4 spec (cryptography); the default is the recommendation, A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused until the operator chooses it."
-  type        = string
-  default     = "aws-managed"
-
-  validation {
-    condition     = var.audit_log_encryption == "aws-managed"
-    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is built only once the operator chooses it."
-  }
-}
-
 variable "bottlerocket_release_version" {
   description = "The pinned Bottlerocket AMI release of the managed node group when node_os is BOTTLEROCKET (<version>-<commit>; Bottlerocket v1.72.0, commit 6924331, the latest release on 2026-12-29). Confirmed against `aws ssm get-parameter --name /aws/service/bottlerocket/aws-k8s-1.37/x86_64/latest/image_version` when the root module is built."
   type        = string
