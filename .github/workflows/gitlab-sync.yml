@@ -18,6 +18,15 @@ on:
 permissions:
   contents: read
 
+# One sync at a time: two pushes to main in quick succession started two runs that
+# raced for the mirror's ref ("cannot lock ref", run 52610782925 in russetleaf-gitops).
+# A later run waits for the one in progress instead of cancelling it; a newer run
+# replaces one that is still waiting, and pushes main's newest commit, so the mirror
+# still ends up current.
+concurrency:
+  group: gitlab-sync
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

@@ -12,15 +12,15 @@ permissions:
 
 jobs:
   bash:
-    uses: russetleaf/russetleaf-docs/.github/workflows/bash-checks.yml@74343617ec39b5cfebb90a5b4ddce3b6d108b2cd
+    uses: russetleaf/russetleaf-docs/.github/workflows/bash-checks.yml@c67a4c276a58bfda1fe79232043a624708c68603
     with:
-      standard-ref: 74343617ec39b5cfebb90a5b4ddce3b6d108b2cd
+      standard-ref: c67a4c276a58bfda1fe79232043a624708c68603
   docs:
-    uses: russetleaf/russetleaf-docs/.github/workflows/doc-checks.yml@74343617ec39b5cfebb90a5b4ddce3b6d108b2cd
+    uses: russetleaf/russetleaf-docs/.github/workflows/doc-checks.yml@c67a4c276a58bfda1fe79232043a624708c68603
     with:
-      standard-ref: 74343617ec39b5cfebb90a5b4ddce3b6d108b2cd
+      standard-ref: c67a4c276a58bfda1fe79232043a624708c68603
   security:
-    uses: russetleaf/russetleaf-docs/.github/workflows/security-checks.yml@74343617ec39b5cfebb90a5b4ddce3b6d108b2cd
+    uses: russetleaf/russetleaf-docs/.github/workflows/security-checks.yml@c67a4c276a58bfda1fe79232043a624708c68603
     permissions:
       contents: read
       security-events: write

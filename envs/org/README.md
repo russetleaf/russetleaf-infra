@@ -23,7 +23,20 @@ The state is in the S3 bucket that `bootstrap/` created in russetleaf-shared-ser
 
 ## Running it
 
-In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired, where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button)) and the backend set up once ([bootstrap README](../../bootstrap/README.md#state)), so that direnv has set the passphrase:
+In a terminal in this folder, with the CLI signed in (`aws sso login --sso-session russetleaf` when the session has expired, where the AWS access portal asks, in the order it shows them, for the Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a YubiKey touch (no PIN), then approval on a screen for the client whose name begins with `botocore-client-` (select its allow button)) and the backend set up once ([bootstrap README](../../bootstrap/README.md#state)), so that direnv has set the passphrase.
+
+First the read-only checks: the branch, the management account's sign-in, the variables direnv sets, and the variables file:
+
+```bash
+git branch --show-current
+aws sts get-caller-identity --profile rl-mgmt-admin --query Arn --output text
+env | grep -E '^(TF_VAR_state_passphrase|TF_CLI_ARGS_init)=' | cut -d= -f1
+ls org.tfvars
+```
+
+Expected: the branch being applied; an ARN with `AWSReservedSSO_admin_`; `TF_VAR_state_passphrase` and `TF_CLI_ARGS_init` (names only, never values); and `org.tfvars`. If the sign-in fails, sign in as above; if a variable is missing, direnv has not loaded the folder's `.envrc` (it loads when the prompt returns in this folder, once `direnv allow .` was given); if `org.tfvars` is missing, copy it from `org.tfvars.example` and fill it in. Change nothing until all four hold.
+
+Then:
 
 ```bash
 export AWS_PROFILE=rl-mgmt-admin
@@ -33,7 +46,7 @@ tofu show -json org.tfplan > /dev/shm/org-plan.json
 python3 ../../tools/check_plan.py /dev/shm/org-plan.json; rm -f /dev/shm/org-plan.json
 ```
 
-The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`).
+Expected: `tofu init` ends `OpenTofu has been successfully initialized!`, and the plan ends with its `Plan:` line (or `No changes.`). The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`).
 
 Read the plan, then apply that saved plan, which is encrypted like the state:
 
@@ -41,6 +54,8 @@ Read the plan, then apply that saved plan, which is encrypted like the state:
 tofu apply org.tfplan
 rm org.tfplan
 ```
+
+Expected: `Apply complete! Resources: <n> added, <n> changed, <n> destroyed.`, with the numbers of the plan's `Plan:` line. A saved plan is applied without a further question.
 
 Finish by locking Bitwarden and clearing the passphrase from the shell:
 

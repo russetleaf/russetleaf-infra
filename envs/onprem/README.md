@@ -39,12 +39,20 @@ nmcli connection up rl-onprem-vpn
 for n in 11 12 13; do talosctl get securitystate --insecure --nodes 10.10.0.$n; done
 ```
 
-Each node answers with `SECUREBOOT` `true`. Then unlock the Bitwarden CLI for the project's account, on its own, since it asks for the master password:
+Each node answers with `SECUREBOOT` `true`. Then point the Bitwarden CLI at the project's account and check whether this terminal already has an unlocked session (`bw unlock` sets `BW_SESSION`, which lasts in the terminal until Bitwarden is locked or the terminal closes):
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+[ "$(bw status | jq -r .status)" = unlocked ] && echo "Bitwarden unlocked" || echo "Bitwarden LOCKED"
+```
+
+Expected: `Bitwarden unlocked`, or `Bitwarden LOCKED`. Only when it prints `Bitwarden LOCKED`, unlock it with this command on its own, since it prompts: `bw unlock` asks for the **master password of the project's Bitwarden account**, which is kept from memory only, never in Bitwarden:
+
+```bash
 export BW_SESSION="$(bw unlock --raw)"
 ```
+
+Expected: no output, and the status check above now prints `Bitwarden unlocked`.
 
 Then the Cloudflare token, the Cloudflare account's ID and the operator's address, without showing them (direnv has set the passphrase):
 
