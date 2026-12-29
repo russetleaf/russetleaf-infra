@@ -120,7 +120,7 @@ variable "private_subnet_ids" {
 }
 
 variable "client_security_group_ids" {
-  description = "The security groups allowed to reach the proxy on 3306: the EKS cluster's security group, which the pods' network interfaces use with the VPC CNI (step 1.4)."
+  description = "The security groups allowed to reach the proxy on 3306, and the instance on 3306 for the `db-setup` Job (spec decision 8): the EKS cluster's security group, which the pods' network interfaces use with the VPC CNI (step 1.4)."
   type        = list(string)
 }
 

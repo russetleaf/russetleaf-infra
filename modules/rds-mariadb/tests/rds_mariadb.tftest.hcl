@@ -238,6 +238,13 @@ run "security_groups" {
     error_message = "EKS pods to the proxy, the proxy to the instance, on 3306 only."
   }
 
+  # Spec decision 8 (B): the db-setup Job reaches the instance straight from the
+  # pods, from the same source as the proxy's rule, on 3306 only
+  assert {
+    condition     = length(aws_vpc_security_group_ingress_rule.db_from_clients) == 1 && aws_vpc_security_group_ingress_rule.db_from_clients["sg-0eks0cluster0000"].referenced_security_group_id == "sg-0eks0cluster0000" && aws_vpc_security_group_ingress_rule.db_from_clients["sg-0eks0cluster0000"].from_port == 3306 && aws_vpc_security_group_ingress_rule.db_from_clients["sg-0eks0cluster0000"].to_port == 3306 && aws_vpc_security_group_ingress_rule.db_from_clients["sg-0eks0cluster0000"].ip_protocol == "tcp"
+    error_message = "EKS pods to the instance (the db-setup Job, decision 8), on 3306 only, from the proxy's client groups."
+  }
+
   assert {
     condition     = aws_security_group.proxy.name == "rl-use1-db-proxy" && aws_security_group.db.name == "rl-use1-db"
     error_message = "Security groups take the Region site code (naming standard)."
