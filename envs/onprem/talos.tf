@@ -249,6 +249,37 @@ locals {
         }]
       }
     }),
+    # Dex's custom resources encrypted at rest like Secrets (step 4.7, decision 14:
+    # A): Dex keeps its token-signing keys and refresh tokens in the group
+    # dex.coreos.com, which etcd snapshots would otherwise hold in clear. Talos's
+    # generated KubeEtcdEncryptionConfig (v1.14 version contract) already encrypts
+    # secrets with one secretbox key named key2, from the bundle's
+    # secretbox_encryption_secret (Talos v1.14.8's generate/kubernetes.go; a v1.14
+    # bundle holds no AES-CBC secret). Talos merges a list by appending, and
+    # config is not merge:"replace", so this patch adds a second entry and leaves
+    # the generated one as it is: the same key under the same name, then identity,
+    # so objects written before the change stay readable until they are rewritten
+    # once (README). Applied in try mode first (README).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeEtcdEncryptionConfig"
+      config = {
+        resources = [{
+          resources = ["*.dex.coreos.com"]
+          providers = [
+            {
+              secretbox = {
+                keys = [{
+                  name   = "key2"
+                  secret = talos_machine_secrets.this.machine_secrets.secrets.secretbox_encryption_secret
+                }]
+              }
+            },
+            { identity = {} },
+          ]
+        }]
+      }
+    }),
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "NetworkDefaultActionConfig"
@@ -359,6 +390,18 @@ resource "talos_machine_configuration_apply" "node" {
     precondition {
       condition     = strcontains(local.machine_configs[each.key], "- ${local.pod_subnet}")
       error_message = "The rendered config's pod subnet is not local.pod_subnet, which the firewall rule for pods uses."
+    }
+    precondition {
+      # The Dex entry reuses the generated document's key under its name, key2;
+      # both are present only if Talos still generates that document with a
+      # secretbox key, and no legacy v1alpha1 field, which Talos refuses beside it.
+      condition = (
+        length(regexall("(?m)^kind: KubeEtcdEncryptionConfig$", local.machine_configs[each.key])) == 1
+        && length(regexall("(?m)^ +- name: key2$", local.machine_configs[each.key])) == 2
+        && length(regexall("(?m)^ +- '\\*\\.dex\\.coreos\\.com'$", local.machine_configs[each.key])) == 1
+        && !strcontains(local.machine_configs[each.key], "EncryptionSecret:")
+      )
+      error_message = "The rendered KubeEtcdEncryptionConfig is not one document with the generated secretbox key2 for secrets and a second entry for *.dex.coreos.com with the same key name; check how Talos generates it."
     }
   }
 }
