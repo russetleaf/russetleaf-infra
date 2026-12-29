@@ -106,7 +106,11 @@ variable "ksk_name" {
 }
 
 variable "key_administrator_arns" {
-  description = "The principals that administer the DNSSEC and RDS keys (the key custodians): administration only, never use; null for the account itself, under IAM."
+  description = "The principals that administer the DNSSEC and RDS keys (the key custodians): administration only, never use. Required, so the root module names them."
   type        = list(string)
-  default     = null
+
+  validation {
+    condition     = length(var.key_administrator_arns) > 0 && alltrue([for a in var.key_administrator_arns : can(regex("^arn:aws:iam::[0-9]{12}:", a))])
+    error_message = "key_administrator_arns must name at least one IAM principal ARN."
+  }
 }

@@ -22,6 +22,12 @@ locals {
 
   rule_count = length([for k, v in var.rules : k if v])
 
+  # The custom rules' names, rl-<scope>-<purpose> with the web ACL's own scope (spec
+  # 1.2's Approach): rl-aws-xmlrpc-block and rl-aws-wp-login-rate
+  name_prefix        = regex("^rl-[a-z0-9]+", var.name)
+  xmlrpc_rule_name   = "${local.name_prefix}-xmlrpc-block"
+  wp_login_rule_name = "${local.name_prefix}-wp-login-rate"
+
   # CloudFront web ACLs must be created in us-east-1; a REGIONAL one uses the provider's Region
   region = var.scope == "CLOUDFRONT" ? "us-east-1" : null
 }
@@ -43,7 +49,7 @@ resource "aws_wafv2_web_acl" "this" {
   dynamic "rule" {
     for_each = var.rules.block_xmlrpc ? ["block_xmlrpc"] : []
     content {
-      name     = "block-xmlrpc"
+      name     = local.xmlrpc_rule_name
       priority = 0
 
       action {
@@ -77,7 +83,7 @@ resource "aws_wafv2_web_acl" "this" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "${var.name}-block-xmlrpc"
+        metric_name                = local.xmlrpc_rule_name
         sampled_requests_enabled   = true
       }
     }
@@ -88,7 +94,7 @@ resource "aws_wafv2_web_acl" "this" {
   dynamic "rule" {
     for_each = var.rules.login_rate_limit ? ["login_rate_limit"] : []
     content {
-      name     = "login-rate-limit"
+      name     = local.wp_login_rule_name
       priority = 10
 
       action {
@@ -130,7 +136,7 @@ resource "aws_wafv2_web_acl" "this" {
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = "${var.name}-login-rate-limit"
+        metric_name                = local.wp_login_rule_name
         sampled_requests_enabled   = true
       }
     }

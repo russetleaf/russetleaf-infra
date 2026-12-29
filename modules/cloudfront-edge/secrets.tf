@@ -12,7 +12,7 @@ resource "random_password" "origin_verify" {
 resource "aws_secretsmanager_secret" "origin_verify" {
   # checkov:skip=CKV_AWS_149:Encrypted with KMS (ADR 1050) by the AWS managed key aws/secretsmanager, as envs/onprem's entries; reads are limited by IAM
   # checkov:skip=CKV2_AWS_57:Rotated by replacing random_password and applying envs/aws-edge then envs/aws, since CloudFront and the ALB rule must change together, which a rotation Lambda cannot do
-  name        = "rl/${var.scope}/cloudfront/origin-verify"
+  name        = "rl/${var.scope}/edge/origin-verify"
   description = "The ${local.origin_verify_header} header value CloudFront sends to the ALB origin"
 
   lifecycle {

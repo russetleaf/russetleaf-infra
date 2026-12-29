@@ -68,9 +68,10 @@ mock_provider "cloudflare" {}
 mock_provider "random" {}
 
 variables {
-  cloudflare_zone_id = "0123456789abcdef0123456789abcdef"
-  web_acl_arn        = "arn:aws:wafv2:us-east-1:111111111111:global/webacl/rl-aws-edge/00000000-0000-0000-0000-000000000000"
-  ksk_name           = "rl_aws_ksk"
+  cloudflare_zone_id     = "0123456789abcdef0123456789abcdef"
+  web_acl_arn            = "arn:aws:wafv2:us-east-1:111111111111:global/webacl/rl-aws-edge/00000000-0000-0000-0000-000000000000"
+  ksk_name               = "rl_aws_ksk"
+  key_administrator_arns = ["arn:aws:iam::111111111111:role/rl-aws-key-custodian"]
   media_bucket = {
     name                 = "rl-aws-media-abcd1234"
     arn                  = "arn:aws:s3:::rl-aws-media-abcd1234"
@@ -234,7 +235,7 @@ run "secret_ses_and_rds_key" {
   command = plan
 
   assert {
-    condition     = aws_secretsmanager_secret.origin_verify.name == "rl/aws/cloudfront/origin-verify"
+    condition     = aws_secretsmanager_secret.origin_verify.name == "rl/aws/edge/origin-verify"
     error_message = "The origin secret's name must follow the naming standard."
   }
 

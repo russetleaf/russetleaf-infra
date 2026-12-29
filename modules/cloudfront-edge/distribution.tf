@@ -38,7 +38,7 @@ resource "aws_cloudfront_origin_access_control" "this" {
 }
 
 resource "aws_cloudfront_distribution" "this" {
-  # checkov:skip=CKV_AWS_86:The flat-rate Free plan has no CloudFront access logs (ADR 3009); the ALB's logs and WAF logs cover demos
+  # checkov:skip=CKV_AWS_86:ADR 3009 puts the distribution on the flat-rate Free plan, which has no CloudFront access logs ("No WAF or CloudFront access logs at the edge"); the ALB's logs and WAF logs cover demos
   # checkov:skip=CKV_AWS_310:One origin by design: when it fails, the 502, 503 and 504 error responses serve the offline page from S3 instead of an origin group
   # checkov:skip=CKV_AWS_374:The site is public worldwide; no geographic restriction
   # checkov:skip=CKV_AWS_305:No default root object: WordPress serves the root path itself

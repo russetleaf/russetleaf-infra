@@ -29,7 +29,7 @@ run "edge_five_rules" {
 
   assert {
     condition = toset([for r in aws_wafv2_web_acl.this.rule : r.name]) == toset([
-      "block-xmlrpc", "login-rate-limit", "AWSManagedRulesAmazonIpReputationList",
+      "rl-aws-xmlrpc-block", "rl-aws-wp-login-rate", "AWSManagedRulesAmazonIpReputationList",
       "AWSManagedRulesKnownBadInputsRuleSet", "AWSManagedRulesCommonRuleSet",
     ])
     error_message = "The edge rules must be the core rule set, known bad inputs, IP reputation, the login rate limit and the xmlrpc block."
@@ -62,7 +62,7 @@ run "login_rate_rule" {
   assert {
     condition = one([
       for r in aws_wafv2_web_acl.this.rule : r.statement[0].rate_based_statement[0].scope_down_statement[0].byte_match_statement[0].search_string
-      if r.name == "login-rate-limit"
+      if r.name == "rl-aws-wp-login-rate"
     ]) == "/wp-login.php"
     error_message = "The rate-based rule must be scoped down to /wp-login.php."
   }
@@ -70,7 +70,7 @@ run "login_rate_rule" {
   assert {
     condition = one([
       for r in aws_wafv2_web_acl.this.rule : r.statement[0].rate_based_statement[0].limit
-      if r.name == "login-rate-limit"
+      if r.name == "rl-aws-wp-login-rate"
     ]) == 100
     error_message = "The login rate limit must default to 100 requests per window."
   }
@@ -98,7 +98,7 @@ run "load_test_count_mode" {
   }
 
   assert {
-    condition     = one([for r in aws_wafv2_web_acl.this.rule : length(r.action[0].count) if r.name == "login-rate-limit"]) == 1
+    condition     = one([for r in aws_wafv2_web_acl.this.rule : length(r.action[0].count) if r.name == "rl-aws-wp-login-rate"]) == 1
     error_message = "A custom rule in count_rules must count instead of blocking."
   }
 

@@ -10,7 +10,7 @@ data "aws_region" "current" {}
 locals {
   account_id = data.aws_caller_identity.current.account_id
 
-  key_administrators = coalesce(var.key_administrator_arns, ["arn:aws:iam::${local.account_id}:root"])
+  key_administrators = var.key_administrator_arns
 
   # Administration only: no Encrypt, Decrypt, ReEncrypt, GenerateDataKey, Sign or
   # CreateGrant, so the custodians cannot use either key (ADR 1043), as envs/onprem's
@@ -70,7 +70,10 @@ resource "cloudflare_dns_record" "delegation" {
 # which it uses through the dnssec-route53.amazonaws.com principal with the statements
 # of Route 53's "customer managed key permissions required for DNSSEC signing",
 # limited to this zone and account (aws:SourceAccount, aws:SourceArn) against the
-# confused deputy problem
+# confused deputy problem.
+# PENDING the operator: this policy builds option A of spec 1.2's decision 1 (the
+# DNSSEC key's protection and key policy), which is not answered yet; it changes with
+# the answer before envs/aws-edge uses the module
 data "aws_iam_policy_document" "dnssec_key" {
   # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
   # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
@@ -141,7 +144,9 @@ resource "aws_kms_key" "dnssec" {
   policy                   = data.aws_iam_policy_document.dnssec_key.json
 
   # Deleting the key while the DS record is published would make the zone fail
-  # validation for every validating resolver
+  # validation for every validating resolver.
+  # PENDING the operator: prevent_destroy here is option A of spec 1.2's decision 1,
+  # not answered yet; option B removes it
   lifecycle {
     prevent_destroy = true
   }
