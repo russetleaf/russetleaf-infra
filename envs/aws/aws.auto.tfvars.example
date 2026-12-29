@@ -36,7 +36,7 @@ security_alarm_topic_arns = ["arn:aws:sns:us-east-1:000000000000:rl-aws-security
 # (and the same with --addon-name aws-ebs-csi-driver)
 eks_addon_versions = {
   pod_identity_agent = "v0.0.0-eksbuild.1"
-  ebs_csi_driver     = "v0.0.0-eksbuild.1"
+  ebs_csi_driver     = "v1.58.0-eksbuild.1" # v1.58.0 or later (step 1.4 decision 7)
 }
 
 # The permission-set roles in russetleaf-aws (ADR 1033):

@@ -28,8 +28,6 @@
 #   (GuardDutyProtectionPlans), nothing in this root;
 # - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
 #   via-eks (B), for the CI apply role;
-# - decision 7 (the EBS CSI driver's managed policy): modules/eks-cluster's
-#   ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A);
 # - decision 8 (keys for the audit log's Firehose stream and log group):
 #   modules/eks-cluster's audit_log_encryption, aws-managed (A);
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);

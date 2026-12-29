@@ -98,7 +98,7 @@ variables {
   security_alarm_topic_arns = ["arn:aws:sns:us-east-1:888888888888:rl-aws-security"]
   eks_addon_versions = {
     pod_identity_agent = "v1.3.10-eksbuild.1"
-    ebs_csi_driver     = "v1.55.0-eksbuild.1"
+    ebs_csi_driver     = "v1.58.0-eksbuild.1"
   }
   eks_view_principal_arns          = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-view_0123456789abcdef"]
   eks_edit_principal_arns          = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-edit_0123456789abcdef"]
