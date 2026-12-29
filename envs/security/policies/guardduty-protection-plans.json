@@ -24,7 +24,7 @@
         },
         "rds_login_events": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "lambda_network_logs": {
@@ -83,7 +83,7 @@
         },
         "rds_login_events": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "lambda_network_logs": {
