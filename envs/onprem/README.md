@@ -378,3 +378,47 @@ talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 netstat -l -t | grep 
 ```
 
 Expected: for each node, `127.0.0.1:2381`, `127.0.0.1:10257` and `127.0.0.1:10259` in `LISTEN`, and no other address on those ports. A node rebooted a minute earlier may not list 10257 and 10259 yet, until its controller manager and scheduler have started; run the line again. Prometheus's targets confirm the metrics once the agents run (step 4.4's acceptance tests).
+
+## Talos's service logs
+
+Talos sends its own services' logs (machined, the kubelet, etcd and the others) as JSON lines to `tcp://127.0.0.1:5170/` on each node, a `machine.logging` destination in `talos.tf` (step 4.6, [spec](https://docs.russetleaf.dev/specs/phase-1/4.6-logging/), decision 7), where Alloy, in `russetleaf-gitops`'s `platform/logging-host`, listens on the host port 5170 and sends them to Loki's `apps` tenant with the label `job=talos`, with the service as `app`. A machine config change can still fail on a node, so the change is tried first in Talos's try mode, which rolls back on its own unless the config is applied again, then applied with OpenTofu.
+
+**Read-only check first.** With the WireGuard tunnel up and the operator's talosconfig and kubeconfig, check that the cluster is healthy, that Alloy runs on every node (it must listen before Talos sends to it), and that no node has a logging destination yet, counting the lines and never printing the config:
+
+```bash
+kubectl get nodes
+kubectl -n logging-host get pods -o wide
+for ip in 10.10.0.11 10.10.0.12 10.10.0.13; do
+  printf '%s ' "${ip}"
+  talosctl -n "${ip}" -e "${ip}" get machineconfig v1alpha1 -o yaml | grep -c 'endpoint: tcp://127.0.0.1:5170/'
+done
+```
+
+Expected: three nodes `Ready`; one Alloy pod `Running` on each of `rl-onprem-cp01`, `rl-onprem-cp02` and `rl-onprem-cp03`; and `0` for each node. A node already at `1` has the destination; any other result, or Alloy missing on a node: stop and report it. Then run Part 1 without its maintenance-mode check, and Part 4, and read the saved plan before the try starts its ten minutes: it changes only the three machine configs.
+
+**Try mode.** The patch holds the same destination as `talos.tf`, and no secret:
+
+```bash
+cat > /dev/shm/talos-logging-patch.yaml <<'PATCH'
+machine:
+  logging:
+    destinations:
+      - endpoint: tcp://127.0.0.1:5170/
+        format: json_lines
+PATCH
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 patch machineconfig --mode=try --timeout=10m --patch @/dev/shm/talos-logging-patch.yaml
+rm /dev/shm/talos-logging-patch.yaml
+```
+
+Within the ten minutes, check the nodes, etcd and the destination:
+
+```bash
+kubectl get nodes
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 etcd status
+for ip in 10.10.0.11 10.10.0.12 10.10.0.13; do
+  printf '%s ' "${ip}"
+  talosctl -n "${ip}" -e "${ip}" get machineconfig v1alpha1 -o yaml | grep -c 'endpoint: tcp://127.0.0.1:5170/'
+done
+```
+
+Expected: three nodes `Ready`; three etcd members with one leader and no errors; and `1` for each node. Then, in Grafana (`https://monitoring.russetleaf.dev`), **Explore** with the main organization's Loki data source (the `apps` tenant), the query ``{job=`talos`}`` (LogQL accepts a string in backticks) over the last 5 minutes returns lines from each of the three nodes (the `node` field in each line's structured metadata), with `app` values such as `machined` and `kubelet`. Anything else: let the try mode roll back, and delete the saved plan. Otherwise run Part 5 within the ten minutes, applying the saved plan, which makes the configuration permanent, and run the count again. Expected: `1` for each node.
