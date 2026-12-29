@@ -118,3 +118,50 @@ resource "aws_securityhub_automation_rule" "iam_28_member_accounts" {
     }
   }
 }
+
+# CloudFront.4, CloudFront.5 and CloudFront.17 suppressed for the on-premises media
+# distribution only (Phase 1 step 5.2 spec, decision 7A): on CloudFront's flat-rate Free
+# plan, serving public images, it has no origin failover (a Premium-plan feature the
+# site's availability target does not need), no standard logging (the bucket's S3
+# server access logs record every cache miss) and no signed URLs (the content is public
+# by design). The controls stay on for every other distribution, Phase 3's included.
+# CloudFront is global, and global resources' controls run only in us-east-1 (the
+# policy above), so one rule in us-east-1 covers it. The distribution's ID is known only
+# after envs/onprem's apply creates it (its output media_distribution_id), so the rule
+# is created once var.onprem_media_distribution_id is set.
+resource "aws_securityhub_automation_rule" "cloudfront_media" {
+  count    = var.onprem_media_distribution_id == null ? 0 : 1
+  provider = aws.security
+
+  rule_name   = "rl-org-suppress-cloudfront-media"
+  description = "CloudFront.4, .5 and .17 are suppressed for the on-premises media distribution on the Free plan (step 5.2, decision 7A)"
+  rule_order  = 3
+  rule_status = "ENABLED"
+
+  criteria {
+    dynamic "compliance_security_control_id" {
+      for_each = ["CloudFront.4", "CloudFront.5", "CloudFront.17"]
+      content {
+        comparison = "EQUALS"
+        value      = compliance_security_control_id.value
+      }
+    }
+    resource_id {
+      comparison = "EQUALS"
+      value      = "arn:aws:cloudfront::${var.account_ids["onprem"]}:distribution/${var.onprem_media_distribution_id}"
+    }
+  }
+
+  actions {
+    type = "FINDING_FIELDS_UPDATE"
+    finding_fields_update {
+      note {
+        text       = "Suppressed by decision 7A of the step 5.2 spec: the media distribution is on the CloudFront Free plan and serves public images, so it has no origin failover (CloudFront.4), no standard logging, which the bucket's server access logs replace (CloudFront.5), and no signed URLs (CloudFront.17)."
+        updated_by = "envs/security"
+      }
+      workflow {
+        status = "SUPPRESSED"
+      }
+    }
+  }
+}

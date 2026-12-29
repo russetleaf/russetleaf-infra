@@ -214,6 +214,17 @@ locals {
         ]
       }
     }),
+    # User namespaces (hostUsers: false) for the WordPress pods (step 5.2 spec, decision
+    # 4A): Kubernetes enables UserNamespacesSupport by default, and Talos needs only the
+    # kernel's limit raised, with the SysctlConfig document of Talos 1.14 and later
+    # (Sidero Labs' user namespaces guide, which uses 11255). Tried by hand with
+    # talosctl in try mode before OpenTofu applies it, since the Talos provider has no
+    # try mode.
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "SysctlConfig"
+      params     = { "user.max_user_namespaces" = "11255" }
+    }),
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "NetworkDefaultActionConfig"
