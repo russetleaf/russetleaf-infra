@@ -69,7 +69,7 @@ variables {
 
   addon_versions = {
     pod_identity_agent = "v1.3.10-eksbuild.1"
-    ebs_csi_driver     = "v1.55.0-eksbuild.1"
+    ebs_csi_driver     = "v1.58.0-eksbuild.1"
   }
   cluster_admin_principal_arns = ["arn:aws:iam::111111111111:role/rl-aws-github-demo-apply"]
   view_principal_arns          = ["arn:aws:iam::111111111111:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_view"]
@@ -331,37 +331,53 @@ run "pod_identity_trust_session_tags" {
   }
 }
 
-# Step 1.4 decision 7, pending: the default is the recommendation, A
-run "ebs_csi_policy_v2_by_default" {
+# Step 1.4 decision 7, decided 2026-12-29: C. The EBS CSI driver gets the cluster-scoped
+# policy, and neither of the broader ones, with no input to choose another; the add-on
+# is at v1.58.0 or later and tags its volumes with the cluster's name
+run "ebs_csi_cluster_scoped_policy" {
   command = plan
 
   assert {
-    condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, pending; recommendation A)."
-  }
-}
-
-run "ebs_csi_policy_v1" {
-  command = plan
-
-  variables {
-    ebs_csi_driver_policy = "AmazonEBSCSIDriverPolicy"
+    condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverEKSClusterScopedPolicy"
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverEKSClusterScopedPolicy (step 1.4 decision 7, decided C)."
   }
 
   assert {
-    condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
-    error_message = "Option B attaches AmazonEBSCSIDriverPolicy."
+    condition = length([for k, a in aws_iam_role_policy_attachment.addon : k if contains([
+      "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2",
+      "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy",
+    ], a.policy_arn)]) == 0
+    error_message = "Neither AmazonEBSCSIDriverPolicy nor AmazonEBSCSIDriverPolicyV2 is attached: keeping the old policy would keep its broader permissions (step 1.4 decision 7, decided C)."
+  }
+
+  assert {
+    condition     = jsondecode(aws_eks_addon.after_cilium["aws-ebs-csi-driver"].configuration_values).controller.k8sTagClusterId == "rl-use1"
+    error_message = "The EBS CSI add-on sets controller.k8sTagClusterId to rl-use1 (step 1.4 decision 7, decided C)."
   }
 }
 
-run "refuses_unknown_ebs_csi_policy" {
+run "refuses_ebs_csi_driver_before_v1_58" {
   command = plan
 
   variables {
-    ebs_csi_driver_policy = "AdministratorAccess"
+    addon_versions = {
+      pod_identity_agent = "v1.3.10-eksbuild.1"
+      ebs_csi_driver     = "v1.57.1-eksbuild.1"
+    }
   }
 
-  expect_failures = [var.ebs_csi_driver_policy]
+  expect_failures = [var.addon_versions]
+}
+
+run "accepts_ebs_csi_driver_v2" {
+  command = plan
+
+  variables {
+    addon_versions = {
+      pod_identity_agent = "v1.3.10-eksbuild.1"
+      ebs_csi_driver     = "v2.0.0-eksbuild.1"
+    }
+  }
 }
 
 # Step 1.4 decision 8, pending: the default is the recommendation, A; B is not built
