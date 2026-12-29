@@ -1,7 +1,13 @@
 # The GitHub OIDC provider and CI roles in every member account CI reaches (Phase 1
-# step 2.1 spec): plan, apply and audit in the four accounts CI deploys to, the
-# audit role alone in russetleaf-backup and russetleaf-policy-test, nothing in the
-# management account (decision 2).
+# step 2.1 spec): the OIDC provider and the audit role in each, nothing in the
+# management account (decision 2). Plan and apply roles only where a workflow uses
+# them: russetleaf-shared-services, for envs/github (step 2.4 spec, decision 1).
+# russetleaf-onprem, Security Tooling and Log Archive had them from step 2.1, unused,
+# and they were removed (project review 2026-12-27), since every same-repo pull
+# request could assume such a plan role and decrypt its account's state. They
+# return, with their entry in state_keys below, in the change that gives a workflow
+# their root module: improvement I1-29 for envs/security (Security Tooling and Log
+# Archive); none is planned for envs/onprem.
 
 locals {
   # The GitHub organization's and russetleaf-infra's IDs, and the repository's OIDC
@@ -12,13 +18,13 @@ locals {
   github_repo_id = "1477102231"
   sub_prefix     = "repo:russetleaf@${local.github_org_id}/russetleaf-infra@${local.github_repo_id}"
 
-  # Each account's state keys, for its plan and apply roles. envs/security is one
-  # root module across Security Tooling and Log Archive (step 2.1b).
+  # The state keys of each account with plan and apply roles; every policy that
+  # grants state or the passphrase is built from this map. An account added back
+  # (I1-29) gets its keys here and plan_and_apply = true in its module: envs/security
+  # is one root module across Security Tooling and Log Archive (step 2.1b), so both
+  # would get ["envs/security/terraform.tfstate"].
   state_keys = {
-    shared   = ["envs/shared/terraform.tfstate", "envs/github/terraform.tfstate"]
-    onprem   = ["envs/onprem/terraform.tfstate"]
-    security = ["envs/security/terraform.tfstate"]
-    logs     = ["envs/security/terraform.tfstate"]
+    shared = ["envs/shared/terraform.tfstate", "envs/github/terraform.tfstate"]
   }
 
   # Prowler's prowler-additions-policy.json at prowler-cloud/prowler commit
@@ -51,7 +57,7 @@ module "roles_onprem" {
   providers = { aws = aws.onprem }
 
   account_code           = "onprem"
-  plan_and_apply         = true
+  plan_and_apply         = false # no workflow uses them (top of this file)
   sub_prefix             = local.role_inputs.sub_prefix
   github_org_id          = local.role_inputs.github_org_id
   github_repo_id         = local.role_inputs.github_repo_id
@@ -63,7 +69,7 @@ module "roles_security" {
   providers = { aws = aws.security }
 
   account_code           = "security"
-  plan_and_apply         = true
+  plan_and_apply         = false # until I1-29 (top of this file)
   sub_prefix             = local.role_inputs.sub_prefix
   github_org_id          = local.role_inputs.github_org_id
   github_repo_id         = local.role_inputs.github_repo_id
@@ -75,7 +81,7 @@ module "roles_logs" {
   providers = { aws = aws.logs }
 
   account_code           = "logs"
-  plan_and_apply         = true
+  plan_and_apply         = false # until I1-29 (top of this file)
   sub_prefix             = local.role_inputs.sub_prefix
   github_org_id          = local.role_inputs.github_org_id
   github_repo_id         = local.role_inputs.github_repo_id

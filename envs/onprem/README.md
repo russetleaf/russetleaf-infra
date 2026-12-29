@@ -12,10 +12,10 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
-- `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
+- `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
-- `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy, and the access keys of the jobs that use theirs.
+- `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy (the backup, restore and staging users limited to the backup bucket's `mariadb/` prefix), and the access keys of the jobs that use theirs.
 - `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
@@ -173,7 +173,7 @@ tofu show -json onprem.tfplan > /dev/shm/onprem-plan.json
 AWS_PROFILE=rl-onprem-admin python3 ../../tools/check_plan.py /dev/shm/onprem-plan.json; rm -f /dev/shm/onprem-plan.json
 ```
 
-The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-onprem-admin` on the command).
+The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`). Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-onprem-admin` on the command).
 
 The plan creates one `talos_machine_configuration_apply` per node, the bootstrap, the kubeconfig and the two credential files, and never replaces `talos_machine_secrets`.
 
@@ -281,6 +281,10 @@ dig +short TXT russetleaf.dev @1.1.1.1 | grep -c spf1
 ```
 
 Expected: `10 smtp.google.com.`, then `1`.
+
+### Access checked by cloudflared
+
+Each admin hostname's route sets the origin parameter `access` (`required`, the team name `russetleaf`, and that hostname's Access application's audience tag, read from the application), so cloudflared refuses with 403 a request through the tunnel that carries no valid `Cf-Access-Jwt-Assertion` for that application: "Requires `cloudflared` to validate the Cloudflare Access JWT prior to proxying traffic to your origin" ([origin parameters](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/cloudflared-parameters/origin-parameters/)). It checks only what comes through the tunnel; a pod, a host on the server network or a WireGuard client that reaches the gateway's Service or NodePort directly is not checked until step 6.3's network policies admit ingress to the gateway from cloudflared only. cloudflared fetches the keys it checks with from `russetleaf.cloudflareaccess.com` on port 443, which step 6.3's egress policy for cloudflared must allow ([tunnel with firewall](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)).
 
 ### The tunnel token in the cluster
 

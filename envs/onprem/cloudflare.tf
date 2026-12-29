@@ -16,6 +16,10 @@ locals {
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
   # in the Gateway's namespace), and its HTTP listener's port. TLS ends at Cloudflare.
   gateway_service = "http://cilium-gateway-ingress-public.ingress.svc.cluster.local:80"
+
+  # The Zero Trust team name (naming standard: the account's name); the team domain,
+  # Access's sign-in page, is <team name>.cloudflareaccess.com
+  access_team_name = "russetleaf"
 }
 
 # The Zero Trust organization was created in the dashboard (Cloudflare Zero Trust
@@ -31,7 +35,7 @@ import {
 resource "cloudflare_zero_trust_organization" "this" {
   account_id  = var.cloudflare_account_id
   name        = "russetleaf"
-  auth_domain = "russetleaf.cloudflareaccess.com"
+  auth_domain = "${local.access_team_name}.cloudflareaccess.com"
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared" "this" {
@@ -50,11 +54,31 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.this.id
   source     = "cloudflare"
 
+  # Each admin hostname's route also has cloudflared check the Access token
+  # (Cf-Access-Jwt-Assertion) against that hostname's Access application before it
+  # proxies the request, refusing it with 403 otherwise: "Requires cloudflared to
+  # validate the Cloudflare Access JWT prior to proxying traffic to your origin"
+  # (Cloudflare, origin parameters, access). cloudflared fetches the signing keys from
+  # https://<team name>.cloudflareaccess.com, so it needs egress there on 443 (step 6.3).
+  # It covers only requests through the tunnel: a pod, a host on the server network or
+  # a WireGuard client that reaches the gateway's Service or NodePort directly is not
+  # checked until step 6.3 admits ingress to the gateway from cloudflared only.
   config = {
     ingress = concat(
-      [for host in concat(local.site_hostnames, local.admin_hostnames) : {
+      [for host in local.site_hostnames : {
         hostname = host
         service  = local.gateway_service
+      }],
+      [for host in local.admin_hostnames : {
+        hostname = host
+        service  = local.gateway_service
+        origin_request = {
+          access = {
+            required  = true
+            team_name = local.access_team_name
+            aud_tag   = [cloudflare_zero_trust_access_application.admin[host].aud]
+          }
+        }
       }],
       # Anything else that reaches the tunnel is refused.
       [{ service = "http_status:404" }],

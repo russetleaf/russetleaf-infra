@@ -67,7 +67,7 @@ resource "aws_kms_key" "state" {
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.state_key.json
 
-  depends_on = [module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs]
+  depends_on = [module.roles_shared]
 
   lifecycle {
     prevent_destroy = true
@@ -254,6 +254,6 @@ resource "aws_s3_bucket_policy" "state" {
 
   depends_on = [
     aws_s3_bucket_public_access_block.state,
-    module.roles_shared, module.roles_onprem, module.roles_security, module.roles_logs,
+    module.roles_shared,
   ]
 }

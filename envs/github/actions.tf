@@ -5,8 +5,8 @@
 # added here in the change that first uses it.
 
 locals {
-  # The operator's GitHub user ID, public on GitHub's API, the apply environment's
-  # required reviewer
+  # The operator's GitHub user ID, public on GitHub's API, the apply and plan
+  # environments' required reviewer
   operator_github_id = 64995077
 
   allowed_actions = [

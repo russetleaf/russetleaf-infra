@@ -17,3 +17,14 @@ variable "github_app" {
   # different value ("Mismatch between input and plan variable value", 2026-12-25)
   ephemeral = true
 }
+
+variable "agent_push_app_id" {
+  description = "The App ID of the GitHub App russetleaf-agent-push (the agent push credential spec in russetleaf-docs, decision 1), shown under App ID on the App's settings page once the operator creates it; not a secret. CI sets it from the repository's Actions variable AGENT_PUSH_APP_ID. No default: no plan of envs/github runs until the App exists and the variable is set."
+  type        = number
+  nullable    = false
+
+  validation {
+    condition     = var.agent_push_app_id > 0
+    error_message = "agent_push_app_id must be the App's numeric App ID."
+  }
+}

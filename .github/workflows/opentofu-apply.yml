@@ -106,6 +106,8 @@ jobs:
     env:
       AWS_REGION: us-east-1
       ROOT: envs/github
+      # The App ID of russetleaf-agent-push (not a secret), from the Actions variable
+      TF_VAR_agent_push_app_id: ${{ vars.AGENT_PUSH_APP_ID }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
