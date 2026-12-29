@@ -23,6 +23,11 @@ output "env_apply_role_names" {
   value       = { for k, r in aws_iam_role.env_apply : k => r.name }
 }
 
+output "env_apply_subjects" {
+  description = "Each environment apply role's trusted subject (sub) and repository ID, by environment."
+  value       = local.env_subjects
+}
+
 output "audit_role_arn" {
   description = "The audit role's ARN."
   value       = aws_iam_role.audit.arn

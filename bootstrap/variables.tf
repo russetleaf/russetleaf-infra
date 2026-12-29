@@ -19,3 +19,13 @@ variable "account_ids" {
     error_message = "account_ids needs a 12-digit ID for each of shared, onprem, security, logs, backup, policytest and aws."
   }
 }
+
+variable "demo_apply_subject" {
+  description = "Pending the Phase 3 step 1.1 spec's decision 3 (which runners the demo workflows use): the repository whose jobs may assume rl-aws-github-demo-apply, as its OIDC subject prefix (repo:<owner>@<owner ID>/<repo>@<repo ID>), its repository ID and its GitHub environment. Null, the default, keeps russetleaf-infra's apply environment, as built (options B and C); option A sets the private repository's. Repository IDs are not secrets."
+  type = object({
+    sub_prefix    = string
+    repository_id = string
+    environment   = optional(string, "apply")
+  })
+  default = null
+}

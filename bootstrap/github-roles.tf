@@ -139,7 +139,9 @@ module "roles_aws" {
   plan_and_apply = false # per environment instead (top of this file)
   environments = {
     # envs/aws is applied only by the demo workflows (ADR 3006; plan step 1.9)
-    demo = { apply_workflows = ["demo-up", "demo-down"] }
+    # The trust subject is var.demo_apply_subject: pending the step 1.1 spec's
+    # decision 3 (which runners the demo workflows use)
+    demo = { apply_workflows = ["demo-up", "demo-down"], subject = var.demo_apply_subject }
   }
   sub_prefix             = local.role_inputs.sub_prefix
   github_org_id          = local.role_inputs.github_org_id

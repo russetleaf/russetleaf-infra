@@ -31,6 +31,12 @@ locals {
   sub_main  = "${var.sub_prefix}:ref:refs/heads/main"
   sub_apply = "${var.sub_prefix}:environment:apply"
 
+  # Each environment apply role's subject: the module's repository's apply environment,
+  # or the subject input's repository (step 1.1 spec, decision 3, pending)
+  env_subjects = { for k, env in var.environments : k => (env.subject == null ?
+    { sub = local.sub_apply, repository_id = var.github_repo_id } :
+    { sub = "${env.subject.sub_prefix}:environment:${env.subject.environment}", repository_id = env.subject.repository_id }
+  ) }
 }
 
 data "aws_caller_identity" "this" {}
@@ -136,6 +142,8 @@ data "aws_iam_policy_document" "trust_env_apply" {
   # environment's named workflows (for the demo stack, demo-up and demo-down), so no
   # other workflow, a merge's apply included, can apply that root module. The
   # workflow claim is the workflow's name, as in the drift and Prowler statements.
+  # The sub and the repository ID are the environment's subject (env_subjects above),
+  # an input while the step 1.1 spec's decision 3 is pending.
   statement {
     sid     = "ApplyEnvironmentWorkflows"
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -147,9 +155,10 @@ data "aws_iam_policy_document" "trust_env_apply" {
       for_each = merge(
         { for k, v in local.common : k => [v] },
         {
-          "${local.token}:sub"      = [local.sub_apply]
-          "${local.token}:ref"      = ["refs/heads/main"]
-          "${local.token}:workflow" = each.value.apply_workflows
+          "${local.token}:repository_id" = [local.env_subjects[each.key].repository_id]
+          "${local.token}:sub"           = [local.env_subjects[each.key].sub]
+          "${local.token}:ref"           = ["refs/heads/main"]
+          "${local.token}:workflow"      = each.value.apply_workflows
         },
       )
       content {

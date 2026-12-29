@@ -331,6 +331,34 @@ run "demo_apply_role" {
   }
 }
 
+# The demo role's trust subject is the root's input demo_apply_subject (Phase 3 step
+# 1.1 spec, decision 3, pending): unset, russetleaf-infra's apply environment, as
+# built; set, the private repository's, for option A
+run "demo_apply_subject_default" {
+  command = plan
+
+  assert {
+    condition     = module.roles_aws.env_apply_subjects["demo"] == { sub = "repo:russetleaf@356014208/russetleaf-infra@1477102231:environment:apply", repository_id = "1477102231" }
+    error_message = "Without demo_apply_subject, the role trusts russetleaf-infra's apply environment."
+  }
+}
+
+run "demo_apply_subject_set" {
+  command = plan
+
+  variables {
+    demo_apply_subject = {
+      sub_prefix    = "repo:russetleaf@356014208/russetleaf-runner-jobs@9"
+      repository_id = "9"
+    }
+  }
+
+  assert {
+    condition     = module.roles_aws.env_apply_subjects["demo"] == { sub = "repo:russetleaf@356014208/russetleaf-runner-jobs@9:environment:apply", repository_id = "9" }
+    error_message = "demo_apply_subject sets the demo role's sub and repository ID."
+  }
+}
+
 run "demo_state_access" {
   command = plan
 

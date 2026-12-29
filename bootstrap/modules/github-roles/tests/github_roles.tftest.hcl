@@ -125,6 +125,69 @@ run "environment_needs_workflows" {
   expect_failures = [var.environments]
 }
 
+# The trust subject is an input (Phase 3 step 1.1 spec, decision 3, pending: which
+# runners the demo workflows use): option A moves the workflows to a private
+# repository, so its subject prefix, repository ID and environment replace the
+# module's own in that role's trust, and nowhere else
+run "environment_apply_role_other_subject" {
+  command = plan
+
+  variables {
+    environments = {
+      demo = {
+        apply_workflows = ["demo-up", "demo-down"]
+        subject = {
+          sub_prefix    = "repo:russetleaf@1/russetleaf-runner-jobs@3"
+          repository_id = "3"
+          environment   = "demo-apply"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = anytrue([for c in data.aws_iam_policy_document.trust_env_apply["demo"].statement[0].condition :
+    c.variable == "token.actions.githubusercontent.com:sub" && toset(c.values) == toset(["repo:russetleaf@1/russetleaf-runner-jobs@3:environment:demo-apply"])])
+    error_message = "The subject input sets the sub: its repository's prefix and its environment."
+  }
+
+  assert {
+    condition = anytrue([for c in data.aws_iam_policy_document.trust_env_apply["demo"].statement[0].condition :
+    c.variable == "token.actions.githubusercontent.com:repository_id" && toset(c.values) == toset(["3"])])
+    error_message = "The subject input's repository ID replaces the module's in that role's trust."
+  }
+
+  assert {
+    condition = anytrue([for c in data.aws_iam_policy_document.trust_env_apply["demo"].statement[0].condition :
+    c.variable == "token.actions.githubusercontent.com:repository_owner_id" && toset(c.values) == toset(["1"])])
+    error_message = "The organization's ID is still checked: the subject's repository is in the same organization."
+  }
+
+  assert {
+    condition = anytrue([for c in data.aws_iam_policy_document.trust_env_apply["demo"].statement[0].condition :
+    c.variable == "token.actions.githubusercontent.com:workflow" && toset(c.values) == toset(["demo-up", "demo-down"])])
+    error_message = "The named workflows are still checked."
+  }
+}
+
+run "environment_subject_is_checked" {
+  command = plan
+
+  variables {
+    environments = {
+      demo = {
+        apply_workflows = ["demo-up"]
+        subject = {
+          sub_prefix    = "repo:russetleaf/*"
+          repository_id = "3"
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.environments]
+}
+
 run "environment_name_is_short" {
   command = plan
 
