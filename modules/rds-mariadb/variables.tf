@@ -1,13 +1,13 @@
 # The rds-mariadb module's inputs (Phase 3 step 1.6 spec). The inputs that wait for
 # the operator have no default, so no root can use the module before they are
-# answered: the names (decision 1), the proxy's authentication to the database
-# (decision 2) and GuardDuty RDS Protection (decision 3).
+# answered: the proxy's authentication to the database (decision 2) and GuardDuty
+# RDS Protection (decision 3). The names follow decision 1, answered A on
+# 2026-12-29 (project review finding 14l).
 
-# Pending the operator, decision 1 (project review finding 14l): option A gives
-# "rl-aws-wordpress", option B "rl-use1-wordpress"
 variable "name" {
-  description = "The name of the DB instance, its proxy, subnet group and parameter group. Pending the operator: step 1.6 spec decision 1 (option A, recommended, gives `rl-aws-wordpress`)."
+  description = "The name of the DB instance, its proxy, subnet group and parameter group: `rl-<site>-<purpose>`, the site scope (naming standard; step 1.6 spec decision 1, decided 2026-12-29: A)."
   type        = string
+  default     = "rl-aws-wordpress"
 
   validation {
     condition     = can(regex("^[a-z]([a-z0-9]|-[a-z0-9])*$", var.name)) && length(var.name) <= 63
@@ -15,11 +15,10 @@ variable "name" {
   }
 }
 
-# Pending the operator, decision 1: option A gives "rl-aws-wordpress-final", option C
-# "russetleaf-aws-final"
 variable "final_snapshot_prefix" {
-  description = "The final snapshots' names before their time, `<prefix>-<YYYYMMDDTHHMMSSZ>` in lower case; the restore logic finds the newest snapshot by this pattern. The time is when the instance was created (`plantimestamp()` at that apply), not when it was destroyed; one instance and one final snapshot per demo keep the names in the order taken. Pending the operator: step 1.6 spec decision 1 (option A, recommended, gives `rl-aws-wordpress-final`)."
+  description = "The final snapshots' names before their time: `<instance>-final`, so a snapshot is `<instance>-final-<yyyymmddthhmmssz>` in lower case (naming standard; step 1.6 spec decision 1, decided 2026-12-29: A); the restore logic finds the newest snapshot by this pattern. The time, in UTC, is when the instance was created (`plantimestamp()` at that apply, the demo's start), not when it was destroyed; one instance and one final snapshot per demo keep the names in the order taken."
   type        = string
+  default     = "rl-aws-wordpress-final"
 
   validation {
     condition     = can(regex("^[a-z]([a-z0-9]|-[a-z0-9])*$", var.final_snapshot_prefix)) && length(var.final_snapshot_prefix) <= 200

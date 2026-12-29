@@ -1,6 +1,7 @@
 # The rds-mariadb module's settings and restore logic, checked on a plan with a
 # mocked AWS provider, so the test needs no credentials (Phase 3 plan step 1.6).
-# The names are the step 1.6 spec's option A, which is pending the operator.
+# The names are the inputs' defaults, the step 1.6 spec's decision 1 (decided
+# 2026-12-29: A), so the tests set neither.
 
 mock_provider "aws" {
   mock_data "aws_region" {
@@ -63,8 +64,6 @@ mock_provider "aws" {
 }
 
 variables {
-  name                           = "rl-aws-wordpress"
-  final_snapshot_prefix          = "rl-aws-wordpress-final"
   proxy_auth_scheme              = "IAM_AUTH"
   guardduty_rds_login_monitoring = true
   kms_key_arn                    = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
@@ -79,6 +78,11 @@ run "instance" {
   assert {
     condition     = aws_db_instance.this.identifier == "rl-aws-wordpress" && aws_db_instance.this.engine == "mariadb" && startswith(aws_db_instance.this.engine_version, "11.4.")
     error_message = "MariaDB 11.4, named by decision 1."
+  }
+
+  assert {
+    condition     = aws_db_proxy.this.name == "rl-aws-wordpress" && aws_db_subnet_group.this.name == "rl-aws-wordpress" && aws_db_parameter_group.this.name == "rl-aws-wordpress"
+    error_message = "The proxy, the subnet group and the parameter group take the instance's name, rl-aws-<purpose> (decision 1)."
   }
 
   assert {
@@ -108,7 +112,7 @@ run "instance" {
 
   assert {
     condition     = can(regex("^rl-aws-wordpress-final-[0-9]{8}t[0-9]{6}z$", aws_db_instance.this.final_snapshot_identifier))
-    error_message = "The final snapshot is <prefix>-<YYYYMMDDTHHMMSSZ> in lower case (decision 1)."
+    error_message = "The final snapshot is <instance>-final-<yyyymmddthhmmssz> in lower case (decision 1)."
   }
 
   assert {

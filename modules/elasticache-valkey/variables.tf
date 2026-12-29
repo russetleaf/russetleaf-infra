@@ -1,10 +1,9 @@
 # The elasticache-valkey module's inputs (Phase 3 step 1.6 spec).
 
-# Pending the operator, decision 1 (project review finding 14l): option A gives
-# "rl-aws-valkey", option B "rl-use1-valkey"
 variable "name" {
-  description = "The replication group's and its subnet group's name. Pending the operator: step 1.6 spec decision 1 (option A, recommended, gives `rl-aws-valkey`)."
+  description = "The replication group's and its subnet group's name: `rl-<site>-<purpose>`, the site scope (naming standard; step 1.6 spec decision 1, decided 2026-12-29: A)."
   type        = string
+  default     = "rl-aws-valkey"
 
   validation {
     condition     = can(regex("^[a-z]([a-z0-9]|-[a-z0-9])*$", var.name)) && length(var.name) <= 40

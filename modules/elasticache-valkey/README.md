@@ -8,9 +8,10 @@ The ElastiCache Valkey object cache of aws.russetleaf.dev, built to the [step 1.
 
 No root module calls it yet. The tests (`tests/`) run with a mocked AWS provider and the real `random` provider, which needs no credentials, since a mocked value fails the token's length check.
 
+The name follows the step 1.6 spec's decision 1, decided 2026-12-29: A, as the naming standard's AWS table gives it: `name` defaults to `rl-aws-valkey`, the site scope, for the replication group and its subnet group.
+
 ## Pending the operator
 
-- **Decision 1, the names (step 1.6 spec):** `name` has no default. The tests use option A, recommended (`rl-aws-valkey`).
 - **The key at rest (cryptography):** `kms_key_arn` has no default; null uses ElastiCache's AWS-owned key. The spec sets TLS in transit and does not choose the key at rest, so the choice is brought to the operator with the root module.
 - **The token secret's key:** built with the AWS managed key `aws/secretsmanager`, as `envs/onprem`'s cluster secrets, pending the operator's answer to a brief being written.
 

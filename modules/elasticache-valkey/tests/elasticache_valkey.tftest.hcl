@@ -1,6 +1,7 @@
 # The elasticache-valkey module's settings, checked on a plan with a mocked AWS
 # provider, so the test needs no credentials (Phase 3 plan step 1.6). The name is
-# the step 1.6 spec's option A, which is pending the operator.
+# the input's default, the step 1.6 spec's decision 1 (decided 2026-12-29: A), so
+# the tests do not set it.
 
 mock_provider "aws" {
   mock_resource "aws_secretsmanager_secret" {
@@ -11,7 +12,6 @@ mock_provider "aws" {
 }
 
 variables {
-  name                      = "rl-aws-valkey"
   engine_version            = "8.1"
   kms_key_arn               = null
   vpc_id                    = "vpc-0123456789abcdef0"
@@ -25,6 +25,11 @@ run "replication_group" {
   assert {
     condition     = aws_elasticache_replication_group.this.replication_group_id == "rl-aws-valkey" && aws_elasticache_replication_group.this.engine == "valkey"
     error_message = "Valkey, named by decision 1."
+  }
+
+  assert {
+    condition     = aws_elasticache_subnet_group.this.name == "rl-aws-valkey"
+    error_message = "The subnet group takes the replication group's name, rl-aws-<purpose> (decision 1)."
   }
 
   assert {
