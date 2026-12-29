@@ -270,8 +270,13 @@ run "cache" {
   command = plan
 
   assert {
-    condition     = module.cache.replication_group_id == "rl-aws-valkey" && local.valkey_engine_version == "9.2"
-    error_message = "The replication group takes decision 1's name (A), on the latest Valkey engine."
+    condition     = local.valkey_engine_version == "9.2"
+    error_message = "Valkey on the latest engine on ElastiCache's node-based clusters; the module's own test checks its name (decision 1, A) and its keys."
+  }
+
+  assert {
+    condition     = output.valkey_token_secret_arn == module.cache.token_secret_arn && output.valkey_primary_endpoint == module.cache.primary_endpoint
+    error_message = "The root passes the cache's endpoint and token secret on for steps 1.7 and 3.1."
   }
 }
 

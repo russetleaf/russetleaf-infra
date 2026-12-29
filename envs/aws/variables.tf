@@ -44,3 +44,17 @@ variable "dns_firewall_mode" {
     error_message = "The DNS Firewall mode is ALERT or BLOCK."
   }
 }
+
+# Phase 3 step 1.6 spec, decision 2 (decided 2026-12-29: A): the spike
+# (spikes/rds-iam) tests end-to-end IAM from RDS Proxy to MariaDB. No default until
+# its result is known; the pull request that records the result gives this its
+# default, IAM_AUTH on a pass or SECRETS on a fail
+variable "rds_proxy_auth_scheme" {
+  description = "How RDS Proxy logs in to the database: IAM_AUTH (end-to-end IAM, no wordpress secret) if the step 1.6 spike passes, SECRETS (the wordpress secret, the plan's fallback) if it fails. Clients log in to the proxy with IAM tokens over TLS either way."
+  type        = string
+
+  validation {
+    condition     = contains(["IAM_AUTH", "SECRETS"], var.rds_proxy_auth_scheme)
+    error_message = "rds_proxy_auth_scheme is IAM_AUTH or SECRETS (step 1.6 decision 2)."
+  }
+}
