@@ -34,9 +34,18 @@ locals {
 }
 
 # Pending the operator: decision 6 of the step 1.4 spec (session-tag conditions in
-# the Pod Identity roles' trust, which covers this role). As built, the trust is
-# limited by aws:SourceOrgId only, with no condition on the session tags EKS Pod
-# Identity sets (kubernetes-namespace, kubernetes-service-account)
+# the Pod Identity roles' trust, which covers this role). var.pod_identity_trust_session_tags
+# defaults to the recommendation, A: the trust also requires the session tags EKS Pod
+# Identity sets for kube-system/karpenter on this cluster; false is B, aws:SourceOrgId
+# only
+locals {
+  controller_trust_tags = var.pod_identity_trust_session_tags ? {
+    "aws:RequestTag/eks-cluster-name"           = var.cluster_name
+    "aws:RequestTag/kubernetes-namespace"       = "kube-system"
+    "aws:RequestTag/kubernetes-service-account" = "karpenter"
+  } : {}
+}
+
 data "aws_iam_policy_document" "controller_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
@@ -49,6 +58,14 @@ data "aws_iam_policy_document" "controller_trust" {
       test     = "StringEquals"
       variable = "aws:SourceOrgId"
       values   = [var.organization_id]
+    }
+    dynamic "condition" {
+      for_each = local.controller_trust_tags
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
     }
   }
 }
@@ -305,6 +322,9 @@ data "aws_iam_policy_document" "node_lifecycle" {
 
 # IAMIntegrationPolicy
 data "aws_iam_policy_document" "iam_integration" {
+  # Pending the operator: decision 4 of the step 1.5 spec (see instance_profile_write)
+  source_policy_documents = var.controller_instance_profile_write ? [data.aws_iam_policy_document.instance_profile_write.json] : []
+
   statement {
     sid       = "AllowPassingInstanceRole"
     actions   = ["iam:PassRole"]
@@ -315,12 +335,16 @@ data "aws_iam_policy_document" "iam_integration" {
       values   = ["ec2.amazonaws.com"]
     }
   }
+}
 
-  # Pending the operator: decision 4 of the step 1.5 spec (whether the controller
-  # keeps Karpenter's instance-profile permissions). As built, the three
-  # instance-profile write statements below are kept as Karpenter's reference policy
-  # has them (option B); option A drops them, since the EC2NodeClass names the
-  # pre-made instance profile and Karpenter then does not manage instance profiles
+# Pending the operator: decision 4 of the step 1.5 spec (whether the controller keeps
+# Karpenter's instance-profile permissions). The reference policy's three
+# instance-profile write statements, added to IAMIntegrationPolicy only when
+# var.controller_instance_profile_write is true (B). Its default, false, is the
+# recommendation (A): the EC2NodeClass names the pre-made instance profile, so
+# Karpenter does not manage instance profiles, and iam:GetInstanceProfile and
+# iam:ListInstanceProfiles (ResourceDiscoveryPolicy) stay
+data "aws_iam_policy_document" "instance_profile_write" {
   statement {
     sid       = "AllowScopedInstanceProfileCreationActions"
     actions   = ["iam:CreateInstanceProfile"]
