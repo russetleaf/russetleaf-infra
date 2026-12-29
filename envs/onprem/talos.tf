@@ -388,14 +388,24 @@ resource "talos_cluster_kubeconfig" "this" {
   depends_on = [talos_machine_bootstrap.this]
 }
 
-resource "local_sensitive_file" "kubeconfig" {
-  content         = talos_cluster_kubeconfig.this.kubeconfig_raw
-  filename        = pathexpand(var.kubeconfig_path)
-  file_permission = "0600"
+# The admin kubeconfig and the os:admin talosconfig are no longer written to
+# files (step 4.7, decision 13: A): OpenTofu forgets the two files without
+# deleting them, and the credentials stay readable only as the sensitive
+# outputs admin_kubeconfig and admin_talosconfig, which the README pipes into
+# Bitwarden without a file. Kept until every state that held the resources has
+# been applied; a fresh state never had them, so the blocks then do nothing.
+removed {
+  from = local_sensitive_file.kubeconfig
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "local_sensitive_file" "talosconfig" {
-  content         = data.talos_client_configuration.this.talos_config
-  filename        = pathexpand(var.talosconfig_path)
-  file_permission = "0600"
+removed {
+  from = local_sensitive_file.talosconfig
+
+  lifecycle {
+    destroy = false
+  }
 }

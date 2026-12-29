@@ -21,18 +21,6 @@ variable "bootstrap_inline_manifests" {
   default     = false
 }
 
-variable "kubeconfig_path" {
-  description = "Where the cluster's admin kubeconfig is written, mode 600, never inside the repository."
-  type        = string
-  default     = "~/.kube/config"
-}
-
-variable "talosconfig_path" {
-  description = "Where the os:admin talosconfig is written, mode 600, never inside the repository."
-  type        = string
-  default     = "~/.talos/config"
-}
-
 variable "cloudflare_account_id" {
   description = "The Cloudflare account russetleaf's ID: not secret, but kept out of the repo, in the Account ID field of the Bitwarden item Cloudflare russetleaf - rl-onprem-opentofu API token (README, Part 1)."
   type        = string

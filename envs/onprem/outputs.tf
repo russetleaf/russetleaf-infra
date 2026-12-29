@@ -14,6 +14,18 @@ output "machine_configs" {
   sensitive   = true
 }
 
+output "admin_kubeconfig" {
+  description = "The Talos-generated admin kubeconfig (break-glass), piped into the Bitwarden item rl-onprem - break-glass kubeconfig by the operator (README); never written to a file or printed."
+  value       = talos_cluster_kubeconfig.this.kubeconfig_raw
+  sensitive   = true
+}
+
+output "admin_talosconfig" {
+  description = "The os:admin talosconfig, piped into the Bitwarden item rl-onprem - talosconfig by the operator (README); never written to a file or printed."
+  value       = data.talos_client_configuration.this.talos_config
+  sensitive   = true
+}
+
 output "tunnel_id" {
   description = "The Cloudflare Tunnel rl-onprem's ID, the target of its DNS records."
   value       = cloudflare_zero_trust_tunnel_cloudflared.this.id
