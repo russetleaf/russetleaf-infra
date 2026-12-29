@@ -1,9 +1,13 @@
 name: opentofu-pr
 
-# Every pull request (Phase 1 step 2.4 spec): fmt and validate for every root, tofu
-# test for the modules, and a saved plan for envs/github, the one root CI plans and
-# applies (decision 1). No paths filter, since its jobs are required checks. Fork pull
-# requests get no OIDC token and no plan; pull_request_target is never used.
+# Every pull request (Phase 1 step 2.4 spec): fmt and validate for every root
+# (bootstrap, each envs/* root and each throwaway spike root in spikes/, found rather
+# than listed, so a new root is never left out), tofu test for every folder that has a
+# tests/ folder of .tftest.hcl files (modules/*, bootstrap and its modules, the roots'
+# own modules, the roots and the spikes), and a saved plan for envs/github, the one
+# root CI plans and applies (decision 1). Spikes are validated and tested only, never
+# planned or applied by CI. No paths filter, since its jobs are required checks. Fork
+# pull requests get no OIDC token and no plan; pull_request_target is never used.
 on:
   pull_request:
 
@@ -25,7 +29,9 @@ jobs:
         run: tofu fmt -check -recursive -diff
       - name: Validate every root
         run: |
-          for root in bootstrap envs/github envs/onprem envs/org envs/security; do
+          for root in bootstrap envs/*/ spikes/*/; do
+            root="${root%/}"
+            compgen -G "${root}/*.tf" >/dev/null || continue
             echo "::group::${root}"
             tofu -chdir="${root}" init -backend=false -input=false -no-color >/dev/null
             tofu -chdir="${root}" validate -no-color
@@ -33,14 +39,20 @@ jobs:
           done
       - name: Plan-check tool's tests
         run: python3 -m unittest discover -s tools/tests
-      - name: Module tests
+      - name: OpenTofu tests
+        # Every folder with a tests/ folder of .tftest.hcl files, with mocked providers,
+        # so no credentials: modules/*, bootstrap and bootstrap/modules/*, the roots'
+        # own modules (envs/*/modules/*), the roots and the spikes
         run: |
-          for module in modules/*/; do
-            if [ -d "${module}tests" ]; then
-              tofu -chdir="${module}" init -backend=false -input=false -no-color >/dev/null
-              tofu -chdir="${module}" test -no-color
-            fi
-          done
+          find . -path '*/.terraform' -prune -o -type f -path '*/tests/*.tftest.hcl' -print \
+            | sed 's|/tests/[^/]*$||; s|^\./||' | sort -u > "${RUNNER_TEMP}/test-dirs"
+          cat "${RUNNER_TEMP}/test-dirs"
+          while IFS= read -r dir; do
+            echo "::group::${dir}"
+            tofu -chdir="${dir}" init -backend=false -input=false -no-color >/dev/null
+            tofu -chdir="${dir}" test -no-color
+            echo "::endgroup::"
+          done < "${RUNNER_TEMP}/test-dirs"
 
   plan-github:
     if: github.event.pull_request.head.repo.full_name == github.repository
