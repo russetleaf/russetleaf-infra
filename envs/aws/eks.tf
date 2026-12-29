@@ -18,18 +18,23 @@
 #   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
 #   node role.
 #
-# Decision 6 (session-tag conditions in the Pod Identity roles' trust) is decided
-# 2026-12-29: A, built into modules/eks-cluster and modules/eks-karpenter with no input.
+# Step 1.4 decisions decided 2026-12-29:
+# - decisions 3 (GuardDuty EKS Protection, A) and 4 (GuardDuty Runtime Monitoring, B:
+#   left off, Falco the runtime control) are organization settings in envs/security
+#   (GuardDutyProtectionPlans), nothing in this root;
+# - decision 5 (B): the CI apply role's grant on the Secrets key, through EKS only
+#   (var.eks_cluster_creator_grant, via-eks);
+# - decision 6 (A): session-tag conditions in the Pod Identity roles' trust, built into
+#   modules/eks-cluster and modules/eks-karpenter with no input;
+# - decision 7 (C): the EBS CSI driver's role gets
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy, built into modules/eks-cluster with no
+#   input;
+# - decision 8 (A): the audit log's Firehose stream and log group keep AWS-managed
+#   encryption, modules/eks-cluster's audit_log_encryption, aws-managed (its input is
+#   removed on the branch agent/p3-1.4-d8-audit-encryption-fix).
 #
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
-# - decision 4 (GuardDuty Runtime Monitoring), like decision 3 (EKS Protection, decided
-#   2026-12-29: A), is an organization setting in envs/security
-#   (GuardDutyProtectionPlans), nothing in this root;
-# - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
-#   via-eks (B), for the CI apply role;
-# - decision 8 (keys for the audit log's Firehose stream and log group):
-#   modules/eks-cluster's audit_log_encryption, aws-managed (A);
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
@@ -67,7 +72,7 @@ module "eks" {
 
   # PENDING step 1.4 decision 10
   key_administrator_arns = local.eks_key_administrator_arns
-  # PENDING step 1.4 decision 5 (default: recommendation B)
+  # Step 1.4 decision 5, decided 2026-12-29: B
   cluster_creator_arns  = [local.demo_apply_role_arn]
   cluster_creator_grant = var.eks_cluster_creator_grant
 
