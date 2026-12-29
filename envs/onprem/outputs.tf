@@ -15,13 +15,13 @@ output "machine_configs" {
 }
 
 output "admin_kubeconfig" {
-  description = "The Talos-generated admin kubeconfig (break-glass), piped into the Bitwarden item rl-onprem - break-glass kubeconfig by the operator (README); never written to a file or printed."
+  description = "The Talos-generated admin kubeconfig (break-glass), for the Bitwarden item rl-onprem - break-glass kubeconfig; the step that pipes it there waits on the operator (step 4.7 spec, decision 13). Never written to a file or printed."
   value       = talos_cluster_kubeconfig.this.kubeconfig_raw
   sensitive   = true
 }
 
 output "admin_talosconfig" {
-  description = "The os:admin talosconfig, piped into the Bitwarden item rl-onprem - talosconfig by the operator (README); never written to a file or printed."
+  description = "The os:admin talosconfig, for the Bitwarden item rl-onprem - talosconfig; the step that pipes it there waits on the operator (step 4.7 spec, decision 13). Never written to a file or printed."
   value       = data.talos_client_configuration.this.talos_config
   sensitive   = true
 }

@@ -11,7 +11,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
-- `talos.tf`: the machine secrets, one machine config per node (with the API server's structured authentication trusting Dex, step 4.7), the apply, the bootstrap and the admin credentials.
+- `talos.tf`: the machine secrets, one machine config per node (with the API server's structured authentication trusting Dex and Dex's resources encrypted in etcd, step 4.7), the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator`, an Access application per admin hostname, and Dex's hostname `login.russetleaf.dev` with its Access application, public path overrides and two tunnel routes (step 4.7).
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
@@ -68,7 +68,7 @@ done
 tofu init
 ```
 
-Expected: each of the eleven names followed by `set`. The three `TF_VAR_dex_*` items exist from step 4.7's Google setup guide for Dex on; before them, a build from nothing creates them first (`https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/google-dex/`). The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
+Expected: each of the eleven names followed by `set`. The three `TF_VAR_dex_*` items exist from step 4.7's [Google setup guide for Dex](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/google-dex/) on; before them, a build from nothing creates them first. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
 
 ### Part 2: The machine secrets (once)
 
@@ -187,7 +187,7 @@ tofu apply onprem.tfplan
 rm onprem.tfplan
 ```
 
-Each node installs Talos on its system disk from the Secure Boot installer image, restarts from the disk, and joins; `rl-onprem-cp03` bootstraps etcd. The kubeconfig and talosconfig are written to `~/.kube/config` and `~/.talos/config` with mode 600. The apply waits up to 20 minutes for each node and 30 for the bootstrap and the kubeconfig; if one still times out, run `tofu plan` and `tofu apply` again, which picks up where it stopped. The talosconfig's endpoints are the nodes' own addresses, never the VIP, which depends on etcd and the API server (Talos's VIP guide).
+Each node installs Talos on its system disk from the Secure Boot installer image, restarts from the disk, and joins; `rl-onprem-cp03` bootstraps etcd. The apply writes no credential file (step 4.7 decision 13A): the admin kubeconfig and the `os:admin` talosconfig exist only in the encrypted state, as the sensitive outputs `admin_kubeconfig` and `admin_talosconfig`, which are never printed. Their place is the Bitwarden items `rl-onprem - break-glass kubeconfig` and `rl-onprem - talosconfig`; the step that pipes the outputs into those items, without a file, waits on the operator (step 4.7 spec, decision 13), so it is not written here yet. The apply waits up to 20 minutes for each node and 30 for the bootstrap and the kubeconfig; if one still times out, run `tofu plan` and `tofu apply` again, which picks up where it stopped. The talosconfig's endpoints are the nodes' own addresses, never the VIP, which depends on etcd and the API server (Talos's VIP guide).
 
 ### Part 6: Finish
 
@@ -331,7 +331,7 @@ Kubernetes says "The API server also automatically reloads the authenticators wh
 talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get authenticationconfigs -o yaml
 ```
 
-Expected: one resource per node whose spec holds the anonymous block above and an empty `jwt` list. Anything else in it (a `jwt` entry, other anonymous paths) is reported before going further, since the patch replaces it. Then run Part 1 without its maintenance-mode check, and Part 4, and read the saved plan: besides step 4.7's Secrets Manager entries and Cloudflare resources, it changes only the three machine configs. Then write the same document as `talos.tf` to memory and try it:
+Expected: one resource per node whose spec holds the anonymous block above and an empty `jwt` list. Anything else in it (a `jwt` entry, other anonymous paths) is reported before going further, since the patch replaces it. Then run Part 1 without its maintenance-mode check, and Part 4, and read the saved plan: besides step 4.7's Secrets Manager entries and Cloudflare resources, it changes only the three machine configs. Step 4.7's first apply also carries the etcd encryption document for Dex's resources ([below](#dexs-resources-encrypted-in-etcd)), which holds the cluster's encryption key and so is never written into a patch file: that apply is tried with the rendered configs, which hold both documents, as the next section describes, and the patch below is used only for a later change to the authentication document alone. Then write the same document as `talos.tf` to memory and try it:
 
 ```bash
 cat > /dev/shm/auth-patch.yaml <<'PATCH'
@@ -374,7 +374,55 @@ talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get authenticationcon
 
 Expected: `ok`; three `kube-apiserver` pods `Running` and `1/1`; and for each node the issuer `https://login.russetleaf.dev`, the audience `kubernetes` and the two `oidc:` prefixes. Anything else: let the try mode roll back, and delete the saved plan. Otherwise run Part 5 within the ten minutes, applying the saved plan, which makes the configuration permanent. Sign-in with kubelogin is tested once Dex runs (the step 4.7 setup guide). The document was checked with `talosctl gen config` and `talosctl validate --mode metal --strict` (v1.14.8) on 2026-12-28; `get authenticationconfigs` is taken from Talos's source and not yet run against this cluster (its short name is confirmed with `talosctl get rd -n 10.10.0.11 -e 10.10.0.11 | grep -i authentication` before the first read).
 
-The admin kubeconfig and the `os:admin` talosconfig that Part 5 writes to `~/.kube/config` and `~/.talos/config` leave the workstation in step 4.7 for Bitwarden and the break-glass kit; `local_sensitive_file` would write them back at the next apply, which is a decision pending in the step 4.7 spec (decision 13), so they are not removed until it is answered.
+The admin kubeconfig and the `os:admin` talosconfig leave the workstation in step 4.7 for Bitwarden and the break-glass kit. Decision 13 of the step 4.7 spec was answered **A** on 2026-12-28 and is implemented: `talos.tf` has `removed` blocks with `destroy = false` for the two `local_sensitive_file` resources, so the next apply forgets them from the state without deleting the files, and no later apply writes them back. The files an earlier apply wrote stay on disk until the step 4.7 hand-off has compared each with its Bitwarden item, put the `os:reader` talosconfig in place and removed them. The step that pipes the sensitive outputs into the Bitwarden items for a build from nothing waits on the operator (Part 5).
+
+## Dex's resources encrypted in etcd
+
+Dex keeps its token-signing keys and refresh tokens in its own custom resources (group `dex.coreos.com`), which the API server encrypts at rest only if its encryption configuration names them (step 4.7, [spec](https://docs.russetleaf.dev/specs/phase-1/4.7-cluster-access/), decision 14A). `talos.tf` adds a second `KubeEtcdEncryptionConfig` entry for `*.dex.coreos.com`, with the `secretbox` key Talos already generates for `secrets` (name `key2`) and then `identity`, so objects written before the change stay readable; Talos merges a list by appending, so the generated entry stays as it is. A precondition on each node's rendered config checks one document, two `key2` entries, one Dex entry and no legacy `EncryptionSecret:` field. A wrong encryption document stops the API server on a node, and a key carried over wrongly leaves Secrets unreadable, so the change is checked read-only first and tried in Talos's try mode with the rendered configs, never with a patch, since the document holds the key. It runs before Dex is deployed.
+
+**Read-only check of the generated document.** With the WireGuard tunnel up and the admin kubeconfig and `os:admin` talosconfig, count, for each node, the `KubeEtcdEncryptionConfig` documents, the legacy `secretboxEncryptionSecret` or `aescbcEncryptionSecret` fields and the key names, never a value:
+
+```bash
+for ip in 10.10.0.11 10.10.0.12 10.10.0.13; do
+  printf '%s ' "${ip}"
+  talosctl -n "${ip}" -e "${ip}" get machineconfig v1alpha1 -o yaml |
+    awk '/kind: KubeEtcdEncryptionConfig$/{d++} /(secretbox|aescbc)EncryptionSecret:/{l++} /name: key[0-9]+$/{k++} END{print d+0, l+0, k+0}'
+done
+```
+
+Expected: `1 0 1` on each node (one document, no legacy field, one key). Anything else: stop and report it. `0 1 0` means the legacy field is in use: the config is then changed to remove the field and carry the same key into the document as `key2`, only after the cluster's legacy secret and the bundle's `secretbox_encryption_secret` are shown to be the same by their SHA-256 sums, without showing either.
+
+**Render, validate and plan.** Run Part 1 without its maintenance-mode check, and Part 3 with the configs written to `/dev/shm/rl-onprem-d14-configs` and kept (not shredded) for the try, then Part 4, and read the saved plan: the change to the three `talos_machine_configuration_apply` resources is the Dex entry of the `KubeEtcdEncryptionConfig`, besides step 4.7's other changes.
+
+**Try mode with the rendered configs,** one node at a time, so the try holds exactly what the saved plan applies; `--dry-run` is not used, since its diff would show the key. For `rl-onprem-cp01`:
+
+```bash
+talosctl -n 10.10.0.11 -e 10.10.0.11 apply-config --mode=try --timeout=30m --file /dev/shm/rl-onprem-d14-configs/rl-onprem-cp01.yaml
+```
+
+Expected: no error. Then, after a minute, until the pod is `Running`:
+
+```bash
+printf '10.10.0.11 '
+talosctl -n 10.10.0.11 -e 10.10.0.11 get machineconfig v1alpha1 -o yaml |
+  awk '/kind: KubeEtcdEncryptionConfig$/{d++} /(secretbox|aescbc)EncryptionSecret:/{l++} /name: key[0-9]+$/{k++} END{print d+0, l+0, k+0}'
+kubectl -n kube-system get pod kube-apiserver-rl-onprem-cp01
+kubectl get secrets -A --no-headers | wc -l
+```
+
+Expected: `10.10.0.11 1 0 2`; the pod `kube-apiserver-rl-onprem-cp01` `1/1` and `Running`; a count of Secrets above zero, with no error. Repeat for `10.10.0.12` (`rl-onprem-cp02`) and `10.10.0.13` (`rl-onprem-cp03`). Anything else on any node: let the tries roll back, delete the saved plan and the rendered configs (`rm onprem.tfplan`, `shred -u /dev/shm/rl-onprem-d14-configs/* && rmdir /dev/shm/rl-onprem-d14-configs`), and report it. Otherwise run Part 5 with the saved plan, which makes the change permanent whether or not a try rolled back first, shred the rendered configs the same way, and run the read-only check again. Expected: `1 0 2` on each node.
+
+**Rewrite Dex's objects,** so any stored before the change are encrypted: Kubernetes says existing custom resources "will be unencrypted until they are next written to storage" ([encrypting confidential data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)). The loop runs over the group's resources and skips a resource with no objects:
+
+```bash
+for r in $(kubectl api-resources --api-group=dex.coreos.com -o name); do
+  if [ -n "$(kubectl get "${r}" -A -o name 2>/dev/null)" ]; then
+    kubectl get "${r}" -A -o json | kubectl replace -f -
+  fi
+done
+```
+
+Expected: no output when there are no objects (Dex not yet deployed); otherwise one `<kind>.dex.coreos.com/<name> replaced` line for each object. Then run Part 6.
 
 ## SES
 
