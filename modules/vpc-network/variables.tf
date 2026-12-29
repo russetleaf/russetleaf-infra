@@ -104,8 +104,25 @@ variable "dns_firewall_mutation_protection" {
   default     = false
 }
 
+variable "dns_firewall_block_managed_threat_lists" {
+  description = "Whether rules above the allow-list block AWS's managed lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl, in the catch-all rule's mode. On, as the operator decided (step 1.3 spec, decision 5, answered C)."
+  type        = bool
+  default     = true
+}
+
+variable "dns_firewall_managed_threat_list_ids" {
+  description = "The IDs of AWS's managed domain lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl in the Region, keyed by those names (aws route53resolver list-firewall-domain-lists); the module checks each ID against its name. Needed while dns_firewall_block_managed_threat_lists is on."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = !var.dns_firewall_block_managed_threat_lists || toset(keys(var.dns_firewall_managed_threat_list_ids)) == toset(["AWSManagedDomainsMalwareDomainList", "AWSManagedDomainsBotnetCommandandControl"])
+    error_message = "With the managed lists on, give the IDs of exactly AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl."
+  }
+}
+
 variable "flow_log_aggregation_seconds" {
-  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds; 60 matches the 1 minute AWS always uses on Nitro instances. Pending the operator, decision 6 of the step 1.3 spec."
+  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds; 60 matches the 1 minute AWS always uses on Nitro instances. Decided B, 60 seconds (step 1.3 spec, decision 6)."
   type        = number
   default     = 60
 
@@ -116,7 +133,7 @@ variable "flow_log_aggregation_seconds" {
 }
 
 variable "dns_firewall_allowed_domains" {
-  description = "The domains the stack may look up (plan step 1.3), by exact name except where a service's names are not fixed: the Region's AWS endpoints, the few global AWS endpoints the stack calls, the instances' internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only. Every name ends with a dot, as DNS Firewall stores it. The list is pending the operator, decision 5 of the step 1.3 spec."
+  description = "The domains the stack may look up (plan step 1.3), by exact name except where a service's names are not fixed: the Region's AWS endpoints, the few global AWS endpoints the stack calls, the instances' internal names, GitHub and GHCR, Google sign-in, Slack and the heartbeat service. A wildcard (*.example.com) matches subdomains only. Every name ends with a dot, as DNS Firewall stores it. Decided C: this named list, with AWS's managed malware and botnet lists blocked above it (step 1.3 spec, decision 5)."
   type        = list(string)
   default = [
     # AWS: the Region's endpoints (EKS, EC2, STS, SQS, Secrets Manager, S3, the

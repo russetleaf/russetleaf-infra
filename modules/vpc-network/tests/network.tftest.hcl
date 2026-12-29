@@ -1,4 +1,4 @@
-# The network module's settings, checked on a plan with a mocked AWS provider, so the
+# The vpc-network module's settings, checked on a plan with a mocked AWS provider, so the
 # test needs no credentials (Phase 3 plan step 1.3)
 
 mock_provider "aws" {
@@ -13,6 +13,26 @@ mock_provider "aws" {
 
 variables {
   log_archive_bucket_arn = "arn:aws:s3:::rl-logs-archive-abcd1234"
+  dns_firewall_managed_threat_list_ids = {
+    AWSManagedDomainsMalwareDomainList       = "rslvr-fdl-malware000000000"
+    AWSManagedDomainsBotnetCommandandControl = "rslvr-fdl-botnet0000000000"
+  }
+}
+
+# The mocked provider returns the names AWS gives its managed domain lists, so the
+# module's check that each ID is the list it is meant to be passes
+override_data {
+  target = data.aws_route53_resolver_firewall_domain_list.managed["AWSManagedDomainsMalwareDomainList"]
+  values = {
+    name = "AWSManagedDomainsMalwareDomainList"
+  }
+}
+
+override_data {
+  target = data.aws_route53_resolver_firewall_domain_list.managed["AWSManagedDomainsBotnetCommandandControl"]
+  values = {
+    name = "AWSManagedDomainsBotnetCommandandControl"
+  }
 }
 
 run "defaults" {
@@ -131,6 +151,26 @@ run "dns_firewall_alert_by_default" {
   }
 
   assert {
+    condition     = toset(keys(aws_route53_resolver_firewall_rule.managed)) == toset(["AWSManagedDomainsMalwareDomainList", "AWSManagedDomainsBotnetCommandandControl"]) && alltrue([for r in aws_route53_resolver_firewall_rule.managed : r.priority < aws_route53_resolver_firewall_rule.allow.priority])
+    error_message = "AWS's managed malware and botnet lists are blocked by rules above the allow-list (step 1.3 decision 5, C)."
+  }
+
+  assert {
+    condition     = aws_route53_resolver_firewall_rule.managed["AWSManagedDomainsMalwareDomainList"].firewall_domain_list_id == "rslvr-fdl-malware000000000" && aws_route53_resolver_firewall_rule.managed["AWSManagedDomainsBotnetCommandandControl"].firewall_domain_list_id == "rslvr-fdl-botnet0000000000"
+    error_message = "Each managed-list rule uses the ID given for its list."
+  }
+
+  assert {
+    condition     = aws_route53_resolver_firewall_rule.managed["AWSManagedDomainsMalwareDomainList"].name == "rl-aws-dns-block-malware" && aws_route53_resolver_firewall_rule.managed["AWSManagedDomainsBotnetCommandandControl"].name == "rl-aws-dns-block-botnet"
+    error_message = "The managed-list rules are named rl-aws-dns-block-malware and rl-aws-dns-block-botnet."
+  }
+
+  assert {
+    condition     = alltrue([for r in aws_route53_resolver_firewall_rule.managed : r.action == "ALERT" && r.block_response == null && r.firewall_rule_group_id == aws_route53_resolver_firewall_rule_group.this.id])
+    error_message = "The managed-list rules alert in the first demo, in the VPC's rule group, as AWS advises for a new managed list."
+  }
+
+  assert {
     condition     = contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "*.us-east-1.amazonaws.com.") && contains(aws_route53_resolver_firewall_domain_list.allowed.domains, "ghcr.io.")
     error_message = "The allow-list includes the Region's AWS endpoints and GHCR."
   }
@@ -167,6 +207,11 @@ run "dns_firewall_block" {
     condition     = aws_route53_resolver_firewall_rule.others.action == "BLOCK" && aws_route53_resolver_firewall_rule.others.block_response == "NODATA"
     error_message = "In BLOCK mode, lookups outside the allow-list get a NODATA answer."
   }
+
+  assert {
+    condition     = alltrue([for r in aws_route53_resolver_firewall_rule.managed : r.action == "BLOCK" && r.block_response == "NODATA"])
+    error_message = "In BLOCK mode, lookups of names on AWS's managed malware and botnet lists get a NODATA answer."
+  }
 }
 
 run "dns_firewall_and_flow_log_settings_follow_variables" {
@@ -182,7 +227,7 @@ run "dns_firewall_and_flow_log_settings_follow_variables" {
 
   assert {
     condition     = aws_route53_resolver_firewall_rule.others.block_response == "NXDOMAIN" && aws_route53_resolver_firewall_config.this.firewall_fail_open == "ENABLED" && aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "ENABLED" && aws_flow_log.this.max_aggregation_interval == 600
-    error_message = "The block response, fail-open, mutation protection and aggregation settings each follow their variable (decisions 2, 3 and 4 decided A; the aggregation interval is decision 6, pending)."
+    error_message = "The block response, fail-open, mutation protection and aggregation settings each follow their variable (decisions 2, 3 and 4 decided A, decision 6 decided B)."
   }
 }
 
@@ -308,4 +353,43 @@ run "bucket_arn_with_prefix_refused" {
   }
 
   expect_failures = [var.log_archive_bucket_arn]
+}
+
+run "managed_threat_lists_off" {
+  command = plan
+
+  variables {
+    dns_firewall_block_managed_threat_lists = false
+    dns_firewall_managed_threat_list_ids    = {}
+  }
+
+  assert {
+    condition     = length(aws_route53_resolver_firewall_rule.managed) == 0
+    error_message = "With the managed lists turned off, no managed-list rule is made."
+  }
+}
+
+run "managed_threat_list_ids_missing_refused" {
+  command = plan
+
+  variables {
+    dns_firewall_managed_threat_list_ids = {
+      AWSManagedDomainsMalwareDomainList = "rslvr-fdl-malware000000000"
+    }
+  }
+
+  expect_failures = [var.dns_firewall_managed_threat_list_ids]
+}
+
+run "managed_threat_list_wrong_id_refused" {
+  command = plan
+
+  override_data {
+    target = data.aws_route53_resolver_firewall_domain_list.managed["AWSManagedDomainsMalwareDomainList"]
+    values = {
+      name = "AWSManagedDomainsAggregateThreatList"
+    }
+  }
+
+  expect_failures = [data.aws_route53_resolver_firewall_domain_list.managed]
 }

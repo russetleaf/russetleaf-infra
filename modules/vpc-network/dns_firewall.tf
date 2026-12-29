@@ -9,6 +9,40 @@
 # lookup outside the allow-list gets NODATA (decision 3, answered A). The rule
 # group's association has no mutation protection (decision 4, answered A): the demo
 # apply role's IAM permissions and the SCPs limit who may change it.
+#
+# Above the allow-list, two rules block AWS's managed malware and botnet domain lists
+# (step 1.3 decision 5, answered C), so a known-malicious name is blocked even under
+# the allow-list's wildcards (*.us-east-1.amazonaws.com, *.s3.amazonaws.com). AWS
+# Security Reference Architecture: "DNS Firewall SHOULD block known-malicious domains
+# (for example, AWS managed domain lists)"; CIS Controls v8 safeguard 9.2. They take
+# the catch-all rule's mode, since AWS advises testing a managed list "with the rule
+# action set to Alert" first (Route 53 Developer Guide, "Managed domain lists").
+#
+# The AWS provider reads a domain list only by its ID, so the root module passes the
+# managed lists' IDs in the Region (aws route53resolver list-firewall-domain-lists),
+# and the plan stops if an ID is not the list of that exact name.
+
+locals {
+  # The managed lists blocked, each with its rule's name and priority (lower runs
+  # first; the allow rule is 100)
+  managed_threat_lists = {
+    AWSManagedDomainsMalwareDomainList       = { name = "malware", priority = 10 }
+    AWSManagedDomainsBotnetCommandandControl = { name = "botnet", priority = 20 }
+  }
+}
+
+data "aws_route53_resolver_firewall_domain_list" "managed" {
+  for_each = var.dns_firewall_block_managed_threat_lists ? local.managed_threat_lists : {}
+
+  firewall_domain_list_id = var.dns_firewall_managed_threat_list_ids[each.key]
+
+  lifecycle {
+    postcondition {
+      condition     = self.name == each.key
+      error_message = "The domain list ID given for ${each.key} is not that AWS managed list."
+    }
+  }
+}
 
 resource "aws_route53_resolver_firewall_domain_list" "allowed" {
   name    = "${local.site_prefix}-dns-allow"
@@ -31,6 +65,17 @@ resource "aws_route53_resolver_firewall_rule_group" "this" {
 }
 
 # Rules run in priority order, lowest first, and the first match decides
+resource "aws_route53_resolver_firewall_rule" "managed" {
+  for_each = data.aws_route53_resolver_firewall_domain_list.managed
+
+  name                    = "${local.site_prefix}-dns-block-${local.managed_threat_lists[each.key].name}"
+  action                  = var.dns_firewall_mode
+  block_response          = var.dns_firewall_mode == "BLOCK" ? var.dns_firewall_block_response : null
+  firewall_domain_list_id = each.value.firewall_domain_list_id
+  firewall_rule_group_id  = aws_route53_resolver_firewall_rule_group.this.id
+  priority                = local.managed_threat_lists[each.key].priority
+}
+
 resource "aws_route53_resolver_firewall_rule" "allow" {
   name                    = "${local.site_prefix}-dns-allow"
   action                  = "ALLOW"
