@@ -22,6 +22,17 @@ In a terminal, with the CLI signed in (`aws sso login --sso-session russetleaf` 
 cd ~/GitHub/russetleaf-infra/envs/security
 ```
 
+Then the read-only checks: the branch, the Security Tooling sign-in, the variables direnv set when the prompt returned, and the variables file:
+
+```bash
+git branch --show-current
+aws sts get-caller-identity --profile rl-security-admin --query Arn --output text
+env | grep -E '^(TF_VAR_state_passphrase|TF_CLI_ARGS_init)=' | cut -d= -f1
+ls security.tfvars
+```
+
+Expected: the branch being applied; an ARN with `AWSReservedSSO_admin_`; `TF_VAR_state_passphrase` and `TF_CLI_ARGS_init` (names only, never values); and `security.tfvars`. If the sign-in fails, sign in as above; if a variable is missing, direnv has not loaded the folder's `.envrc` (`direnv allow .` must have been given once, as the [bootstrap README](../../bootstrap/README.md#state) describes); if `security.tfvars` is missing, copy it from `security.tfvars.example` and fill it in. Change nothing until all four hold.
+
 Then:
 
 ```bash
@@ -31,9 +42,9 @@ tofu show -json security.tfplan > /dev/shm/security-plan.json
 AWS_PROFILE=rl-security-admin python3 ../../tools/check_plan.py /dev/shm/security-plan.json; rm -f /dev/shm/security-plan.json
 ```
 
-The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`). Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-security-admin` on the command).
+Expected: `tofu init` ends `OpenTofu has been successfully initialized!`, and the plan ends with its `Plan:` line (or `No changes.`). The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`). Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-security-admin` on the command).
 
-Review the plan, then apply that saved plan (`tofu apply security.tfplan`) and delete it.
+Review the plan, then apply that saved plan (`tofu apply security.tfplan`) and delete it (`rm security.tfplan`). Expected: `Apply complete! Resources: <n> added, <n> changed, <n> destroyed.`, with the numbers of the plan's `Plan:` line.
 
 ## Until I1-27: the standards policy by the AWS CLI
 
