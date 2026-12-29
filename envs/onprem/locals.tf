@@ -12,10 +12,8 @@ locals {
   kubernetes_version = "1.36.8"
 
   # Chart versions for the inline manifests.
-  cilium_version         = "1.20.5"
-  argocd_chart_version   = "10.20.12"
-  metrics_server_version = "3.14.0" # chart 3.14.0 is metrics-server 0.9.0
-  cert_approver_version  = "v0.12.1"
+  cilium_version       = "1.20.5"
+  argocd_chart_version = "10.20.12"
 
   # The commit of russetleaf-gitops whose Cilium and Argo CD values the bootstrap
   # renders (step 3.1, decision 2): the same files Argo CD applies, so a fresh

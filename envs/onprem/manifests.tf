@@ -39,29 +39,10 @@ data "helm_template" "argocd" {
   values       = [data.http.gitops_values["argocd"].response_body]
 }
 
-data "helm_template" "metrics_server" {
-  name         = "metrics-server"
-  namespace    = "kube-system"
-  repository   = "https://kubernetes-sigs.github.io/metrics-server/"
-  chart        = "metrics-server"
-  version      = local.metrics_server_version
-  kube_version = local.kubernetes_version
-  # Default values: metrics-server verifies the kubelets' serving certificates, which
-  # the approver below gets signed by the cluster's CA; no --kubelet-insecure-tls.
-}
-
-# The kubelet serving-certificate approver publishes plain manifests, not a chart; the
-# release's own file is fetched, pinned by tag.
-data "http" "cert_approver" {
-  url = "https://raw.githubusercontent.com/alex1989hu/kubelet-serving-cert-approver/${local.cert_approver_version}/deploy/standalone-install.yaml"
-
-  lifecycle {
-    postcondition {
-      condition     = self.status_code == 200
-      error_message = "Could not fetch the kubelet serving-certificate approver's manifest."
-    }
-  }
-}
+# The kubelet serving-certificate approver and metrics-server are no longer inline
+# manifests: Argo CD installs them from russetleaf-gitops (platform/
+# kubelet-serving-cert-approver and platform/metrics-server, improvement I1-107), and
+# they were handed over from Talos by the procedure in the README.
 
 locals {
   argocd_namespace = yamlencode({
@@ -159,7 +140,8 @@ locals {
   })
 
   # Cilium and Argo CD are handed over to Argo CD in step 3.1
-  # (bootstrap_inline_manifests = false); the others stay with Talos.
+  # (bootstrap_inline_manifests = false); the pod-to-node policy stays with Talos
+  # until step 6.3.
   inline_manifests = merge(
     var.bootstrap_inline_manifests ? {
       "cilium"           = data.helm_template.cilium.manifest
@@ -168,8 +150,6 @@ locals {
     } : {},
     {
       "deny-pods-to-node-control-ports" = local.pod_to_node_deny
-      "kubelet-serving-cert-approver"   = data.http.cert_approver.response_body
-      "metrics-server"                  = data.helm_template.metrics_server.manifest
     },
   )
 }

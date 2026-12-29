@@ -10,7 +10,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
-- `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
+- `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, and the pod-to-node policy `deny-pods-to-node-control-ports` until step 6.3. The kubelet serving-certificate approver and metrics-server were inline manifests until improvement I1-107; Argo CD installs them from `russetleaf-gitops`, also on a rebuild.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
@@ -134,8 +134,6 @@ Expected, in full (the import also reads the data sources into the state, which 
 ```text
 data.helm_template.argocd
 data.helm_template.cilium
-data.helm_template.metrics_server
-data.http.cert_approver
 data.talos_client_configuration.this
 talos_machine_secrets.this
 ```
@@ -216,6 +214,17 @@ A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_i
 
 4. Sync the `argocd`, `cilium` and `root` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. If it lists a hook Job Argo CD recreated (such as `argocd-redis-secret-init`), run step 3 again on the new output. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
 5. Verify that Talos leaves the handed-over objects alone: note the UIDs of Cilium's DaemonSets and Argo CD's Deployments (`kubectl -n kube-system get ds -o custom-columns=NAME:.metadata.name,UID:.metadata.uid` and the same for `-n argocd get deploy`), run a real `talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8`, which reports no object `Pruned`, then restart one node (`talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait`); the UIDs are unchanged, every Application is `Synced`, `talosctl -n 10.10.0.13 etcd members` lists three members, and a last dry run prunes nothing. Carried out on `rl-onprem` on 2026-12-16 (step 3.1 spec).
+
+## Handing the approver and metrics-server over to Argo CD
+
+The kubelet serving-certificate approver and metrics-server were inline manifests in every build until improvement I1-107; Argo CD now installs them from `russetleaf-gitops` (`platform/kubelet-serving-cert-approver` and `platform/metrics-server`), on a rebuild too, so a fresh bootstrap needs no hand-over for them. On a cluster where Talos applied them, they are handed over by the same procedure as above, since `talosctl upgrade-k8s` would otherwise delete their 17 objects (8 for the approver, its namespace among them, and 9 for metrics-server, its `APIService` `v1beta1.metrics.k8s.io` among them):
+
+1. First, in `russetleaf-gitops`, merge the pull request that adds the two Applications, and wait until Argo CD shows `kubelet-serving-cert-approver` and `metrics-server` `Synced` and `Healthy`. Their only change to the running objects is each image pinned by digest, which restarts each one's single pod once. Pull `main` into `~/GitHub/russetleaf-gitops`, whose `tools/talos_handover.py` reads RBAC names with a colon (`system:metrics-server`) from the inventory; an older copy leaves those objects in it.
+2. Plan and apply this folder, which removes the two inline manifests from the machine configs (it deletes nothing): the plan changes only the three `talos_machine_configuration_apply` resources in place.
+3. Save a dry run's output in memory, never printed, as in step 2 above: `grep -c '< Pruned'` prints `17`.
+4. List, then make, the changes with `tools/talos_handover.py`, as in step 3 above: the listing prints `17 objects to prune in the dry run; 17 inventory entries to remove` and no `not in the inventory` line; if it prints one, stop, since `upgrade-k8s` would prune that object.
+5. Sync the `kubelet-serving-cert-approver` and `metrics-server` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
+6. Verify that Talos leaves them alone: note the UIDs of the two Deployments and the `APIService` (`kubectl -n kubelet-serving-cert-approver get deploy -o custom-columns=NAME:.metadata.name,UID:.metadata.uid`, the same for `-n kube-system get deploy metrics-server`, and `kubectl get apiservice v1beta1.metrics.k8s.io -o jsonpath='{.metadata.uid}'`), run a real `talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8`, which reports no object `Pruned`; the UIDs are unchanged, both Applications are `Synced`, `kubectl get apiservice v1beta1.metrics.k8s.io` shows `AVAILABLE` `True`, and `kubectl top nodes` lists the three nodes, with metrics-server verifying the kubelets' certificates.
 
 ## The host firewall
 
