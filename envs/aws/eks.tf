@@ -7,29 +7,32 @@
 # Answered decisions this root follows:
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2 (C): a dedicated node pool for WordPress (host pinning, NIST
+# - step 1.4 decision 2 (C, answered 2026-12-29, recording pending): a dedicated node
+#   pool for WordPress (host pinning, NIST
 #   SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only WordPress
 #   tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing is built for
 #   it here, and there are no isolated (Nitro Sandbox) pods;
 # - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
 #   the spike at the start of step 1.4 (AL2023 the fallback);
-# - step 1.5 decision 3 (A): AmazonSSMManagedInstanceCore off the node role, the same
-#   answer as for Karpenter's node role.
+# - step 1.5 decision 3 (A, answered 2026-12-29, recording pending):
+#   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
+#   node role.
 #
-# Pending the operator, left as built and marked (step 1.4 spec, Decisions):
+# Pending the operator (step 1.4 spec, Decisions); each default is the spec's
+# recommendation, labelled pending where it is set:
 # - decisions 3 and 4 (GuardDuty EKS Protection and Runtime Monitoring): organization
 #   settings in envs/security (GuardDutyProtectionPlans), nothing in this root;
-# - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_arns,
-#   null as built;
-# - decision 6 (session-tag conditions in the Pod Identity roles' trust): as built in
-#   modules/eks-cluster (addons.tf) and modules/eks-karpenter (controller.tf), trust by
-#   aws:SourceOrgId only;
-# - decision 7 (the EBS CSI driver's managed policy): AmazonEBSCSIDriverPolicy as built
-#   in modules/eks-cluster (addons.tf);
-# - decision 8 (customer-managed keys for the audit log's Firehose stream and log
-#   group): AWS-owned and CloudWatch Logs keys as built, with Checkov skips naming it in
-#   modules/eks-cluster;
-# - decision 9 (WireGuard): var.eks_wireguard_enabled, on as built.
+# - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
+#   via-eks (B), for the CI apply role;
+# - decision 6 (session-tag conditions in the Pod Identity roles' trust): the modules'
+#   pod_identity_trust_session_tags, on (A);
+# - decision 7 (the EBS CSI driver's managed policy): modules/eks-cluster's
+#   ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A);
+# - decision 8 (keys for the audit log's Firehose stream and log group):
+#   modules/eks-cluster's audit_log_encryption, aws-managed (A);
+# - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
+# - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
+#   default; the root adds no role.
 
 locals {
   # The CI apply role (step 1.1), which runs demo-up and demo-down. Built from the
@@ -41,15 +44,17 @@ locals {
   # narrower than cluster-admin can create (step 1.4 spec, "Access entries")
   eks_cluster_admin_principal_arns = distinct(concat([local.demo_apply_role_arn], var.eks_cluster_admin_principal_arns))
 
-  # demo-down's destroy schedules the Secrets key's deletion, so the apply role is
-  # one of its custodians
-  eks_key_administrator_arns = distinct(concat([local.demo_apply_role_arn], var.eks_key_administrator_arns))
+  # The Secrets key's custodians are the input only: whether the apply role, whose
+  # destroy schedules the key's deletion, is one of them is pending the operator
+  # (step 1.4 decision 10)
+  eks_key_administrator_arns = var.eks_key_administrator_arns
 
   # The apply role's sessions install Cilium, Karpenter and Argo CD, so they are
   # expected to create workloads and webhooks (the persistence alarms, audit.tf)
   eks_audit_expected_users = ["arn:aws:sts::*:assumed-role/rl-aws-github-demo-apply/*"]
 
-  # Step 1.5 decision 3 (A), applied to the managed node group's role as well
+  # Step 1.5 decision 3 (A, answered 2026-12-29, recording pending), applied to the
+  # managed node group's role as well
   eks_node_role_ssm_managed_instance_core = false
 }
 
@@ -60,9 +65,11 @@ module "eks" {
   public_access_cidrs = var.eks_public_access_cidrs
   organization_id     = var.organization_id
 
+  # PENDING step 1.4 decision 10
   key_administrator_arns = local.eks_key_administrator_arns
-  # PENDING step 1.4 decision 5
-  cluster_creator_arns = var.eks_cluster_creator_arns
+  # PENDING step 1.4 decision 5 (default: recommendation B)
+  cluster_creator_arns  = [local.demo_apply_role_arn]
+  cluster_creator_grant = var.eks_cluster_creator_grant
 
   node_role_ssm_managed_instance_core = local.eks_node_role_ssm_managed_instance_core
 
@@ -71,7 +78,7 @@ module "eks" {
     ebs_csi_driver     = var.eks_addon_versions.ebs_csi_driver
   }
 
-  # PENDING step 1.4 decision 9
+  # PENDING step 1.4 decision 9 (default: recommendation A, subject to the spike)
   wireguard_enabled = var.eks_wireguard_enabled
 
   view_principal_arns          = var.eks_view_principal_arns

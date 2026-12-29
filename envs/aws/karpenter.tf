@@ -1,14 +1,16 @@
 # Karpenter (Phase 3 plan step 1.5; step 1.5 spec): its IAM roles, instance profile,
 # access entry and interruption queue through the module eks-karpenter, and the
 # Karpenter Helm release (I1-167). The NodePools and EC2NodeClass are GitOps-side
-# (step 2.3), as is WordPress's dedicated NodePool (step 1.4 decision 2, C).
+# (step 2.3), as is WordPress's dedicated NodePool (step 1.4 decision 2, C, answered
+# 2026-12-29, recording pending).
 #
-# Answered decisions the module's defaults carry: step 1.5 decision 2 (A), the
+# Decisions the module's defaults carry: step 1.5 decision 2 (A, decided), the
 # interruption rules for Karpenter's documented events with no rebalance rule, and
-# decision 3 (A), AmazonSSMManagedInstanceCore off the node role. Pending the operator,
-# as built in the module and marked there: step 1.5 decisions 1 (GuardDuty Malware
-# Protection for EC2, envs/security) and 4 (the controller's instance-profile
-# permissions), and step 1.4 decision 6 (session-tag conditions in the trust).
+# decision 3 (A, answered 2026-12-29, recording pending), AmazonSSMManagedInstanceCore
+# off the node role. Pending the operator, each a module input defaulting to the
+# recommendation: step 1.5 decision 4 (controller_instance_profile_write, off, A) and
+# step 1.4 decision 6 (pod_identity_trust_session_tags, on, A). Step 1.5 decision 1
+# (GuardDuty Malware Protection for EC2) is in envs/security.
 
 locals {
   # The version whose reference policy modules/eks-karpenter copies, and the chart's

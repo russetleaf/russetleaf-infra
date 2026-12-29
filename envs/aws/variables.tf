@@ -122,26 +122,34 @@ variable "eks_cluster_admin_principal_arns" {
   default     = []
 }
 
+# Who administers the Secrets key is a credential's permissions, so the operator
+# decides it: no default, and the root adds no role of its own. Whether the CI apply
+# role is among them, so that demo-down's destroy can schedule the key's deletion, is
+# pending the operator (decision 10 of the step 1.4 spec).
 variable "eks_key_administrator_arns" {
-  description = "More custodians of the cluster's Secrets key, beside the CI apply role, which the root adds itself since demo-down schedules the key's deletion: IAM roles, never the account root. Kept out of Git."
+  description = "The custodians of the cluster's Secrets key, who administer it and never use it: IAM roles, never the account root. No default; whether the CI apply role rl-aws-github-demo-apply is one of them is PENDING step 1.4 decision 10. Kept out of Git."
   type        = list(string)
-  default     = []
+
+  validation {
+    condition     = length(var.eks_key_administrator_arns) > 0
+    error_message = "eks_key_administrator_arns names at least one custodian of the Secrets key."
+  }
 }
 
 # Pending the operator: decision 5 of the step 1.4 spec (the cluster creator's grant on
-# the Secrets key). null, as built, leaves modules/eks-cluster's CreatorGrants statement
-# out; the answer sets this to the apply role's ARN, or leaves it null.
-variable "eks_cluster_creator_arns" {
-  description = "PENDING step 1.4 decision 5: the principals that call CreateCluster, given kms:CreateGrant and kms:DescribeKey on the Secrets key. null (as built) leaves the statement out."
-  type        = list(string)
-  default     = null
-  nullable    = true
+# the Secrets key). The default is the recommendation, B; the creator is the CI apply
+# role, which calls CreateCluster.
+variable "eks_cluster_creator_grant" {
+  description = "PENDING step 1.4 decision 5; the default is the recommendation, B. The CI apply role's grant on the Secrets key for CreateCluster: via-eks (B), caller-account (A) or none (C), as modules/eks-cluster's cluster_creator_grant."
+  type        = string
+  default     = "via-eks"
 }
 
 # Pending the operator: decision 9 of the step 1.4 spec (WireGuard between the EKS nodes
-# with Cilium in chaining mode; cryptography). On, as modules/eks-cluster is built.
+# with Cilium in chaining mode; cryptography). The default is pending: the
+# recommendation A, subject to the spike.
 variable "eks_wireguard_enabled" {
-  description = "PENDING step 1.4 decision 9: whether Cilium encrypts traffic between the nodes with WireGuard. On as built."
+  description = "PENDING step 1.4 decision 9; the default is pending, recommendation A, subject to the spike. Whether Cilium encrypts traffic between the nodes with WireGuard."
   type        = bool
   default     = true
 }

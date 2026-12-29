@@ -103,6 +103,7 @@ variables {
   eks_view_principal_arns          = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-view_0123456789abcdef"]
   eks_edit_principal_arns          = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-edit_0123456789abcdef"]
   eks_cluster_admin_principal_arns = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-admin_0123456789abcdef"]
+  eks_key_administrator_arns       = ["arn:aws:iam::888888888888:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_rl-admin_0123456789abcdef"]
 }
 
 # The values files come from russetleaf-gitops; the mocked HTTP provider answers 200
@@ -238,8 +239,8 @@ run "eks_cluster" {
   }
 
   assert {
-    condition     = contains(local.eks_key_administrator_arns, "arn:aws:iam::888888888888:role/rl-aws-github-demo-apply")
-    error_message = "The role that runs demo-down administers the Secrets key, so the destroy can schedule its deletion."
+    condition     = local.eks_key_administrator_arns == tolist(var.eks_key_administrator_arns) && !contains(local.eks_key_administrator_arns, "arn:aws:iam::888888888888:role/rl-aws-github-demo-apply")
+    error_message = "The Secrets key's administrators are the input only; the root adds no CI apply role, which is pending step 1.4 decision 10."
   }
 
   assert {
@@ -253,7 +254,7 @@ run "answered_decisions" {
 
   assert {
     condition     = local.eks_node_role_ssm_managed_instance_core == false
-    error_message = "AmazonSSMManagedInstanceCore stays off the managed node group's role, as off Karpenter's (step 1.5 decision 3, A; the step 1.4 spec applies the same answer)."
+    error_message = "AmazonSSMManagedInstanceCore stays off the managed node group's role, as off Karpenter's (step 1.5 decision 3, answered 2026-12-29, recording pending)."
   }
 
   assert {
@@ -262,31 +263,41 @@ run "answered_decisions" {
   }
 }
 
-run "pending_decisions_as_built" {
+run "pending_decisions_default_to_recommendations" {
   command = plan
 
   assert {
-    condition     = var.eks_cluster_creator_arns == null
-    error_message = "The creator's grant on the Secrets key is left out until the operator answers step 1.4 decision 5."
+    condition     = var.eks_cluster_creator_grant == "via-eks"
+    error_message = "The creator's grant defaults to step 1.4 decision 5's recommendation (B), pending the operator."
   }
 
   assert {
     condition     = var.eks_wireguard_enabled == true
-    error_message = "WireGuard is on as built until the operator answers step 1.4 decision 9."
+    error_message = "WireGuard defaults to step 1.4 decision 9's recommendation (A, subject to the spike), pending the operator."
   }
 }
 
-run "pending_decision_5_set" {
+run "pending_decision_5_none" {
   command = plan
 
   variables {
-    eks_cluster_creator_arns = ["arn:aws:iam::888888888888:role/rl-aws-github-demo-apply"]
+    eks_cluster_creator_grant = "none"
   }
 
   assert {
-    condition     = var.eks_cluster_creator_arns == ["arn:aws:iam::888888888888:role/rl-aws-github-demo-apply"]
+    condition     = var.eks_cluster_creator_grant == "none"
     error_message = "Decision 5's answer is a variable, so it is a one-line change."
   }
+}
+
+run "refuses_missing_key_administrators" {
+  command = plan
+
+  variables {
+    eks_key_administrator_arns = []
+  }
+
+  expect_failures = [var.eks_key_administrator_arns]
 }
 
 run "karpenter" {
