@@ -8,14 +8,13 @@
 #
 # Every add-on that calls AWS uses EKS Pod Identity with its own role (decision 2 of
 # the step 0.2 spec, decided 2026-12-29: A), trusted by pods.eks.amazonaws.com with
-# aws:SourceOrgId: the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the EBS CSI
-# controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
+# aws:SourceOrgId and the session tags of its own workload (decision 6 of the step 1.4
+# spec, decided 2026-12-29: A): the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the
+# EBS CSI controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
 #
-# Pending the operator, each an input whose default is the spec's recommendation:
-# - decision 6 of the step 1.4 spec (session-tag conditions in the Pod Identity roles'
-#   trust): var.pod_identity_trust_session_tags, true (A);
-# - decision 7 (the EBS CSI driver's managed policy): var.ebs_csi_driver_policy,
-#   AmazonEBSCSIDriverPolicyV2 (A).
+# Pending the operator, an input whose default is the spec's recommendation:
+# - decision 7 of the step 1.4 spec (the EBS CSI driver's managed policy):
+#   var.ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A).
 
 locals {
   # Add-on name => the service account and the AWS managed policy of its Pod
@@ -41,15 +40,15 @@ locals {
     AmazonEBSCSIDriverPolicy   = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
   }
 
-  # Pending the operator: decision 6 of the step 1.4 spec (see the header). Add-on
-  # name => the session tags its role's trust requires: the cluster, kube-system and
-  # its service account (A), or none (B, aws:SourceOrgId only)
+  # Decision 6 of the step 1.4 spec, decided 2026-12-29: A. Add-on name => the session
+  # tags its role's trust requires, which EKS Pod Identity sets on every session: the
+  # cluster, kube-system and its service account
   pod_identity_trust_tags = {
-    for k, v in local.pod_identity_addons : k => var.pod_identity_trust_session_tags ? {
+    for k, v in local.pod_identity_addons : k => tomap({
       "aws:RequestTag/eks-cluster-name"           = local.name
       "aws:RequestTag/kubernetes-namespace"       = "kube-system"
       "aws:RequestTag/kubernetes-service-account" = v.service_account
-    } : {}
+    })
   }
 
   addons_before_nodes = {
@@ -79,7 +78,7 @@ locals {
 }
 
 # Each role's trust: Pod Identity within the Organization, plus the session-tag
-# conditions of local.pod_identity_trust_tags (pending decision 6, see the header)
+# conditions of local.pod_identity_trust_tags (decision 6, decided A)
 data "aws_iam_policy_document" "pod_identity_trust" {
   for_each = local.pod_identity_addons
 
