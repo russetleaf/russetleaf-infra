@@ -138,7 +138,7 @@ variable "client_security_group_ids" {
 }
 
 variable "secrets_manager_endpoint_security_group_id" {
-  description = "Under `SECRETS`, the security group of the Secrets Manager interface endpoint (`modules/network` output `endpoint_security_group_id`), which the proxy reaches on 443 to read the `wordpress` secret; that group must admit 443 from the proxy's security group (`proxy_security_group_id`). Not used under `IAM_AUTH`."
+  description = "Under `SECRETS`, the security group of the Secrets Manager interface endpoint (`modules/vpc-network` output `endpoint_security_group_id`), which the proxy reaches on 443 to read the `wordpress` secret; that group must admit 443 from the proxy (`modules/vpc-network`'s group admits 443 from the whole VPC range, so no rule from `proxy_security_group_id` is needed with it). Not used under `IAM_AUTH`."
   type        = string
   default     = null
 }
