@@ -109,7 +109,7 @@ resource "github_repository_ruleset" "agent_state_main" {
 }
 
 # No workflow files, so nothing in the repository ever runs on GitHub Actions; the
-# operator is the only bypass actor, as for russetleaf-onprem-jobs.
+# operator is the only bypass actor.
 resource "github_repository_ruleset" "agent_state_workflow_files" {
   repository  = "russetleaf-agent-state"
   name        = "workflow-files"
