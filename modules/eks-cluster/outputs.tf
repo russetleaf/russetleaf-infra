@@ -42,3 +42,8 @@ output "audit_stream_arn" {
   description = "The audit log's Firehose stream."
   value       = aws_kinesis_firehose_delivery_stream.audit.arn
 }
+
+output "node_group_name" {
+  description = "The managed node group's name (rl-<site_code>-sys), the node selector that keeps Karpenter's controller on the system nodes."
+  value       = aws_eks_node_group.system.node_group_name
+}

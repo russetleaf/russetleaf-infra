@@ -19,3 +19,36 @@ provider "aws" {
     }
   }
 }
+
+# The cluster's API, for the Helm releases (Cilium, Karpenter, Argo CD) and Argo CD's
+# namespace and Secret, all created in the same apply as the cluster. The token comes
+# from `aws eks get-token` at each call, with the same AWS credentials as the AWS
+# provider (the environment's), so no kubeconfig and no long-lived token is written;
+# the access entry that admits the apply role is modules/eks-cluster's (step 1.4 spec,
+# "Access entries").
+locals {
+  eks_exec = {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "aws"
+    args        = ["eks", "get-token", "--cluster-name", module.eks.cluster_name, "--region", "us-east-1", "--output", "json"]
+  }
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = module.eks.cluster_endpoint
+    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+    exec                   = local.eks_exec
+  }
+}
+
+provider "kubernetes" {
+  host                   = module.eks.cluster_endpoint
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
+
+  exec {
+    api_version = local.eks_exec.api_version
+    command     = local.eks_exec.command
+    args        = local.eks_exec.args
+  }
+}

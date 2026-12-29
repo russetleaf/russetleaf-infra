@@ -117,6 +117,7 @@ No modules.
 | <a name="output_cluster_endpoint"></a> [cluster\_endpoint](#output\_cluster\_endpoint) | The API server's endpoint, for the root module's Helm and Kubernetes providers. |
 | <a name="output_cluster_name"></a> [cluster\_name](#output\_cluster\_name) | The cluster's name. |
 | <a name="output_cluster_security_group_id"></a> [cluster\_security\_group\_id](#output\_cluster\_security\_group\_id) | The security group EKS created for the cluster, which the managed nodes use. |
+| <a name="output_node_group_name"></a> [node\_group\_name](#output\_node\_group\_name) | The managed node group's name (rl-<site\_code>-sys), the node selector that keeps Karpenter's controller on the system nodes. |
 | <a name="output_node_role_arn"></a> [node\_role\_arn](#output\_node\_role\_arn) | The managed node group's role. |
 | <a name="output_secrets_key_arn"></a> [secrets\_key\_arn](#output\_secrets\_key\_arn) | The Secrets key's ARN. |
 <!-- END_TF_DOCS -->

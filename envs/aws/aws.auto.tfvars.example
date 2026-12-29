@@ -14,3 +14,33 @@ dns_firewall_managed_threat_list_ids = {
   AWSManagedDomainsMalwareDomainList       = "rslvr-fdl-0000000000000000"
   AWSManagedDomainsBotnetCommandandControl = "rslvr-fdl-0000000000000000"
 }
+
+# The Organization ID, for the Pod Identity roles' trust:
+# aws organizations describe-organization --profile rl-aws-admin --query Organization.Id --output text
+organization_id = "o-0000000000"
+
+# The main network's address as a /32, the only address that reaches the cluster's
+# public API endpoint (step 1.4 spec, "Endpoint")
+eks_public_access_cidrs = ["192.0.2.10/32"]
+
+# envs/security's Kubernetes audit bucket (k8s-audit.tf), arn:aws:s3:::rl-org-k8s-audit-<suffix>
+k8s_audit_bucket_arn = "arn:aws:s3:::rl-org-k8s-audit-00000000"
+
+# The alerting module's security topic (step 1.7)
+security_alarm_topic_arns = ["arn:aws:sns:us-east-1:000000000000:rl-aws-security"]
+
+# Read once, then committed as the variable's default:
+# aws eks describe-addon-versions --profile rl-aws-admin --region us-east-1 \
+#   --kubernetes-version 1.37 --addon-name eks-pod-identity-agent \
+#   --query 'addons[0].addonVersions[0].addonVersion' --output text
+# (and the same with --addon-name aws-ebs-csi-driver)
+eks_addon_versions = {
+  pod_identity_agent = "v0.0.0-eksbuild.1"
+  ebs_csi_driver     = "v0.0.0-eksbuild.1"
+}
+
+# The permission-set roles in russetleaf-aws (ADR 1033):
+# aws iam list-roles --profile rl-aws-admin --path-prefix /aws-reserved/sso.amazonaws.com/ --query 'Roles[].Arn'
+eks_view_principal_arns          = ["arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_view_0000000000000000"]
+eks_edit_principal_arns          = ["arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_edit_0000000000000000"]
+eks_cluster_admin_principal_arns = ["arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_admin_0000000000000000"]

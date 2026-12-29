@@ -1,0 +1,84 @@
+# The EKS cluster rl-use1 (Phase 3 plan step 1.4; step 1.4 spec), through the module
+# eks-cluster: Kubernetes 1.37, the private and restricted public endpoint, Secrets
+# encrypted with a customer-managed key, the audit log to Log Archive, the system
+# managed node group rl-use1-sys of two Bottlerocket t3.medium nodes, the add-ons with
+# Pod Identity, and Cilium in chaining mode with the VPC CNI.
+#
+# Answered decisions this root follows:
+# - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
+#   chaining mode, not EKS Auto Mode (ADR 3003);
+# - step 1.4 decision 2 (C): a dedicated node pool for WordPress (host pinning, NIST
+#   SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only WordPress
+#   tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing is built for
+#   it here, and there are no isolated (Nitro Sandbox) pods;
+# - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
+#   the spike at the start of step 1.4 (AL2023 the fallback);
+# - step 1.5 decision 3 (A): AmazonSSMManagedInstanceCore off the node role, the same
+#   answer as for Karpenter's node role.
+#
+# Pending the operator, left as built and marked (step 1.4 spec, Decisions):
+# - decisions 3 and 4 (GuardDuty EKS Protection and Runtime Monitoring): organization
+#   settings in envs/security (GuardDutyProtectionPlans), nothing in this root;
+# - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_arns,
+#   null as built;
+# - decision 6 (session-tag conditions in the Pod Identity roles' trust): as built in
+#   modules/eks-cluster (addons.tf) and modules/eks-karpenter (controller.tf), trust by
+#   aws:SourceOrgId only;
+# - decision 7 (the EBS CSI driver's managed policy): AmazonEBSCSIDriverPolicy as built
+#   in modules/eks-cluster (addons.tf);
+# - decision 8 (customer-managed keys for the audit log's Firehose stream and log
+#   group): AWS-owned and CloudWatch Logs keys as built, with Checkov skips naming it in
+#   modules/eks-cluster;
+# - decision 9 (WireGuard): var.eks_wireguard_enabled, on as built.
+
+locals {
+  # The CI apply role (step 1.1), which runs demo-up and demo-down. Built from the
+  # account ID, so no ARN is committed
+  demo_apply_role_arn = "arn:aws:iam::${var.aws_account_id}:role/rl-aws-github-demo-apply"
+
+  # The apply role is a cluster admin: the same apply installs Cilium, Karpenter and
+  # Argo CD, whose charts create CRDs, cluster roles and webhooks, which nothing
+  # narrower than cluster-admin can create (step 1.4 spec, "Access entries")
+  eks_cluster_admin_principal_arns = distinct(concat([local.demo_apply_role_arn], var.eks_cluster_admin_principal_arns))
+
+  # demo-down's destroy schedules the Secrets key's deletion, so the apply role is
+  # one of its custodians
+  eks_key_administrator_arns = distinct(concat([local.demo_apply_role_arn], var.eks_key_administrator_arns))
+
+  # The apply role's sessions install Cilium, Karpenter and Argo CD, so they are
+  # expected to create workloads and webhooks (the persistence alarms, audit.tf)
+  eks_audit_expected_users = ["arn:aws:sts::*:assumed-role/rl-aws-github-demo-apply/*"]
+
+  # Step 1.5 decision 3 (A), applied to the managed node group's role as well
+  eks_node_role_ssm_managed_instance_core = false
+}
+
+module "eks" {
+  source = "../../modules/eks-cluster"
+
+  private_subnet_ids  = module.network.private_subnet_ids
+  public_access_cidrs = var.eks_public_access_cidrs
+  organization_id     = var.organization_id
+
+  key_administrator_arns = local.eks_key_administrator_arns
+  # PENDING step 1.4 decision 5
+  cluster_creator_arns = var.eks_cluster_creator_arns
+
+  node_role_ssm_managed_instance_core = local.eks_node_role_ssm_managed_instance_core
+
+  addon_versions = {
+    pod_identity_agent = var.eks_addon_versions.pod_identity_agent
+    ebs_csi_driver     = var.eks_addon_versions.ebs_csi_driver
+  }
+
+  # PENDING step 1.4 decision 9
+  wireguard_enabled = var.eks_wireguard_enabled
+
+  view_principal_arns          = var.eks_view_principal_arns
+  edit_principal_arns          = var.eks_edit_principal_arns
+  cluster_admin_principal_arns = local.eks_cluster_admin_principal_arns
+
+  log_archive_bucket_arn = var.k8s_audit_bucket_arn
+  audit_expected_users   = local.eks_audit_expected_users
+  alarm_topic_arns       = var.security_alarm_topic_arns
+}
