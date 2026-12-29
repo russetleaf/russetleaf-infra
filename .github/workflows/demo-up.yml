@@ -65,21 +65,24 @@ jobs:
           echo "::add-mask::${PREV_ARN}"
           pass="$(aws secretsmanager get-secret-value --secret-id "${PASS_ARN}" --query SecretString --output text)"
           echo "::add-mask::${pass}"
-          # The previous passphrase's secret always exists and holds "-" outside a
-          # rotation (bootstrap/passphrase.tf), so a failed read stops the run
-          prev="$(aws secretsmanager get-secret-value --secret-id "${PREV_ARN}" --query SecretString --output text)"
+          # During a passphrase rotation only: the old passphrase, for the fallback. The
+          # secret has no value until the first rotation (bootstrap/passphrase.tf creates
+          # it with no version; the state runbook expects ResourceNotFoundException), so a
+          # failed read is not an error, as in opentofu-apply.yml
+          prev="$(aws secretsmanager get-secret-value --secret-id "${PREV_ARN}" --query SecretString --output text 2>/dev/null || true)"
           if [ -n "${prev}" ] && [ "${prev}" != "-" ]; then echo "::add-mask::${prev}"; echo "TF_VAR_state_passphrase_previous=${prev}" >> "${GITHUB_ENV}"; fi
           echo "TF_VAR_state_passphrase=${pass}" >> "${GITHUB_ENV}"
       - name: Check the root's files kept out of Git
-        # PENDING design point: envs/aws needs backend.hcl (the state key's ARN) and
-        # aws.auto.tfvars (account IDs, the Log Archive buckets, the main network's
-        # address), both ignored by Git. Where this workflow gets them (apply
-        # environment secrets, or a Secrets Manager secret in russetleaf-aws read with
-        # the demo apply role) is not yet decided; until it is, the run stops here
+        # PENDING Phase 3 step 1.1 decision 4 (russetleaf-docs pull request #729; the
+        # step 1.1 spec, "Decisions"; recommendation A, apply environment secrets, one
+        # value each): envs/aws needs backend.hcl (the state key's ARN) and
+        # aws.auto.tfvars (account IDs, the Log Archive bucket, the managed domain
+        # lists, the main network's address), both ignored by Git; until it is
+        # answered, the run stops here
         run: |
           missing=""
           for f in backend.hcl aws.auto.tfvars; do [ -f "${ROOT}/${f}" ] || missing="${missing} ${f}"; done
-          if [ -n "${missing}" ]; then echo "::error::${ROOT} lacks${missing}: where the workflow gets them is pending (the envs/github README)"; exit 1; fi
+          if [ -n "${missing}" ]; then echo "::error::${ROOT} lacks${missing}: where the workflow gets them is pending Phase 3 step 1.1 decision 4 (the envs/github README)"; exit 1; fi
       - name: Apply envs/aws
         run: |
           tofu -chdir="${ROOT}" init -input=false -no-color -backend-config=backend.hcl
