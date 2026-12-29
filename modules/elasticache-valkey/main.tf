@@ -18,12 +18,12 @@ ephemeral "random_password" "token" {
 }
 
 resource "aws_secretsmanager_secret" "token" {
-  # Pending the operator (a brief is being written): whether the secret keeps the
-  # AWS managed key aws/secretsmanager, as built, or takes a customer-managed key
-  # checkov:skip=CKV_AWS_149:Pending the operator: built with the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050), until the key brief is answered; reads are limited by IAM to External Secrets' role
+  # The demo stack's secrets key, alias/rl-aws-secrets (step 1.6 decision 7: B):
+  # its policy lets only External Secrets' role decrypt, through Secrets Manager
   # checkov:skip=CKV2_AWS_57:The token is new with every demo stack (Phase 3 plan step 1.6), which replaces a rotation function
   name        = local.token_secret_name
   description = "The AUTH token of the Valkey replication group ${var.name}, new with every demo"
+  kms_key_id  = var.secrets_kms_key_arn
   # Created and destroyed with the demo stack: a recovery window would keep the
   # name taken at the next demo-up
   recovery_window_in_days = 0

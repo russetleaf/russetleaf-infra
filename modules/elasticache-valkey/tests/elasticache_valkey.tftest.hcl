@@ -14,6 +14,7 @@ mock_provider "aws" {
 variables {
   engine_version            = "8.1"
   kms_key_arn               = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
+  secrets_kms_key_arn       = "arn:aws:kms:us-east-1:111111111111:key/11111111-1111-1111-1111-111111111111"
   vpc_id                    = "vpc-0123456789abcdef0"
   private_subnet_ids        = ["subnet-aaaa", "subnet-bbbb", "subnet-cccc"]
   client_security_group_ids = ["sg-0eks0cluster0000"]
@@ -62,6 +63,11 @@ run "token_secret" {
   }
 
   assert {
+    condition     = aws_secretsmanager_secret.token.kms_key_id == var.secrets_kms_key_arn
+    error_message = "The token's secret is encrypted with the demo stack's secrets key alias/rl-aws-secrets (step 1.6 decision 7: B)."
+  }
+
+  assert {
     condition     = aws_secretsmanager_secret_version.token.secret_string == null && aws_secretsmanager_secret_version.token.secret_string_wo_version == 1
     error_message = "The token is never in state."
   }
@@ -104,4 +110,14 @@ run "key_is_a_kms_arn" {
   }
 
   expect_failures = [var.kms_key_arn]
+}
+
+run "secrets_key_required" {
+  command = plan
+
+  variables {
+    secrets_kms_key_arn = null
+  }
+
+  expect_failures = [var.secrets_kms_key_arn]
 }

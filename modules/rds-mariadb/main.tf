@@ -101,9 +101,12 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false
 
-  # The master password exists only in Secrets Manager, generated and rotated by RDS
-  username                    = var.master_username
-  manage_master_user_password = true
+  # The master password exists only in Secrets Manager, generated and rotated by RDS,
+  # under the demo stack's secrets key (decision 7: B). RDS cannot change this key
+  # once it manages the secret; the instance is new with every demo
+  username                      = var.master_username
+  manage_master_user_password   = true
+  master_user_secret_kms_key_id = var.secrets_kms_key_arn
 
   iam_database_authentication_enabled = local.iam_auth
 

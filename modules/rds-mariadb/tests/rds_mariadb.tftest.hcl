@@ -67,6 +67,7 @@ variables {
   proxy_auth_scheme              = "IAM_AUTH"
   guardduty_rds_login_monitoring = true
   kms_key_arn                    = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
+  secrets_kms_key_arn            = "arn:aws:kms:us-east-1:111111111111:key/11111111-1111-1111-1111-111111111111"
   vpc_id                         = "vpc-0123456789abcdef0"
   private_subnet_ids             = ["subnet-aaaa", "subnet-bbbb", "subnet-cccc"]
   client_security_group_ids      = ["sg-0eks0cluster0000"]
@@ -93,6 +94,11 @@ run "instance" {
   assert {
     condition     = aws_db_instance.this.manage_master_user_password && aws_db_instance.this.password == null
     error_message = "The master password exists only in Secrets Manager."
+  }
+
+  assert {
+    condition     = aws_db_instance.this.master_user_secret_kms_key_id == var.secrets_kms_key_arn
+    error_message = "The master secret RDS manages is encrypted with the demo stack's secrets key alias/rl-aws-secrets (step 1.6 decision 7: B), not aws/secretsmanager."
   }
 
   assert {
@@ -220,6 +226,16 @@ run "proxy_with_secret" {
   }
 
   assert {
+    condition     = aws_secretsmanager_secret.app[0].kms_key_id == var.secrets_kms_key_arn
+    error_message = "The wordpress secret is encrypted with the demo stack's secrets key alias/rl-aws-secrets (step 1.6 decision 7: B)."
+  }
+
+  assert {
+    condition     = local.proxy_reads_secrets_key
+    error_message = "Under SECRETS, the proxy's role gets kms:Decrypt on the secrets key through Secrets Manager."
+  }
+
+  assert {
     condition     = aws_secretsmanager_secret_version.app[0].secret_string == null && aws_secretsmanager_secret_version.app[0].secret_string_wo_version == 1
     error_message = "The password is written only through the write-only argument, never into state."
   }
@@ -254,6 +270,25 @@ run "security_groups" {
     condition     = length(aws_vpc_security_group_egress_rule.proxy_to_secrets_manager) == 0
     error_message = "Under IAM_AUTH, the proxy has no secret and no rule to Secrets Manager."
   }
+}
+
+run "proxy_end_to_end_iam_needs_no_key" {
+  command = plan
+
+  assert {
+    condition     = !local.proxy_reads_secrets_key
+    error_message = "Under IAM_AUTH the proxy reads no secret, so its role gets no key permission."
+  }
+}
+
+run "secrets_key_required" {
+  command = plan
+
+  variables {
+    secrets_kms_key_arn = null
+  }
+
+  expect_failures = [var.secrets_kms_key_arn]
 }
 
 run "secrets_needs_endpoint_group" {

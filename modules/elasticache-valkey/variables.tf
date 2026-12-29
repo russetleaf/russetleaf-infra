@@ -34,6 +34,18 @@ variable "kms_key_arn" {
   }
 }
 
+# The token's secret: the demo stack's secrets key, step 1.6 spec decision 7
+# (decided 2026-12-29: B)
+variable "secrets_kms_key_arn" {
+  description = "The ARN of the customer-managed key `alias/rl-aws-secrets` from `envs/aws-edge`, for the AUTH token's secret, which only External Secrets' role decrypts (step 1.6 spec decision 7, decided 2026-12-29: B)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^arn:aws:kms:", var.secrets_kms_key_arn))
+    error_message = "secrets_kms_key_arn is a KMS key ARN: alias/rl-aws-secrets (decision 7), never null, which would fall back to aws/secretsmanager."
+  }
+}
+
 variable "vpc_id" {
   description = "The demo VPC's ID (`modules/network`, step 1.3)."
   type        = string

@@ -12,6 +12,8 @@
 locals {
   app_secret_name = "rl/${var.site}/wordpress/db-${var.app_username}"
   proxy_role_name = "rl-${var.site}-rds-proxy-${var.app_username}"
+  # Under SECRETS only, the proxy reads its secret, so its role needs the key
+  proxy_reads_secrets_key = !local.iam_auth
   # The proxy's resource ID (prx-...), which clients' rds-db:connect names
   proxy_resource_id = element(split(":", aws_db_proxy.this.arn), 6)
 }
@@ -24,14 +26,15 @@ ephemeral "aws_secretsmanager_random_password" "app" {
 }
 
 resource "aws_secretsmanager_secret" "app" {
-  # Pending the operator (a brief is being written): whether the secret keeps the
-  # AWS managed key aws/secretsmanager, as built, or takes a customer-managed key
-  # checkov:skip=CKV_AWS_149:Pending the operator: built with the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050), until the key brief is answered; reads are limited by IAM to the proxy's role and the db-setup Job's role
+  # The demo stack's secrets key, alias/rl-aws-secrets (step 1.6 decision 7: B):
+  # its policy lets only the proxy's and db-setup's roles decrypt, through Secrets
+  # Manager
   # checkov:skip=CKV2_AWS_57:Rotation is built when var.wordpress_secret_rotation_lambda_arn is set (the plan's fallback, alternating users); the secret is created anew with every demo stack
   count = local.iam_auth ? 0 : 1
 
   name        = local.app_secret_name
   description = "The ${var.app_username} database user's password, read by the RDS Proxy ${var.name}"
+  kms_key_id  = var.secrets_kms_key_arn
   # Created and destroyed with the demo stack: a recovery window would keep the
   # name taken at the next demo-up
   recovery_window_in_days = 0
@@ -94,15 +97,34 @@ data "aws_iam_policy_document" "proxy" {
     }
   }
 
-  # The secret only; with aws/secretsmanager (pending the operator) no key statement
-  # is needed, and a customer-managed key would add kms:Decrypt through Secrets
-  # Manager here
+  # The secret only
   dynamic "statement" {
     for_each = local.iam_auth ? [] : [1]
     content {
       sid       = "ReadAppSecret"
       actions   = ["secretsmanager:GetSecretValue"]
       resources = [aws_secretsmanager_secret.app[0].arn]
+    }
+  }
+
+  # Its key, alias/rl-aws-secrets, only to decrypt that secret through Secrets
+  # Manager (decision 7: B); the key's policy names this role among its readers
+  dynamic "statement" {
+    for_each = local.proxy_reads_secrets_key ? [1] : []
+    content {
+      sid       = "DecryptAppSecret"
+      actions   = ["kms:Decrypt"]
+      resources = [var.secrets_kms_key_arn]
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["secretsmanager.${local.region}.amazonaws.com"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:SecretARN"
+        values   = [aws_secretsmanager_secret.app[0].arn]
+      }
     }
   }
 }
