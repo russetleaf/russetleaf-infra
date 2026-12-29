@@ -116,7 +116,7 @@ class Summary(unittest.TestCase):
         accepted = ps.check_accepted([{"check": "s3_b", "account": "shared", "resource": "r1",
                                        "reason": "public by design", "review": "2027-06-01"}])
         md, counts = ps.summarize(self.findings, accepted, ["shared", "onprem"], TODAY)
-        self.assertEqual(counts, {"critical": 1, "high": 1})
+        self.assertEqual(counts, {"passed": 1, "failed": 3, "accepted": 1, "critical": 1, "high": 1})
         self.assertIn("| shared | CIS 5.0 | 1 | 0 | 0 | 0 | 0 | 0 |", md)
         self.assertIn("| shared | AWS FSBP | 1 | 0 | 0 | 0 | 0 | 1 |", md)
         self.assertIn("| shared | All checks | 1 | 1 | 0 | 0 | 0 | 1 |", md)
@@ -158,7 +158,7 @@ class Summary(unittest.TestCase):
             with redirect_stdout(stdout):
                 code = ps.main(["summary", "--expect", "shared", "--output", str(out), str(src)])
             self.assertEqual(code, 0)
-            self.assertEqual(stdout.getvalue(), "critical=1\nhigh=2\n")
+            self.assertEqual(stdout.getvalue(), "passed=1\nfailed=3\naccepted=0\ncritical=1\nhigh=2\n")
             self.assertTrue(out.read_text().startswith("# Prowler summary"))
 
     def test_main_summary_fails_when_an_account_is_missing(self):

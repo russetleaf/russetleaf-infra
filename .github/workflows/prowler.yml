@@ -4,16 +4,17 @@ name: prowler
 # opinion to Security Hub. Each job signs in with its account's audit role through
 # GitHub OIDC; the roles trust only the workflow named exactly prowler on main, and
 # their ARNs are Actions secrets (AWS_ROLE_AUDIT_<CODE>), so this public file holds no
-# account ID. The run's logs and artifacts are public too: each job masks its account
-# ID first, and uploads only a copy of Prowler's output with the ID replaced by the
-# account code (tools/prowler_summary.py redact), which fails if any 12-digit number
-# is left.
+# account ID. The run's logs and job summaries are public too: each job masks the
+# account IDs first, redacts Prowler's output (tools/prowler_summary.py redact, which
+# fails if any 12-digit number is left) and summarizes it on the runner, and publishes
+# only its account's counts of passed and failed findings in the job summary. No report
+# or summary is uploaded: what the run publishes of the findings is the spec's decision
+# 4, pending the operator.
 #
-# Pending the operator (spec decisions): where the summary and the accepted findings
-# live (decision 1; until then the summary is the run's job summary and an artifact,
-# and no accepted-findings file is read), the message to #rl-security (decision 2; the
-# summary step prints the counts it will send) and the management account's sign-in
-# for its run from the workstation (decision 3).
+# Also pending the operator (spec decisions): where the summary and the accepted
+# findings live (decision 1; no accepted-findings file is read yet), the message to
+# #rl-security (decision 2; the counts include the critical and high ones it will send)
+# and the management account's sign-in for its run from the workstation (decision 3).
 on:
   schedule:
     # Mondays at 09:00 New York time (ADR 1062); the gate job keeps only the first
@@ -125,44 +126,23 @@ jobs:
           python3 tools/prowler_summary.py redact "${accounts[@]}" \
             --input "${RUNNER_TEMP}/out" --output "${RUNNER_TEMP}/redacted"
           ls "${RUNNER_TEMP}/redacted/prowler-${CODE}.ocsf.json"
-      - name: Keep the redacted report (90 days)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: prowler-${{ matrix.code }}
-          path: ${{ runner.temp }}/redacted
-          if-no-files-found: error
-
-  summary:
-    needs: [gate, scan]
-    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read # checkout, for tools/prowler_summary.py
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: prowler-*
-          path: ${{ runner.temp }}/reports
-      - name: Summarize the accounts' findings
-        id: summary
+      # Only the counts leave the runner until the spec's decision 4 is answered: the
+      # redacted report and the full summary stay on it, and are discarded with it.
+      - name: Publish the counts only
         run: |
-          mapfile -t files < <(find "${RUNNER_TEMP}/reports" -name '*.ocsf.json' | sort)
-          code=0
-          python3 tools/prowler_summary.py summary --expect shared,onprem,security,logs,backup,policytest \
-            --output "${RUNNER_TEMP}/summary.md" "${files[@]}" > "${RUNNER_TEMP}/counts" || code=$?
-          # The failed critical and high findings not accepted, for the Slack message
-          # (decision 2, pending)
-          tee -a "${GITHUB_OUTPUT}" < "${RUNNER_TEMP}/counts"
-          cat "${RUNNER_TEMP}/summary.md" >> "${GITHUB_STEP_SUMMARY}"
-          exit "${code}"
-      - name: Keep the summary (90 days)
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: prowler-summary
-          path: ${{ runner.temp }}/summary.md
-          if-no-files-found: error
+          python3 tools/prowler_summary.py summary --expect "${CODE}" \
+            --output "${RUNNER_TEMP}/summary.md" "${RUNNER_TEMP}/redacted/prowler-${CODE}.ocsf.json" \
+            > "${RUNNER_TEMP}/counts"
+          # Nothing but <name>=<number> lines may reach the public job summary
+          if grep -Evq '^[a-z]+=[0-9]+$' "${RUNNER_TEMP}/counts"; then
+            echo "::error::The summary printed something other than counts; nothing is published"
+            exit 1
+          fi
+          cat "${RUNNER_TEMP}/counts"
+          {
+            echo "### Prowler counts: ${CODE}"
+            echo
+            echo "| Findings | Count |"
+            echo "| --- | --- |"
+            sed -E 's/^([a-z]+)=([0-9]+)$/| \1 | \2 |/' "${RUNNER_TEMP}/counts"
+          } >> "${GITHUB_STEP_SUMMARY}"

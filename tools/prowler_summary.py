@@ -14,10 +14,12 @@ Two commands:
            for CIS AWS Foundations 5.0 (the version Security Hub runs) and for AWS
            Foundational Security Best Practices; then the failures only newer CIS
            versions map; then the accepted findings with their reasons. It prints
-           the failed critical and high findings not accepted, as `critical=<n>` and
-           `high=<n>`, for the Slack message, and fails (exit 1, after writing the
-           summary) when an expected account has no findings or an input still
-           holds an account ID.
+           the counts, the only part the public run publishes until the spec's
+           decision 4 is answered: `passed=<n>`, `failed=<n>` (not accepted),
+           `accepted=<n>`, and the failed critical and high findings not accepted,
+           `critical=<n>` and `high=<n>`, for the Slack message; and it fails
+           (exit 1, after writing the summary) when an expected account has no
+           findings or an input still holds an account ID.
 
 The accepted findings (`--accepted <file>`, YAML or JSON) are a list of entries
 with `check` (Prowler's check ID), `account` (the account code), `resource` (the
@@ -117,6 +119,7 @@ def fields(f):
         "account": str(f.get("cloud", {}).get("account", {}).get("uid", "?")),
         "resource": ((f.get("resources") or [{}])[0]).get("uid", "?"),
         "severity": str(f.get("severity", "")).lower(),
+        "status": f.get("status_code"),
         "failed": f.get("status_code") == "FAIL",
         "frameworks": [norm(k) for k in (f.get("unmapped", {}).get("compliance") or {})],
         "raw_frameworks": sorted((f.get("unmapped", {}).get("compliance") or {})),
@@ -128,7 +131,8 @@ def in_framework(item, prefix):
 
 
 def summarize(findings, accepted, expected, today):
-    """Return the Markdown summary and the failed critical and high not accepted."""
+    """Return the Markdown summary and the counts: passed findings, failed ones not
+    accepted, accepted ones, and the failed critical and high not accepted."""
     items = [fields(f) for f in findings]
     by_key = {(a["check"], a["account"], a["resource"]): a for a in accepted}
     failed = [i for i in items if i["failed"]]
@@ -178,7 +182,10 @@ def summarize(findings, accepted, expected, today):
     else:
         lines.append("None.")
 
-    counts = {s: sum(1 for i in failed if i["severity"] == s and not i["accepted"]) for s in ("critical", "high")}
+    counts = {"passed": sum(1 for i in items if i["status"] == "PASS"),
+              "failed": sum(1 for i in failed if not i["accepted"]),
+              "accepted": sum(1 for i in failed if i["accepted"])}
+    counts.update({s: sum(1 for i in failed if i["severity"] == s and not i["accepted"]) for s in ("critical", "high")})
     return "\n".join(lines) + "\n", counts
 
 
