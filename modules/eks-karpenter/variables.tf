@@ -31,8 +31,9 @@ variable "karpenter_version" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: pending decision 3 of the step 1.5 spec (the same answer applies to the managed node group's role)."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: decision 3 of the step 1.5 spec, answered A on 2026-12-29 (the policy stays off Karpenter's node role)."
   type        = bool
+  default     = false
 }
 
 variable "node_ami_family" {

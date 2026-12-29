@@ -28,9 +28,8 @@ override_data {
 }
 
 variables {
-  cluster_name                        = "rl-use1"
-  organization_id                     = "o-exampleorg1"
-  node_role_ssm_managed_instance_core = false
+  cluster_name    = "rl-use1"
+  organization_id = "o-exampleorg1"
 }
 
 run "names" {
@@ -112,7 +111,7 @@ run "node_role" {
 
   assert {
     condition     = toset(keys(aws_iam_role_policy_attachment.node)) == toset(["worker", "ecr_pull"])
-    error_message = "The node role has the worker and ECR pull policies: no CNI policy, and no SSM unless chosen."
+    error_message = "The node role has the worker and ECR pull policies by default: no CNI policy, and no SSM (step 1.5 decision 3, A)."
   }
 
   assert {

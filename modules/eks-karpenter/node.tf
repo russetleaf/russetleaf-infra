@@ -5,8 +5,8 @@
 # The managed policies are those Karpenter's reference names for nodes, except:
 # - AmazonEKS_CNI_Policy is left off, since the VPC CNI's aws-node has its own Pod
 #   Identity role (modules/eks-cluster; step 0.2 decision 2, A);
-# - AmazonSSMManagedInstanceCore is var.node_role_ssm_managed_instance_core, with no
-#   default, pending decision 3 of the step 1.5 spec.
+# - AmazonSSMManagedInstanceCore is var.node_role_ssm_managed_instance_core, false by
+#   default: decision 3 of the step 1.5 spec, answered A on 2026-12-29.
 #
 # The nodes' operating system is Bottlerocket (step 0.2 decision 5, answered B,
 # pending the step 1.4 spike, AL2023 the fallback): var.node_ami_family, output for
