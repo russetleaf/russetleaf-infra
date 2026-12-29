@@ -299,7 +299,7 @@ Expected: `SecretSynced` and `READY` `True`, then a number above 100, the encode
 
 ## The values set by hand in Secrets Manager
 
-> **For the verifier:** this procedure is to be checked against the AWS CLI's and the Bitwarden CLI's documentation before it is handed to the operator ([`AGENTS.md`](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), "A script that changes a system is a procedure"). Not yet verified.
+> **For the verifier:** this procedure is to be checked against the AWS CLI's and the Bitwarden CLI's documentation before it is handed to the operator ([`AGENTS.md`](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), "A script that changes a system is a procedure"). Checked by the verifier on 2026-12-29 and corrected from its findings; the messages marked "seen on screen, not documented" are not in the vendors' documentation, so a screen that differs is followed and this section fixed to match.
 
 Four entries in `secrets.tf` hold values that OpenTofu does not know, so the operator sets them from Bitwarden once the apply has created them, before the `russetleaf-gitops` change whose `ExternalSecret`s read them is merged (improvement I1-106). Each value is piped from Bitwarden into `aws secretsmanager put-secret-value --secret-string file:///dev/stdin`, so it never reaches a command line, a file or the screen. The same commands replace a value after a rotation or a leak; External Secrets brings it into the cluster within an hour.
 
@@ -333,16 +333,21 @@ Expected: an ARN ending `:assumed-role/AWSReservedSSO_admin_<suffix>/<user>` in 
 aws sso login --sso-session russetleaf
 ```
 
-It opens the AWS access portal, `https://russetleaf.awsapps.com/start`, which asks, in the order it shows them, for the IAM Identity Center user's name and its password, both in the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a touch of a YubiKey, its MFA device, and then, if it appears, an approval screen for a client whose name begins with `botocore-client-`, where the operator selects its allow button. The profile `rl-onprem-admin` is the account russetleaf-onprem with the permission set `admin`. Expected: `Successfully logged into Start URL: https://russetleaf.awsapps.com/start`; then run Step 1 again.
+It opens the AWS access portal, `https://russetleaf.awsapps.com/start`, which asks, in the order it shows them, for the IAM Identity Center user's name and its password, both in the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a touch of a YubiKey, its MFA device, and then, if it appears, an approval screen for a client whose name begins with `botocore-client-` (seen on screen, not documented), where the operator selects its allow button. The profile `rl-onprem-admin` is the account russetleaf-onprem with the permission set `admin`. Expected: `Successfully logged into Start URL: https://russetleaf.awsapps.com/start` (seen on screen, not documented); then run Step 1 again, which shows the ARN.
 
-**Step 3. Unlock Bitwarden** (only if Step 1 printed `Bitwarden LOCKED`), in a block of its own, not logged, since `bw unlock` asks `Master password:`: the Bitwarden master password of the project's account, typed from memory. The block sets the data folder too, so both variables last in the terminal:
+**Step 3. Unlock Bitwarden** (only if Step 1 printed `Bitwarden LOCKED`). First set the CLI's data folder in the terminal, in a block of its own, not logged, since the variable must last for the unlock:
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+```
+
+Expected: no output. Then unlock, in a block of its own, not logged, since `bw unlock` asks `Master password:`: the Bitwarden master password of the project's account, typed from memory. The session key goes straight into `BW_SESSION`, never to the screen:
+
+```bash
 export BW_SESSION="$(bw unlock --raw)"
 ```
 
-Expected: no output, and the prompt returns.
+Expected: the prompt `Master password:`, then no output, and the prompt returns.
 
 **Step 4. Check the Bitwarden items (read-only),** each found once by its exact name with its fields filled, no value shown:
 
@@ -350,12 +355,12 @@ Expected: no output, and the prompt returns.
 export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
 bw sync
 for n in 'Slack russetleaf - bot token' 'Healthchecks.io russetleaf - rl-onprem alertmanager ping URL' 'rl-onprem - Grafana admin login'; do
-  bw list items --search "${n}" | jq -r --arg n "${n}" '[.[] | select(.name == $n)]
-    | "\(length) item(s) named \($n): username \(if (.[0].login.username // "") == "" then "EMPTY" else "set" end), password \(if (.[0].login.password // "") == "" then "EMPTY" else "set" end)"'
+  bw list items --search "${n}" | jq -r --arg n "${n}" '"\(length) search result(s) for \($n)", ([.[] | select(.name == $n)]
+    | "\(length) item(s) named \($n): username \(if (.[0].login.username // "") == "" then "EMPTY" else "set" end), password \(if (.[0].login.password // "") == "" then "EMPTY" else "set" end)")'
 done
 ```
 
-Expected: `Syncing complete.`, then `1 item(s) named` for each of the three items, each with `password set`, and `rl-onprem - Grafana admin login` with `username set` too (the bot token's and the ping URL's username may be `EMPTY`). Any other count, or `password EMPTY`: stop.
+Expected: `Syncing complete.` (seen on screen, not documented), then for each of the three items `1 search result(s) for` and `1 item(s) named`, each with `password set`, and `rl-onprem - Grafana admin login` with `username set` too (the bot token's and the ping URL's username may be `EMPTY`). Any other count, or `password EMPTY`: stop. A search that finds more than one item (for example a retired copy) is cleared up in Bitwarden before going on, since `bw get` in the next steps refuses a search with more than one result.
 
 **Step 5. Set the four values,** piped from Bitwarden:
 
@@ -400,15 +405,40 @@ unset -f get
 
 Expected: `match` for each of the four entries (`--output text` ends the value with a newline, which the `echo` after each Bitwarden value matches). `DIFFERENT` for an entry: run Step 5 again for it, then this step.
 
-**Step 7. Lock Bitwarden,** in a block of its own, not logged, since `unset` must act on the terminal itself:
+**Step 7. Check that the values work,** each read from its Secrets Manager entry, as External Secrets will read it, and sent through standard input, never on a command line or the screen: the bot token to Slack's [`auth.test`](https://api.slack.com/methods/auth.test) in an `Authorization` header (`curl --header @-`), and the ping URL as a request to healthchecks.io (`curl -K -`, the URL in a curl configuration read from standard input), which counts as one ping of the check `rl-onprem alertmanager`, harmless since Alertmanager pings it every minute:
+
+```bash
+p=(--profile rl-onprem-admin --region us-east-1)
+get() { aws secretsmanager get-secret-value "${p[@]}" --secret-id "$1" --query SecretString --output text; }
+for id in rl/onprem/argocd/slack-bot-token rl/onprem/monitoring/slack-bot-token; do
+  t="$(get "${id}")" && [ -n "${t}" ] \
+    && printf 'Authorization: Bearer %s\n' "${t}" \
+    | curl -s -X POST https://slack.com/api/auth.test --header @- | jq -c --arg id "${id}" '{entry: $id, ok, error}' \
+    || echo "${id}: NOT read"
+done
+u="$(get rl/onprem/monitoring/heartbeat-url)" && [ -n "${u}" ] \
+  && printf 'url = "%s"\n' "${u}" | curl -s -o /dev/null -w 'Heartbeat URL: HTTP %{http_code}\n' -K - \
+  || echo "Heartbeat URL: NOT read"
+unset p t u id
+unset -f get
+```
+
+Expected: `{"entry":"rl/onprem/argocd/slack-bot-token","ok":true,"error":null}` and the same for `rl/onprem/monitoring/slack-bot-token`; `"ok":false` (Slack documents `invalid_auth` and `account_inactive` among its errors) means the token in Bitwarden does not work, and is replaced as the credential leak runbook's Slack bot token fix describes. Then `Heartbeat URL: HTTP 200`; `HTTP 404` means no check answers to the URL, which is replaced as that runbook's heartbeat URL fix describes. Grafana's admin password works only once Grafana reads it, so it is checked by signing in once the `russetleaf-gitops` change has synced, as the [credential leak runbook](https://docs.russetleaf.dev/runbooks/credential-leak/#grafana-admin-password)'s Grafana admin password fix, step 3, checks it: at `https://monitoring.russetleaf.dev`, Cloudflare Access's one-time PIN, then the user name `admin` and the password from the item `rl-onprem - Grafana admin login`.
+
+**Step 8. Lock Bitwarden:**
 
 ```bash
 export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
 bw lock
+```
+
+Expected: `Your vault is locked.` (seen on screen, not documented). Then clear the session key from the terminal, in a block of its own, not logged, since `unset` must act on the terminal itself:
+
+```bash
 unset BW_SESSION
 ```
 
-Expected: `Your vault is locked.`
+Expected: no output.
 
 Once the `russetleaf-gitops` change is merged and synced, its `bootstrap/onprem/README.md` ("The secrets from Secrets Manager") checks that the five `ExternalSecret`s are `SecretSynced`.
 
