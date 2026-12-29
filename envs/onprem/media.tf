@@ -2,17 +2,18 @@
 # CloudFront with origin access control reads the private media bucket's uploads/
 # prefix, on the flat-rate Free plan, behind an AWS WAF web ACL, with an ACM
 # certificate and a DNS-only record in Cloudflare. S3-Uploads writes keys under uploads/
-# and builds URLs from S3_UPLOADS_BUCKET_URL (https://media.russetleaf.dev), so every
-# other key, personal-data exports at the bucket's root included (decision 8, pending),
-# answers 403 through the distribution. Everything is in us-east-1.
+# and builds URLs from S3_UPLOADS_BUCKET_URL (https://media.russetleaf.dev); every key
+# outside uploads/ answers 403 through the distribution. Every key under uploads/ is
+# readable, so until decision 8 (pending) is answered and built, the personal-data
+# exports WordPress writes to uploads/wp-personal-data-exports/ are readable and
+# cacheable through the distribution too. Everything is in us-east-1.
 
 # The Free plan requires a web ACL in the CLOUDFRONT scope and allows 5 rules and no
 # WAF logs (CloudWatch metrics on every rule: WAF.10, WAF.12). The media hostname serves
 # only images from S3, so the WordPress rules (the login rate limit and the xmlrpc
-# block) are off; the spec names the common rule set and the IP reputation list, and
-# known bad inputs (Log4j) is kept on as module waf-web-acl's default. The rule set and
-# the name rl-onprem-media (no row for web ACLs in the naming standard yet) are pending
-# the operator's confirmation.
+# block) are off. Pending the operator (spec 5.2, pending decisions of 2026-12-29): the
+# rule set (decision 1, built as option A), the name rl-onprem-media (decision 4) and
+# the lower-case metric names rl-onprem-media-<rule> (decision 5).
 module "media_web_acl" {
   source = "../../modules/waf-web-acl"
 

@@ -128,7 +128,8 @@ resource "aws_securityhub_automation_rule" "iam_28_member_accounts" {
 # CloudFront is global, and global resources' controls run only in us-east-1 (the
 # policy above), so one rule in us-east-1 covers it. The distribution's ID is known only
 # after envs/onprem's apply creates it (its output media_distribution_id), so the rule
-# is created once var.onprem_media_distribution_id is set.
+# is created once var.onprem_media_distribution_id is set. Its name follows the two
+# rules above, pending the operator (spec 5.2, pending decision 6 of 2026-12-29).
 resource "aws_securityhub_automation_rule" "cloudfront_media" {
   count    = var.onprem_media_distribution_id == null ? 0 : 1
   provider = aws.security

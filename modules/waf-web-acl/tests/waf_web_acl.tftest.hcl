@@ -54,6 +54,14 @@ run "edge_five_rules" {
     condition     = length(aws_wafv2_web_acl_logging_configuration.this) == 0
     error_message = "Logging is off unless asked for (the Free plan has no WAF logs)."
   }
+
+  assert {
+    condition = toset([for r in aws_wafv2_web_acl.this.rule : r.visibility_config[0].metric_name]) == toset([
+      "rl-aws-xmlrpc-block", "rl-aws-wp-login-rate", "rl-aws-edge-ip-reputation",
+      "rl-aws-edge-known-bad-inputs", "rl-aws-edge-core-rule-set",
+    ])
+    error_message = "Metric names must be lower case, rl-<scope>-<purpose>-<rule key> (step 5.2 spec, pending decision 5)."
+  }
 }
 
 run "login_rate_rule" {
