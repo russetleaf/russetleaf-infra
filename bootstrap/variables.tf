@@ -10,12 +10,12 @@ variable "state_passphrase" {
 }
 
 variable "account_ids" {
-  description = "The member accounts' IDs by account code (shared, onprem, security, logs, backup, policytest); kept out of Git, in bootstrap.tfvars."
+  description = "The member accounts' IDs by account code (shared, onprem, security, logs, backup, policytest, aws); kept out of Git, in bootstrap.tfvars."
   type        = map(string)
 
   validation {
-    condition = alltrue([for code in ["shared", "onprem", "security", "logs", "backup", "policytest"] :
+    condition = alltrue([for code in ["shared", "onprem", "security", "logs", "backup", "policytest", "aws"] :
     can(regex("^[0-9]{12}$", lookup(var.account_ids, code, "")))])
-    error_message = "account_ids needs a 12-digit ID for each of shared, onprem, security, logs, backup and policytest."
+    error_message = "account_ids needs a 12-digit ID for each of shared, onprem, security, logs, backup, policytest and aws."
   }
 }

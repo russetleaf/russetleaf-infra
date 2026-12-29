@@ -67,7 +67,7 @@ resource "aws_kms_key" "state" {
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.state_key.json
 
-  depends_on = [module.roles_shared]
+  depends_on = [module.roles_shared, module.roles_aws]
 
   lifecycle {
     prevent_destroy = true
@@ -167,16 +167,20 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 # --- The bucket policy ---
 
 locals {
-  # Each plan and apply role's own state and lock objects, by role (onprem-plan, ...)
+  # Each plan and apply role's own state and lock objects, by role (shared-plan, ...),
+  # and the state objects it only reads (aws-demo-apply reads the edge's), which
+  # terraform_remote_state reads without a lock
   role_state_objects = {
     for name, r in local.state_roles : name => {
       arn = r.arn
-      objects = flatten([for key in local.state_keys[r.code] : [
+      objects = flatten([for key in r.write_keys : [
         "${local.state_bucket_arn}/${key}",
         "${local.state_bucket_arn}/${key}.tflock", # use_lockfile (OpenTofu's lockFileSuffix)
       ]])
+      read_objects = [for key in r.read_keys : "${local.state_bucket_arn}/${key}"]
     }
   }
+  role_read_only_objects = { for name, r in local.role_state_objects : name => r if length(r.read_objects) > 0 }
 }
 
 data "aws_iam_policy_document" "state_bucket" {
@@ -223,6 +227,19 @@ data "aws_iam_policy_document" "state_bucket" {
     }
   }
 
+  dynamic "statement" {
+    for_each = local.role_read_only_objects
+    content {
+      sid       = "ReadState${replace(title(replace(statement.key, "-", " ")), " ", "")}"
+      actions   = ["s3:GetObject"]
+      resources = statement.value.read_objects
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value.arn]
+      }
+    }
+  }
+
   # A same-account role's IAM policy (ReadOnlyAccess: s3:Get*) would otherwise read
   # every key, including old versions. Matched on aws:PrincipalArn, which IAM does
   # not convert to a role ID, so the Deny still applies to a recreated role.
@@ -232,7 +249,28 @@ data "aws_iam_policy_document" "state_bucket" {
       sid           = "OnlyOwnState${replace(title(replace(statement.key, "-", " ")), " ", "")}"
       effect        = "Deny"
       actions       = ["s3:GetObject*", "s3:PutObject*", "s3:DeleteObject*"]
-      not_resources = statement.value.objects
+      not_resources = concat(statement.value.objects, statement.value.read_objects)
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "ArnEquals"
+        variable = "aws:PrincipalArn"
+        values   = [statement.value.arn]
+      }
+    }
+  }
+
+  # The state a role only reads is never written or deleted by it, whatever its
+  # IAM policy says
+  dynamic "statement" {
+    for_each = local.role_read_only_objects
+    content {
+      sid       = "ReadOnlyState${replace(title(replace(statement.key, "-", " ")), " ", "")}"
+      effect    = "Deny"
+      actions   = ["s3:PutObject*", "s3:DeleteObject*"]
+      resources = statement.value.read_objects
       principals {
         type        = "*"
         identifiers = ["*"]
@@ -255,5 +293,6 @@ resource "aws_s3_bucket_policy" "state" {
   depends_on = [
     aws_s3_bucket_public_access_block.state,
     module.roles_shared,
+    module.roles_aws,
   ]
 }

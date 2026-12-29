@@ -25,5 +25,6 @@ output "audit_roles" {
     logs       = module.roles_logs.audit_role_arn
     backup     = module.roles_backup.audit_role_arn
     policytest = module.roles_policytest.audit_role_arn
+    aws        = module.roles_aws.audit_role_arn
   }
 }
