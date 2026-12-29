@@ -4,6 +4,19 @@
 # subscription, the origin secret, SES with DKIM, the RDS and DNSSEC keys, and DNSSEC
 # signing with the DS record last.
 
+locals {
+  # SizeRestrictions_BODY counts instead of blocking, so media uploads and long post
+  # saves in /wp-admin pass the edge: spec 1.2 decision 3, decided A on 2026-12-29
+  # (russetleaf-docs #558), an accepted deviation in the statement of applicability
+  # (control 8.21)
+  edge_managed_rule_count_overrides = {
+    core_rule_set = ["SizeRestrictions_BODY"]
+  }
+
+  # rl_aws_ksk: spec 1.2 decision 2, decided A on 2026-12-29 (russetleaf-docs #551)
+  edge_ksk_name = "rl_aws_ksk"
+}
+
 # The five rules the Free plan allows (ADR 3009): the core rule set, known bad inputs,
 # the Amazon IP reputation list, the rate-based rule on /wp-login.php and the block of
 # /xmlrpc.php, the module's defaults. The web ACL cannot be removed while the plan is
@@ -16,13 +29,7 @@ module "edge_web_acl" {
   description = "aws.russetleaf.dev at CloudFront (russetleaf-infra envs/aws-edge)"
   max_rules   = 5
 
-  # SizeRestrictions_BODY counts instead of blocking, so media uploads and long post
-  # saves in /wp-admin pass the edge: spec 1.2 decision 3, decided A on 2026-12-29
-  # (russetleaf-docs #558), an accepted deviation in the statement of applicability
-  # (control 8.21)
-  managed_rule_count_overrides = {
-    core_rule_set = ["SizeRestrictions_BODY"]
-  }
+  managed_rule_count_overrides = local.edge_managed_rule_count_overrides
 }
 
 module "edge" {
@@ -33,7 +40,5 @@ module "edge" {
   media_bucket           = local.cloudfront_buckets.media
   offline_bucket         = local.cloudfront_buckets.offline
   key_administrator_arns = var.key_administrator_arns
-
-  # rl_aws_ksk: spec 1.2 decision 2, decided A on 2026-12-29 (russetleaf-docs #551)
-  ksk_name = "rl_aws_ksk"
+  ksk_name               = local.edge_ksk_name
 }

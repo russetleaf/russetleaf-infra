@@ -163,6 +163,23 @@ run "edge_wiring" {
   }
 }
 
+# The operator's answers to the step 1.2 spec's decisions 2 and 3 (2026-12-29), which
+# this root passes to the modules; the modules' own tests check that each input
+# reaches its resource
+run "edge_decisions" {
+  command = plan
+
+  assert {
+    condition     = local.edge_ksk_name == "rl_aws_ksk"
+    error_message = "The key-signing key is rl_aws_ksk (spec 1.2 decision 2, A)."
+  }
+
+  assert {
+    condition     = local.edge_managed_rule_count_overrides == { core_rule_set = ["SizeRestrictions_BODY"] }
+    error_message = "The edge web ACL counts the core rule set's SizeRestrictions_BODY and nothing else (spec 1.2 decision 3, A)."
+  }
+}
+
 run "backup_key_without_users" {
   command = plan
 
