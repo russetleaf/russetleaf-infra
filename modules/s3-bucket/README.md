@@ -56,5 +56,6 @@ No modules.
 | ---- | ----------- |
 | <a name="output_arn"></a> [arn](#output\_arn) | The bucket's ARN. |
 | <a name="output_name"></a> [name](#output\_name) | The bucket's name. |
+| <a name="output_regional_domain_name"></a> [regional\_domain\_name](#output\_regional\_domain\_name) | The bucket's Region-specific domain name, <name>.s3.<region>.amazonaws.com: the origin of a CloudFront distribution with origin access control. |
 <!-- END_TF_DOCS -->
 <!-- vale on -->

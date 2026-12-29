@@ -24,3 +24,13 @@ output "tunnel_token" {
   value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
   sensitive   = true
 }
+
+output "media_distribution_id" {
+  description = "The media distribution's ID, for envs/security's onprem_media_distribution_id (the suppression of CloudFront.4, .5 and .17, step 5.2 decision 7A)."
+  value       = module.media_distribution.distribution_id
+}
+
+output "media_distribution_domain_name" {
+  description = "The media distribution's own domain name, the target of media.russetleaf.dev's DNS-only CNAME."
+  value       = module.media_distribution.distribution_domain_name
+}
