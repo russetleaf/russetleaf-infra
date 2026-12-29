@@ -105,7 +105,7 @@ variable "dns_firewall_mutation_protection" {
 }
 
 variable "dns_firewall_block_managed_threat_lists" {
-  description = "Whether rules above the allow-list block AWS's managed lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl, in the catch-all rule's mode. On, as the operator decided (step 1.3 spec, decision 5, answered C)."
+  description = "Whether rules above the allow-list block AWS's managed lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl, On, as the operator decided (step 1.3 spec, decision 5, answered C). The rules take the catch-all rule's mode (dns_firewall_mode) while whether they block from the first demo is pending the operator (the same spec's pending decision of 2026-12-29)."
   type        = bool
   default     = true
 }
