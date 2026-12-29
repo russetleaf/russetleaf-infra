@@ -8,8 +8,9 @@
 # Not in this module (step 1.4 spec, Decisions):
 # - decision 2 (isolated pods for WordPress), answered 2026-12-29, recording pending:
 #   no isolated or dedicated node pool here; any node pool for WordPress is GitOps-side;
-# - decisions 3 and 4, pending the operator (GuardDuty EKS Protection and Runtime Monitoring): nothing here,
-#   since any plan turned on is changed in envs/security's GuardDuty policy.
+# - decision 3 (GuardDuty EKS Protection, decided 2026-12-29: A) and decision 4
+#   (Runtime Monitoring, pending the operator): nothing here, since GuardDuty's plans
+#   are set in envs/security's GuardDuty policy.
 
 data "aws_caller_identity" "current" {}
 
