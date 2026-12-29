@@ -91,6 +91,13 @@ run "bucket_read_is_one_prefix_for_one_distribution" {
     error_message = "CloudFront may read only the uploads prefix."
   }
 
+  # Step 5.2's acceptance test object, where decision 8A puts personal-data exports (the
+  # bucket's root): no resource in the read statement may match it.
+  assert {
+    condition     = alltrue([for r in one(data.aws_iam_policy_document.bucket_read.statement).resources : !startswith("arn:aws:s3:::rl-test-media-abcd1234/wp-personal-data-exports/rl-test.zip", trimsuffix(r, "*"))])
+    error_message = "CloudFront must not read the personal-data exports at the bucket's root (decision 8A)."
+  }
+
   assert {
     condition     = one(data.aws_iam_policy_document.bucket_read.statement).actions == toset(["s3:GetObject"]) && one(one(data.aws_iam_policy_document.bucket_read.statement).principals).identifiers == toset(["cloudfront.amazonaws.com"])
     error_message = "Only CloudFront's service principal may read, and only s3:GetObject."

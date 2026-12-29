@@ -3,10 +3,10 @@
 # prefix, on the flat-rate Free plan, behind an AWS WAF web ACL, with an ACM
 # certificate and a DNS-only record in Cloudflare. S3-Uploads writes keys under uploads/
 # and builds URLs from S3_UPLOADS_BUCKET_URL (https://media.russetleaf.dev); every key
-# outside uploads/ answers 403 through the distribution. Every key under uploads/ is
-# readable, so until decision 8 (pending) is answered and built, the personal-data
-# exports WordPress writes to uploads/wp-personal-data-exports/ are readable and
-# cacheable through the distribution too. Everything is in us-east-1.
+# outside uploads/ answers 403 through the distribution. Personal-data exports sit at
+# the bucket's root, wp-personal-data-exports/, outside uploads/*, where the image's
+# privacy-exports must-use plugin writes them (decision 8A, 2026-12-29), so the
+# distribution cannot read or cache them. Everything is in us-east-1.
 
 # The Free plan requires a web ACL in the CLOUDFRONT scope and allows 5 rules and no
 # WAF logs (CloudWatch metrics on every rule: WAF.10, WAF.12). The media hostname serves
