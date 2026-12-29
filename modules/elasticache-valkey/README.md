@@ -6,7 +6,7 @@ The ElastiCache Valkey object cache of aws.russetleaf.dev, built to the [step 1.
 - **The AUTH token:** 64 letters and digits from an ephemeral `random_password`, written through the write-only `auth_token_wo` to the replication group and `secret_string_wo` to the secret `rl/aws/wordpress/valkey-auth`, never to state. The demo stack is created anew for every demo, so the token changes with every demo without a rotation job. The secret has no recovery window, so the next `demo-up` can create it again.
 - **The security group:** the EKS pods to Valkey on 6379; nothing else.
 
-No root module calls it yet. The tests (`tests/`) run with a mocked AWS provider and the real `random` provider, which needs no credentials, since a mocked value fails the token's length check.
+`envs/aws` calls it (`database.tf`). The tests (`tests/`) run with a mocked AWS provider and the real `random` provider, which needs no credentials, since a mocked value fails the token's length check.
 
 The name follows the step 1.6 spec's decision 1, decided 2026-12-29: A, as the naming standard's AWS table gives it: `name` defaults to `rl-aws-valkey`, the site scope, for the replication group and its subnet group.
 

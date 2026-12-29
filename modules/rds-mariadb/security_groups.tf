@@ -41,7 +41,8 @@ resource "aws_vpc_security_group_egress_rule" "proxy_to_db" {
 }
 
 # Under SECRETS only: the endpoint's security group must also admit 443 from the
-# proxy's group, which the root module adds to modules/network's endpoint group
+# proxy. modules/vpc-network's endpoint group already admits 443 from the whole VPC
+# range, the proxy's network interfaces included, so envs/aws adds no rule to it
 resource "aws_vpc_security_group_egress_rule" "proxy_to_secrets_manager" {
   # Without the endpoint's group, the proxy's precondition stops the plan instead
   count = !local.iam_auth && var.secrets_manager_endpoint_security_group_id != null ? 1 : 0
