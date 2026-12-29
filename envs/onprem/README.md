@@ -374,7 +374,7 @@ talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get authenticationcon
 
 Expected: `ok`; three `kube-apiserver` pods `Running` and `1/1`; and for each node the issuer `https://login.russetleaf.dev`, the audience `kubernetes` and the two `oidc:` prefixes. Anything else: let the try mode roll back, and delete the saved plan. Otherwise run Part 5 within the ten minutes, applying the saved plan, which makes the configuration permanent. Sign-in with kubelogin is tested once Dex runs (the step 4.7 setup guide). The document was checked with `talosctl gen config` and `talosctl validate --mode metal --strict` (v1.14.8) on 2026-12-28; `get authenticationconfigs` is taken from Talos's source and not yet run against this cluster (its short name is confirmed with `talosctl get rd -n 10.10.0.11 -e 10.10.0.11 | grep -i authentication` before the first read).
 
-The admin kubeconfig and the `os:admin` talosconfig that Part 5 writes to `~/.kube/config` and `~/.talos/config` leave the workstation in step 4.7 for Bitwarden and the break-glass kit; `local_sensitive_file` would write them back at the next apply, which is a decision pending in the step 4.7 spec (decision 12), so they are not removed until it is answered.
+The admin kubeconfig and the `os:admin` talosconfig that Part 5 writes to `~/.kube/config` and `~/.talos/config` leave the workstation in step 4.7 for Bitwarden and the break-glass kit; `local_sensitive_file` would write them back at the next apply, which is a decision pending in the step 4.7 spec (decision 13), so they are not removed until it is answered.
 
 ## SES
 
