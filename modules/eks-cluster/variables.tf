@@ -90,12 +90,6 @@ variable "cluster_creator_arns" {
   }
 }
 
-variable "pod_identity_trust_session_tags" {
-  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether each Pod Identity role's trust also requires the session tags eks-cluster-name, kubernetes-namespace and kubernetes-service-account of the workload it is for (true, A), or trusts by aws:SourceOrgId only (false, B)."
-  type        = bool
-  default     = true
-}
-
 variable "ebs_csi_driver_policy" {
   description = "PENDING the operator, decision 7 of the step 1.4 spec; the default is the recommendation, A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
   type        = string
