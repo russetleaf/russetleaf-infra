@@ -31,6 +31,8 @@ REGION_PATTERN = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]")
 PRIMARY_REGIONS = frozenset({"us-east-1"})
 WEST_REGIONS = frozenset({"us-east-1", "us-west-2"})
 WEST_ROOTS = ("envs/dr", "envs/org", "envs/security")
+# The check names list the roots, so a report never claims fewer roots than the code allows
+WEST_NOTE = f"us-west-2 also in {', '.join(WEST_ROOTS)}"
 
 
 def in_west_root(entity_path: str) -> bool:
@@ -67,7 +69,7 @@ def region_result(conf: dict[str, Any], entity_path: str, provider: bool) -> Che
 class AwsProviderRegion(BaseProviderCheck):
     def __init__(self) -> None:
         super().__init__(
-            name="AWS provider region is us-east-1 (us-west-2 also in envs/dr), set as a literal",
+            name=f"AWS provider region is us-east-1 ({WEST_NOTE}), set so Checkov can read it",
             id="CKV_RL_2",
             categories=[CheckCategories.GENERAL_SECURITY],
             supported_provider=["aws"],
@@ -83,7 +85,7 @@ class AwsProviderRegion(BaseProviderCheck):
 class AwsResourceRegion(BaseResourceCheck):
     def __init__(self) -> None:
         super().__init__(
-            name="AWS resource region argument is us-east-1 (us-west-2 also in envs/dr)",
+            name=f"AWS resource region argument is us-east-1 ({WEST_NOTE})",
             id="CKV_RL_3",
             categories=[CheckCategories.GENERAL_SECURITY],
             supported_resources=["aws_*"],

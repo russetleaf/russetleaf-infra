@@ -169,8 +169,12 @@ resource "aws_sns_topic_policy" "this" {
   policy = data.aws_iam_policy_document.topic[each.key].json
 }
 
-# The statements the topics' KMS key policy needs: the publishers encrypt, and Amazon Q
-# Developer reads (as Security Tooling's alert key allows it)
+# The statements the topics' KMS key policy needs: the publishers only, from this
+# account. Amazon Q Developer gets no grant, unlike Security Tooling's alert key:
+# SNS decrypts before it delivers to the subscription, and AWS's troubleshooting
+# page asks only that "you must give permissions to the sending services in your
+# AWS KMS key policy to post events to the encrypted SNS topics". Step 1.7's test
+# (aws cloudwatch set-alarm-state posting to #rl-aws-alerts) confirms delivery.
 data "aws_iam_policy_document" "kms" {
   # checkov:skip=CKV_AWS_109:Statements for a key policy, where Resource "*" means this key only; access is limited by the principals to kms:Decrypt and kms:GenerateDataKey*
   # checkov:skip=CKV_AWS_111:Statements for a key policy, where Resource "*" means this key only; access is limited by the principals to kms:Decrypt and kms:GenerateDataKey*
@@ -187,16 +191,6 @@ data "aws_iam_policy_document" "kms" {
       test     = "StringEquals"
       variable = "aws:SourceAccount"
       values   = [local.account_id]
-    }
-  }
-
-  statement {
-    sid       = "ChatApplicationsReads"
-    actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]
-    resources = ["*"]
-    principals {
-      type        = "Service"
-      identifiers = ["chatbot.amazonaws.com"]
     }
   }
 }

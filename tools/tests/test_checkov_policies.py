@@ -133,5 +133,79 @@ class AwsRegionPlan(unittest.TestCase):
         self.assertEqual(failed, set())
 
 
+CHAT = 'module.alerting.aws_chatbot_slack_channel_configuration.this["alerts"]'
+TOPIC = 'module.alerting.aws_sns_topic.this["alerts"]'
+
+
+def module_plan_json():
+    """A saved plan's JSON of tests/checkov/alerting_plan/envs/aws: the module's alerts topic in
+    us-east-1 and its Amazon Q Developer configuration in us-west-2."""
+    def resource(address, rtype, values):
+        return {"address": address, "mode": "managed", "type": rtype, "name": "this",
+                "index": "alerts", "provider_name": "registry.opentofu.org/hashicorp/aws",
+                "schema_version": 0, "values": values}
+
+    topic = {"name": "rl-aws-alerts", "region": "us-east-1",
+             "kms_master_key_id": "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"}
+    chat = {"configuration_name": "rl-aws-alerts", "region": "us-west-2", "logging_level": "ERROR",
+            "slack_team_id": "T0000000000", "slack_channel_id": "C0000000001",
+            "guardrail_policy_arns": ["arn:aws:iam::aws:policy/AWSDenyAll"]}
+    resources = [resource(TOPIC, "aws_sns_topic", topic),
+                 resource(CHAT, "aws_chatbot_slack_channel_configuration", chat)]
+    return {
+        "format_version": "1.2",
+        "terraform_version": "1.13.13",
+        "planned_values": {"root_module": {"child_modules": [
+            {"address": "module.alerting", "resources": resources}]}},
+        "resource_changes": [
+            {**{k: r[k] for k in ("address", "mode", "type", "name", "index", "provider_name")},
+             "module_address": "module.alerting",
+             "change": {"actions": ["create"], "before": None, "after": r["values"],
+                        "after_unknown": {}}}
+            for r in resources
+        ],
+        "configuration": {"root_module": {"module_calls": {"alerting": {
+            "source": "../../../../../modules/alerting", "module": {}}}}},
+    }
+
+
+@unittest.skipUnless(shutil.which("checkov"), "checkov is not installed (mise install)")
+class AlertingModulePlan(unittest.TestCase):
+    """A saved plan of a root that calls modules/alerting, enriched from that root's source, as
+    CI scans plans: the module's checkov:skip=CKV_RL_3 applies to the us-west-2 configuration."""
+
+    @classmethod
+    def setUpClass(cls):
+        root = REPO / "tests/checkov/alerting_plan/envs/aws"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_text(json.dumps(module_plan_json()), encoding="utf-8")
+            env = dict(os.environ)
+            env["RL_CHECKOV_ROOT"] = "envs/aws"
+            cls.reports = checkov("--framework", "terraform_plan", "-f", str(path),
+                                  "--repo-root-for-plan-enrichment", str(root), env=env)
+        cls.skipped = {check["resource"] for report in cls.reports
+                       for check in report.get("results", {}).get("skipped_checks", [])
+                       if check["check_id"] == "CKV_RL_3"}
+        cls.passed, cls.failed = results(cls.reports)
+
+    def test_chat_configuration_is_skipped_not_failed(self):
+        self.assertIn(CHAT, self.skipped)
+        self.assertNotIn(CHAT, {resource for resource, _ in self.failed})
+
+    def test_topic_in_us_east_1_passes(self):
+        self.assertIn(TOPIC, {resource for resource, _ in self.passed})
+
+    def test_without_enrichment_the_configuration_fails(self):
+        # The control case: the skip comes from the module's source, not from the plan
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan.json"
+            path.write_text(json.dumps(module_plan_json()), encoding="utf-8")
+            env = dict(os.environ)
+            env["RL_CHECKOV_ROOT"] = "envs/aws"
+            _, failed = results(checkov("--framework", "terraform_plan", "-f", str(path), env=env))
+        self.assertIn(CHAT, {resource for resource, _ in failed})
+
+
 if __name__ == "__main__":
     unittest.main()
