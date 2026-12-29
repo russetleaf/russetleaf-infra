@@ -47,8 +47,9 @@ variable "node_ami_family" {
 }
 
 variable "interruption_events" {
-  description = "The events EventBridge sends to the interruption queue, one rule each. No default: pending decision 2 of the step 1.5 spec. Known keys: spot-interruption, scheduled-change, instance-state, rebalance, capacity-reservation-interruption."
+  description = "The events EventBridge sends to the interruption queue, one rule each. The default is decision 2 of the step 1.5 spec (A, decided 2026-12-29): Karpenter's documented events, with no rebalance rule; instance status check failures need no rule (ec2:DescribeInstanceStatus). Known keys: spot-interruption, scheduled-change, instance-state, rebalance, capacity-reservation-interruption."
   type        = set(string)
+  default     = ["spot-interruption", "scheduled-change", "instance-state"]
 
   validation {
     condition = length(var.interruption_events) > 0 && alltrue([

@@ -3,14 +3,15 @@
 # reference template's 300-second retention, a queue policy admitting only
 # events.amazonaws.com and sqs.amazonaws.com, and TLS only.
 #
-# Which events reach the queue is var.interruption_events, with no default, pending
-# decision 2 of the step 1.5 spec (A, Karpenter's documented set, is the
-# recommendation: spot-interruption, scheduled-change and instance-state). Each
-# event's pattern is the one in Karpenter's reference template at v1.16.0. That
-# template also has a rule for "EC2 Capacity Reservation Instance Interruption
-# Warning", which the spec's brief (written from Karpenter's disruption page) does
-# not list; it is offered here as capacity-reservation-interruption and named in the
-# pull request as a fact for the decision.
+# Which events reach the queue is var.interruption_events, by default
+# spot-interruption, scheduled-change and instance-state: decision 2 of the step 1.5
+# spec (A, decided 2026-12-29), Karpenter's documented interruption events, with no
+# rebalance rule; instance status check failures need no rule, since Karpenter reads
+# them with ec2:DescribeInstanceStatus. Each event's pattern is the one in
+# Karpenter's reference template at v1.16.0. That template also has a rule for "EC2
+# Capacity Reservation Instance Interruption Warning", which the decision does not
+# include (the project reserves no capacity); it stays available as
+# capacity-reservation-interruption, off by default.
 
 locals {
   queue_name = "${local.site_prefix}-karpenter-interruption"

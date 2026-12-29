@@ -31,7 +31,6 @@ variables {
   cluster_name                        = "rl-use1"
   organization_id                     = "o-exampleorg1"
   node_role_ssm_managed_instance_core = false
-  interruption_events                 = ["spot-interruption", "scheduled-change", "instance-state"]
 }
 
 run "names" {
@@ -44,7 +43,12 @@ run "names" {
 
   assert {
     condition     = toset([for r in aws_cloudwatch_event_rule.interruption : r.name]) == toset(["rl-aws-karpenter-spot-interruption", "rl-aws-karpenter-scheduled-change", "rl-aws-karpenter-instance-state"])
-    error_message = "One rule per chosen event, named rl-aws-karpenter-<event>."
+    error_message = "By default, one rule for each of Karpenter's documented queue events (step 1.5 decision 2, A), named rl-aws-karpenter-<event>."
+  }
+
+  assert {
+    condition     = !contains(keys(aws_cloudwatch_event_rule.interruption), "rebalance") && length(aws_cloudwatch_event_target.interruption) == 3
+    error_message = "No rebalance rule by default, and each of the three rules targets the queue (step 1.5 decision 2, A)."
   }
 }
 
@@ -165,7 +169,7 @@ run "queue" {
   }
 }
 
-run "rebalance_when_chosen" {
+run "events_override" {
   command = plan
 
   variables {
@@ -174,7 +178,7 @@ run "rebalance_when_chosen" {
 
   assert {
     condition     = contains(keys(aws_cloudwatch_event_rule.interruption), "rebalance") && !contains(keys(aws_cloudwatch_event_rule.interruption), "scheduled-change")
-    error_message = "The rules follow interruption_events (the plan's set, option B)."
+    error_message = "The rules follow interruption_events when a caller overrides the default."
   }
 }
 
