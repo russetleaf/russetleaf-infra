@@ -22,9 +22,9 @@ resource "random_string" "config_suffix" {
 
 data "aws_iam_policy_document" "config_key" {
   provider = aws.logs
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
+  # checkov:skip=CKV_AWS_109:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-config, the key of Config's deliveries in Log Archive (step 2.1b spec, decision 3); limited by Config's service principal to Decrypt and GenerateDataKey for the seven recording accounts only (aws:SourceAccount), IAM in Log Archive, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_111:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-config, the key of Config's deliveries in Log Archive (step 2.1b spec, decision 3); limited by Config's service principal to Decrypt and GenerateDataKey for the seven recording accounts only (aws:SourceAccount), IAM in Log Archive, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_356:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-config, the key of Config's deliveries in Log Archive (step 2.1b spec, decision 3); limited by Config's service principal to Decrypt and GenerateDataKey for the seven recording accounts only (aws:SourceAccount), IAM in Log Archive, yearly rotation and a 30-day deletion window, and prevent_destroy
   statement {
     sid       = "AccountRoot"
     actions   = ["kms:*"]
@@ -75,8 +75,8 @@ resource "aws_kms_alias" "config" {
 # --- The bucket ---
 
 resource "aws_s3_bucket" "config" {
-  # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new Config deliveries
+  # checkov:skip=CKV_AWS_144:Not justified by the records: the bucket is in neither step 2.5's scope nor the disaster recovery plan, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list); used only for rl-org-config-<suffix>; limited by Log Archive's separation from every workload account, versioning and the ProtectLogArchiveBuckets SCP, and SSE-KMS under alias/rl-org-config
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes Config's deliveries as they arrive: findings come from Config and Security Hub CSPM (step 2.1b spec), and step 7.15 forwards security events through EventBridge and Firehose, not bucket notifications (step 7.15 spec, decision 1); used only for rl-org-config-<suffix>; limited by its server access logs, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-config
   provider = aws.logs
 
   bucket = local.config_bucket_name

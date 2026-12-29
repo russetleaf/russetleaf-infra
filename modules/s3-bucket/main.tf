@@ -8,8 +8,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
-  # checkov:skip=CKV_AWS_144:Cross-Region copies are step 2.5's, to the Backup account and R2, for the buckets that need them
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing acts on new objects
+  # checkov:skip=CKV_AWS_144:Requirement: the disaster recovery plan copies only the media and database backup buckets, by step 2.5's replication to the Backup account (not yet built), and keeps no copy of the log and trace buckets (short-lived operational data), so the module does not replicate by itself; used only for the buckets built with this module, until step 2.5 adds replication to the two that need it; limited by versioning where set, prevent_destroy, Block Public Access and TLS only; the access-log and staging media buckets are in no record, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list)
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from these buckets; step 2.5 adds replication failure events on the replicated buckets (disaster recovery plan, watching the copies); used only for the buckets built with this module; limited by CloudTrail's management events and the server access logs of the buckets that set access_log_bucket
   bucket = var.name
 
   lifecycle {

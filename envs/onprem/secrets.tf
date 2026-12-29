@@ -23,8 +23,8 @@ locals {
 }
 
 resource "aws_secretsmanager_secret" "cluster" {
-  # checkov:skip=CKV_AWS_149:Encrypted with KMS (ADR 1050) by the AWS managed key aws/secretsmanager; reads are limited by IAM to the External Secrets user
-  # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value, not by a rotation Lambda
+  # checkov:skip=CKV_AWS_149:Pending the operator (step 2.3 spec, pending decision of 2026-12-29 on the key of the cluster's secrets): no record states the requirement for the AWS managed key aws/secretsmanager rather than a customer managed key (cryptography inventory); used only for the cluster's entries rl/onprem/*; limited by that key's AWS-set policy, which allows use only through Secrets Manager by principals of the account, IAM reads limited to External Secrets' user, and CloudTrail recording every read (ADR 1050)
+  # checkov:skip=CKV2_AWS_57:Requirement: the scoped IAM access keys are made new by OpenTofu and the Cloudflare and Slack tokens only at their providers, and ADR 1019 rejected custom rotation Lambdas for third-party tokens; used only for the cluster's entries rl/onprem/*; limited by rotation by hand on ADR 1061's schedule (the scoped keys every 90 days until step 9.1, the others on its listed events), IAM reads limited to External Secrets' user, and CloudTrail recording every read (ADR 1050)
   for_each = local.cluster_secrets
 
   name        = each.key

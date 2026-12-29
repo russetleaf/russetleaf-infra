@@ -43,9 +43,9 @@ resource "random_string" "trail_suffix" {
 
 data "aws_iam_policy_document" "trail_key" {
   provider = aws.security
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
+  # checkov:skip=CKV_AWS_109:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also lets the operator's sessions in Security Tooling read the logs; used only for alias/rl-org-cloudtrail, the organization trail's key (step 2.1b spec, decision 3); limited by CloudTrail's service principal to this trail only (aws:SourceArn, and the management account's trails in the encryption context), IAM in Security Tooling, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_111:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also lets the operator's sessions in Security Tooling read the logs; used only for alias/rl-org-cloudtrail, the organization trail's key (step 2.1b spec, decision 3); limited by CloudTrail's service principal to this trail only (aws:SourceArn, and the management account's trails in the encryption context), IAM in Security Tooling, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_356:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also lets the operator's sessions in Security Tooling read the logs; used only for alias/rl-org-cloudtrail, the organization trail's key (step 2.1b spec, decision 3); limited by CloudTrail's service principal to this trail only (aws:SourceArn, and the management account's trails in the encryption context), IAM in Security Tooling, yearly rotation and a 30-day deletion window, and prevent_destroy
   statement {
     sid       = "AccountRoot"
     actions   = ["kms:*"]
@@ -137,8 +137,8 @@ resource "aws_kms_alias" "trail" {
 # --- The trail's bucket, in Log Archive (decision 1) ---
 
 resource "aws_s3_bucket" "trail" {
-  # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new deliveries until step 7.15
+  # checkov:skip=CKV_AWS_144:Requirement: the disaster recovery plan holds the organization trail's logs as already isolated, in Log Archive, separate from every workload account, under Object Lock, with a us-west-2 copy optional (disaster recovery plan; ADR 1018, Update of 2026-11-01), so step 2.5 does not copy them; used only for rl-org-cloudtrail-<suffix>; limited by Object Lock (governance mode, 365 days), log file validation, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-cloudtrail
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from the trail's bucket: the sign-in alerts use EventBridge (step 2.1b spec, decision 8), and step 7.15 forwards security events through EventBridge and Firehose, not bucket notifications (step 7.15 spec, decision 1); used only for rl-org-cloudtrail-<suffix>; limited by its server access logs, Object Lock and the ProtectLogArchiveBuckets SCP
   provider = aws.logs
 
   bucket              = local.trail_bucket_name
@@ -334,10 +334,10 @@ resource "aws_s3_bucket_policy" "trail" {
 # --- The access-log bucket, in Log Archive (decision 10) ---
 
 resource "aws_s3_bucket" "access_logs" {
-  # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new access logs
-  # checkov:skip=CKV_AWS_18:This is the access-log bucket itself
-  # checkov:skip=CKV_AWS_145:Server access logs can be delivered only to a bucket with SSE-S3
+  # checkov:skip=CKV_AWS_144:Not justified by the records: the bucket is in neither step 2.5's scope nor the disaster recovery plan, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list); used only for rl-org-s3-access-logs-<suffix>; limited by Log Archive's separation from every workload account, the ProtectLogArchiveBuckets SCP
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes the access logs as they arrive; the bucket exists to meet CloudTrail.7 and S3.9 (step 2.1b spec, decisions 10 and 12); used only for rl-org-s3-access-logs-<suffix>; limited by the ProtectLogArchiveBuckets SCP, which also keeps access logging from being changed
+  # checkov:skip=CKV_AWS_18:Requirement: AWS says the target logging bucket does not need server access logging and that its findings should be suppressed (Security Hub CSPM S3.9; step 2.1b spec, decision 12); used only for rl-org-s3-access-logs-<suffix> itself; limited by CloudTrail's management events on the bucket and the ProtectLogArchiveBuckets SCP
+  # checkov:skip=CKV_AWS_145:Requirement: server access logs can be delivered only to a bucket with SSE-S3 (step 2.1b spec, decision 10; cryptography inventory); used only for rl-org-s3-access-logs-<suffix>; limited by SSE-S3 (AES-256), Block Public Access, the bucket policy and the ProtectLogArchiveBuckets SCP
   provider = aws.logs
 
   bucket = local.access_log_bucket
@@ -480,8 +480,8 @@ resource "aws_s3_bucket_policy" "access_logs" {
 # --- The trail (decision 2) ---
 
 resource "aws_cloudtrail" "org" {
-  # checkov:skip=CKV_AWS_252:No SNS topic per log file: the alerts come from EventBridge
-  # checkov:skip=CKV2_AWS_10:Not sent to CloudWatch Logs: the sign-in alerts use EventBridge, and step 7.15 forwards the logs to Loki
+  # checkov:skip=CKV_AWS_252:Requirement: no step consumes a notification per log file, since the alerts come from EventBridge rules on CloudTrail events (step 2.1b spec, decision 8); used only for the organization trail; limited by those EventBridge rules, log file validation and Log Archive's Object Lock
+  # checkov:skip=CKV2_AWS_10:Requirement: CloudTrail.5 is turned off, so the trail is not sent to CloudWatch Logs: the sign-in alerts use EventBridge, and step 7.15 forwards the logs to Loki's security tenant (step 2.1b spec, decision 12); used only for the organization trail; limited by the EventBridge alert rules, log file validation and Log Archive's Object Lock
   provider = aws.security
 
   name                          = local.trail_name

@@ -45,7 +45,7 @@ data "aws_iam_policy_document" "chat_trust" {
 
 data "aws_iam_policy_document" "chat_notifications" {
   provider = aws.security
-  # checkov:skip=CKV_AWS_356:AWS's Notification permissions template, read-only CloudWatch on "*"
+  # checkov:skip=CKV_AWS_356:Requirement: the Amazon Q Developer channel role carries AWS's Notification permissions template, CloudWatch Describe, Get and List on "*" (step 2.1b spec, decision 5); used only for rl-security-chat-notifications, the security alert channels' role; limited by the AWSDenyAll guardrail on each channel configuration, the chat applications policy allowing only private channels and channel roles, and read-only actions
   statement {
     actions   = ["cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*"]
     resources = ["*"]

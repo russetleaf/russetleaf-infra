@@ -12,9 +12,9 @@ locals {
 }
 
 resource "aws_s3_bucket" "k8s_audit" {
-  # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new deliveries until step 7.15
-  # checkov:skip=CKV_AWS_145:SSE-S3, so the cross-account writer needs no KMS permission (step 4.6 spec)
+  # checkov:skip=CKV_AWS_144:Not justified by the records: the bucket is in neither step 2.5's scope nor the disaster recovery plan, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list); used only for rl-org-k8s-audit-<suffix>; limited by Log Archive's separation from every workload account, versioning and the ProtectLogArchiveBuckets SCP, with Object Lock in governance mode
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from the archive: step 7.15 forwards security events through EventBridge and Firehose, not bucket notifications (step 7.15 spec, decision 1), and the uploads' exit codes are alerted on (step 4.6 spec, decision 4); used only for rl-org-k8s-audit-<suffix>; limited by its writer's PutObject-only access under rl-onprem/, Object Lock and the ProtectLogArchiveBuckets SCP
+  # checkov:skip=CKV_AWS_145:Requirement: the writer rl-onprem-k8s-audit-archive is in another account, russetleaf-onprem, and SSE-S3 lets it write with no KMS permission (step 4.6 spec, decision 4; cryptography inventory); used only for rl-org-k8s-audit-<suffix>; limited by SSE-S3 (AES-256), the bucket policy allowing only that writer to put objects under rl-onprem/ and denying insecure transport, Object Lock and the ProtectLogArchiveBuckets SCP
   provider = aws.logs
 
   bucket              = local.k8s_audit_bucket_name

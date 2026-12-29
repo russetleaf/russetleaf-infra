@@ -149,7 +149,7 @@ locals {
 }
 
 resource "aws_iam_user" "cluster" {
-  # checkov:skip=CKV_AWS_273:The cluster cannot use SSO; scoped users under the SCP's exception until step 9.1's keyless access
+  # checkov:skip=CKV_AWS_273:Requirement: the on-premises cluster has no AWS identity to federate and cannot use Identity Center, so External Secrets and the cluster's jobs need static keys until step 9.1's keyless access (ADR 1050); used only for the users under /rl-onprem-cluster/, the DenyIAMUsers SCP's one exception (ADR 1019); limited by one scoped policy per job, keys rotated every 90 days (ADR 1061), and CloudTrail and GuardDuty watching their use (ADR 1050)
   for_each = local.cluster_jobs
 
   name = "rl-onprem-${each.key}"

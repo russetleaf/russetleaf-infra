@@ -30,9 +30,9 @@ locals {
 
 data "aws_iam_policy_document" "state_key" {
   provider = aws.shared
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
+  # checkov:skip=CKV_AWS_109:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-opentofu-state, the state bucket's key (step 2.1 spec, decision 1); limited by the CI roles' use only through S3 in us-east-1 (kms:ViaService), IAM in russetleaf-shared-services, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_111:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-opentofu-state, the state bucket's key (step 2.1 spec, decision 1); limited by the CI roles' use only through S3 in us-east-1 (kms:ViaService), IAM in russetleaf-shared-services, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_356:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-opentofu-state, the state bucket's key (step 2.1 spec, decision 1); limited by the CI roles' use only through S3 in us-east-1 (kms:ViaService), IAM in russetleaf-shared-services, yearly rotation and a 30-day deletion window, and prevent_destroy
   statement {
     sid       = "AccountRoot"
     actions   = ["kms:*"]
@@ -84,9 +84,9 @@ resource "aws_kms_alias" "state" {
 # --- The bucket ---
 
 resource "aws_s3_bucket" "state" {
-  # checkov:skip=CKV_AWS_144:Replication to the Backup account is added in step 2.5 (step 2.1 spec, Out of scope)
-  # checkov:skip=CKV_AWS_18:Access is recorded by the organization trail's S3 data events on this bucket (step 2.1b) instead of server access logs
-  # checkov:skip=CKV2_AWS_62:Nothing acts on object events; the trail's data events record every access (step 2.1b)
+  # checkov:skip=CKV_AWS_144:Requirement: replication to the Backup account's Object Lock bucket in us-west-2 is step 2.5's work, not yet built (step 2.1 spec, Out of scope; disaster recovery plan); used only for the state bucket, until step 2.5's replication rule ends it; limited by versioning with old versions kept 90 days, prevent_destroy, and the state's own encryption by OpenTofu (ADR 1054)
+  # checkov:skip=CKV_AWS_18:Requirement: a bucket's server access logs can go only to a bucket in its own account and Region, and the organization trail already records every object read and write of this bucket as S3 data events (step 2.1b spec, decision 12: S3.9 suppressed for the state bucket); used only for the state bucket; limited by those data events, delivered to Log Archive under Object Lock
+  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from the state bucket, since the organization trail's data events record every access (step 2.1b spec, decision 12); used only for the state bucket; limited by those data events and versioning
   provider = aws.shared
 
   bucket = local.state_bucket_name

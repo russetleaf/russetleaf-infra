@@ -36,7 +36,7 @@ locals {
 # ARNs' type segment is not documented for these types, so policy/o-<id>/* is used with
 # the condition. No NotAction or NotResource, which Organizations no longer accepts.
 data "aws_iam_policy_document" "delegation" {
-  # checkov:skip=CKV_AWS_356:Only the organization-structure reads are on "*", as in AWS's own delegation example; the policy actions are limited by Resource and organizations:PolicyType
+  # checkov:skip=CKV_AWS_356:Requirement: Security Tooling must read the Organization's structure (Describe and List of the organization, roots, OUs and accounts) to manage the GuardDuty and Security Hub CSPM organization policies, and AWS's own delegation example (orgs-policy-delegate) puts those reads on "*" (step 2.1b spec); used only for those nine read actions, by Security Tooling's account only; limited by the policy actions' Resource (this Organization's root, OUs, accounts and policies) and organizations:PolicyType (GUARDDUTY_POLICY, SECURITYHUB_CSPM_POLICY), which keep the root's, OUs' and accounts' tags out of reach
   statement {
     sid = "ReadOrganizationStructure"
     actions = [
