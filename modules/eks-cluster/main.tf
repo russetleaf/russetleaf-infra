@@ -1,0 +1,107 @@
+# The EKS cluster of aws.russetleaf.dev (Phase 3 plan step 1.4, step 1.4 spec): the
+# cluster rl-use1 on a Kubernetes version in standard support with the STANDARD
+# upgrade policy, Secrets encrypted with a customer-managed key, the API endpoint
+# public only to the main network's address and private for the nodes, access
+# entries only (authentication mode API), and audit logging. The node group, the
+# add-ons, Cilium, the access entries and the audit pipeline are in their own files.
+#
+# Left out while the operator decides (step 1.4 spec, Decisions):
+# - decision 2 (isolated pods for WordPress): no isolated or dedicated node pool;
+# - decisions 3 and 4 (GuardDuty EKS Protection and Runtime Monitoring): nothing here,
+#   since any plan turned on is changed in envs/security's GuardDuty policy.
+
+data "aws_caller_identity" "current" {}
+
+data "aws_region" "current" {}
+
+locals {
+  account_id  = data.aws_caller_identity.current.account_id
+  region      = data.aws_region.current.region
+  name        = "rl-${var.site_code}"
+  site_prefix = "rl-${var.site}"
+
+  # The log group EKS writes control-plane logs to; created here first so its
+  # retention is set before EKS creates it with none
+  cluster_log_group = "/aws/eks/${local.name}/cluster"
+}
+
+# The cluster role rl-aws-eks-cluster, with the trust and the managed policy of AWS's
+# "Amazon EKS cluster IAM role"
+data "aws_iam_policy_document" "cluster_trust" {
+  statement {
+    actions = ["sts:AssumeRole", "sts:TagSession"]
+    principals {
+      type        = "Service"
+      identifiers = ["eks.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "cluster" {
+  name               = "${local.site_prefix}-eks-cluster"
+  description        = "The EKS cluster ${local.name}'s role (Phase 3 step 1.4)"
+  assume_role_policy = data.aws_iam_policy_document.cluster_trust.json
+  tags               = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "cluster" {
+  role       = aws_iam_role.cluster.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+}
+
+resource "aws_cloudwatch_log_group" "cluster" {
+  # checkov:skip=CKV_AWS_338:The log group keeps the audit log 1 day only (step 1.4 spec, "Audit logs"); the subscription filter copies every event to the Log Archive account's Object Lock bucket, which keeps it 1 year
+  # checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts the 1-day copy at rest with its own keys; the year-long copy is in the Log Archive bucket under that bucket's encryption, and the KMS key here is for Secrets only (ADR 3004)
+  name              = local.cluster_log_group
+  retention_in_days = 1
+  tags              = var.tags
+}
+
+resource "aws_eks_cluster" "this" {
+  # checkov:skip=CKV_AWS_38:The public endpoint admits only var.public_access_cidrs, whose validation refuses 0.0.0.0/0 and which holds the main network's /32 (step 1.4 spec, "Endpoint"); Checkov cannot see a variable's value
+  # checkov:skip=CKV_AWS_39:The plan keeps the public endpoint for the on-premises runners and the workstation (ADR 1030), limited to the main network's /32, with private access on for the nodes and every caller authenticated by IAM and authorized by access entries (ADR 1033)
+  # checkov:skip=CKV_AWS_37:Audit logging only, as the plan and ADR 1033 set: the audit log is the record of every API call and is archived 1 year in Log Archive; the API server, authenticator, controller-manager and scheduler logs are operational and cost CloudWatch ingestion in every demo
+  # checkov:skip=CKV_AWS_339:Checkov 3.4.14's version list predates Kubernetes 1.37, which AWS lists in standard support until December 1, 2027 (read 2026-12-29); the STANDARD upgrade policy and the version-age workflow keep the cluster in standard support
+  name     = local.name
+  version  = var.kubernetes_version
+  role_arn = aws_iam_role.cluster.arn
+
+  # The add-ons are all EKS add-ons, pinned in addons.tf, so EKS installs no
+  # unmanaged copies of the VPC CNI, CoreDNS and kube-proxy first
+  bootstrap_self_managed_addons = false
+
+  # Standard support only: without it, a cluster made through the API defaults to
+  # EXTENDED, at six times the hourly price (step 1.4 spec, facts checked)
+  upgrade_policy {
+    support_type = "STANDARD"
+  }
+
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = false
+  }
+
+  vpc_config {
+    subnet_ids              = var.private_subnet_ids
+    endpoint_private_access = true
+    endpoint_public_access  = true
+    # The main network's address only, supplied at plan time from outside the repo
+    public_access_cidrs = var.public_access_cidrs
+  }
+
+  encryption_config {
+    resources = ["secrets"]
+    provider {
+      key_arn = aws_kms_key.secrets.arn
+    }
+  }
+
+  enabled_cluster_log_types = ["audit"]
+
+  tags = merge(var.tags, { Name = local.name })
+
+  depends_on = [
+    aws_iam_role_policy_attachment.cluster,
+    aws_cloudwatch_log_group.cluster,
+  ]
+}
