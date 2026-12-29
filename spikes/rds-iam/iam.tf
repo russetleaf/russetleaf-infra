@@ -8,6 +8,10 @@
 #   3.1's db-setup Job will. It takes the name of step 1.7's db-setup role because the
 #   secrets key's policy lets that name decrypt (envs/aws-edge,
 #   secrets_key_reader_role_names); the spike and the demo stack never run together.
+#   PENDING the operator: reusing the production name is a grant of the secrets key,
+#   the step 1.6 spec's pending decision 1 of 2 on the RDS IAM spike's access to the
+#   secrets key (recommendation B: a role of its own, rl-aws-db-setup-test, a reader
+#   of the key for the sitting only). The name stays until the operator answers.
 
 data "aws_caller_identity" "current" {}
 
