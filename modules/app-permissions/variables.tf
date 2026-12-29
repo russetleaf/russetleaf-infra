@@ -29,6 +29,18 @@ variable "secrets" {
   }
 }
 
+# Step 1.6 spec decision 7 (decided 2026-12-29: B): every secret of the demo stack is
+# under alias/rl-aws-secrets, step 1.7's included
+variable "secrets_kms_key_arn" {
+  description = "The ARN of the customer-managed key `alias/rl-aws-secrets` from `envs/aws-edge`, for the hand-set secrets; its policy lets only External Secrets' role (`rl-aws-external-secrets-read`) and the other named readers decrypt, through Secrets Manager (step 1.6 spec decision 7, decided 2026-12-29: B)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^arn:aws:kms:", var.secrets_kms_key_arn))
+    error_message = "secrets_kms_key_arn is a KMS key ARN: alias/rl-aws-secrets (step 1.6 decision 7), never null, which would fall back to aws/secretsmanager."
+  }
+}
+
 variable "secret_recovery_window_days" {
   description = "The days a deleted secret can be restored. 0 deletes at once, so the next demo-up can create the same name again; a hand-set value is then lost with every demo-down."
   type        = number

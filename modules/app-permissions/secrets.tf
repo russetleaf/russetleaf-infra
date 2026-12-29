@@ -5,14 +5,15 @@
 # decision 1 (none under option A) is not here.
 
 resource "aws_secretsmanager_secret" "app" {
-  # Pending the operator (a brief is being written): whether the secrets keep the
-  # AWS managed key aws/secretsmanager, as built, or take a customer-managed key
-  # checkov:skip=CKV_AWS_149:Pending the operator: built with the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050), until the key brief is answered; reads are limited by IAM to External Secrets' role
+  # The demo stack's secrets key, alias/rl-aws-secrets (step 1.6 decision 7: B): of
+  # the roles that read these entries, its policy names only External Secrets', and
+  # only through Secrets Manager
   # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value at the provider (Google, Slack), not by a rotation Lambda
   for_each = var.secrets
 
   name                    = "rl/${var.site}/${each.key}"
   description             = each.value.description
+  kms_key_id              = var.secrets_kms_key_arn
   recovery_window_in_days = var.secret_recovery_window_days
   tags                    = var.tags
 }

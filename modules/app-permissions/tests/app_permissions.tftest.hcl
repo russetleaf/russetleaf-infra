@@ -35,6 +35,7 @@ variables {
   media_bucket_arn        = "arn:aws:s3:::rl-aws-media-abcd1234"
   onprem_media_bucket_arn = "arn:aws:s3:::rl-onprem-media-efgh5678"
   proxy_resource_id       = "prx-0123456789abcdef0"
+  secrets_kms_key_arn     = "arn:aws:kms:us-east-1:111111111111:key/11111111-1111-1111-1111-111111111111"
 }
 
 run "names" {
@@ -53,6 +54,11 @@ run "names" {
   assert {
     condition     = alltrue([for secret in aws_secretsmanager_secret.app : secret.recovery_window_in_days == 0])
     error_message = "The demo stack's secrets are deleted at once, so the next demo-up can create them."
+  }
+
+  assert {
+    condition     = alltrue([for secret in aws_secretsmanager_secret.app : secret.kms_key_id == var.secrets_kms_key_arn])
+    error_message = "The hand-set secrets are encrypted with the demo stack's secrets key alias/rl-aws-secrets (step 1.6 decision 7: B)."
   }
 }
 
@@ -152,4 +158,14 @@ run "input_checks" {
   }
 
   expect_failures = [var.onprem_media_bucket_arn, var.proxy_resource_id]
+}
+
+run "secrets_key_required" {
+  command = plan
+
+  variables {
+    secrets_kms_key_arn = null
+  }
+
+  expect_failures = [var.secrets_kms_key_arn]
 }
