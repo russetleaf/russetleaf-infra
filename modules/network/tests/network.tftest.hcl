@@ -102,8 +102,8 @@ run "logs_to_log_archive" {
   }
 
   assert {
-    condition     = aws_flow_log.this.max_aggregation_interval == 600
-    error_message = "Flow logs aggregate over 600 seconds by default."
+    condition     = aws_flow_log.this.max_aggregation_interval == 60
+    error_message = "Flow logs aggregate over 60 seconds by default."
   }
 
   assert {
@@ -172,11 +172,11 @@ run "pending_settings_switchable" {
     dns_firewall_block_response      = "NXDOMAIN"
     dns_firewall_fail_open           = true
     dns_firewall_mutation_protection = true
-    flow_log_aggregation_seconds     = 60
+    flow_log_aggregation_seconds     = 600
   }
 
   assert {
-    condition     = aws_route53_resolver_firewall_rule.others.block_response == "NXDOMAIN" && aws_route53_resolver_firewall_config.this.firewall_fail_open == "ENABLED" && aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "ENABLED" && aws_flow_log.this.max_aggregation_interval == 60
+    condition     = aws_route53_resolver_firewall_rule.others.block_response == "NXDOMAIN" && aws_route53_resolver_firewall_config.this.firewall_fail_open == "ENABLED" && aws_route53_resolver_firewall_rule_group_association.this.mutation_protection == "ENABLED" && aws_flow_log.this.max_aggregation_interval == 600
     error_message = "Each pending setting follows its variable."
   }
 }

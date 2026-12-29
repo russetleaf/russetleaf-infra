@@ -116,9 +116,9 @@ variable "dns_firewall_mutation_protection" {
 }
 
 variable "flow_log_aggregation_seconds" {
-  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds. Pending the operator (step 1.3 spec)."
+  description = "The flow logs' maximum aggregation interval, 60 or 600 seconds; 60 matches the 1 minute AWS always uses on Nitro instances. Pending the operator (step 1.3 spec)."
   type        = number
-  default     = 600
+  default     = 60
 
   validation {
     condition     = contains([60, 600], var.flow_log_aggregation_seconds)
