@@ -20,12 +20,24 @@
       "matchStrings": ["talos_version += \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "siderolabs/talos",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "The Prowler image the prowler workflow runs with docker run, a release tag pinned by digest (step 7.5)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/prowler\\.yml$/"],
+      "matchStrings": ["PROWLER_IMAGE: (?<depName>prowlercloud/prowler):(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
     {
       "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
       "matchDepNames": ["siderolabs/talos"],
+      "automerge": false
+    },
+    {
+      "description": "Prowler updates wait for the operator: a new release can add checks and failures, so a manual run follows the merge (step 7.5 spec, risks)",
+      "matchDepNames": ["prowlercloud/prowler"],
       "automerge": false
     }
   ]
