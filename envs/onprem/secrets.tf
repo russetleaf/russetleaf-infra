@@ -11,6 +11,8 @@ locals {
     "rl/onprem/cloudflared/tunnel-token" = "The Cloudflare tunnel rl-onprem's token"
     # Argo CD Notifications' Slack bot token, set by hand
     "rl/onprem/argocd/slack-bot-token" = "Slack russetleaf-bot's token for Argo CD Notifications (set by hand)"
+    # Argo Rollouts' notifications' Slack bot token, set by hand (step 6.2)
+    "rl/onprem/argo-rollouts/slack-bot-token" = "Slack russetleaf-bot's token for Argo Rollouts' notifications (set by hand)"
     # MariaDB Operator's backup and restore Jobs' keys (step 4.5), synced into the
     # wordpress namespace by External Secrets
     "rl/onprem/wordpress/db-backup-access-key"  = "MariaDB backups' scoped IAM access key (rl-onprem-db-backup)"
