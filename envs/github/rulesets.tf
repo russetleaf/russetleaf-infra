@@ -104,9 +104,14 @@ locals {
   agent_branch_pattern = "refs/heads/agent/**/*"
 }
 
-# Every branch but the agents' (and, in russetleaf-agent-state, `main`): only the bypass
-# actors create, update or delete one, so the App can create and update `agent/**/*`
-# alone (`agent-branch-rules` keeps their deletion to the operator)
+# Every branch but the agents' and the default branch: only the bypass actors create,
+# update or delete one, so the App can create and update `agent/**/*` alone
+# (`agent-branch-rules` keeps their deletion to the operator). The default branch is
+# excluded for the same purpose as decision 7b on `main-updates` (2026-12-29): with the
+# operator's bypass `always`, this ruleset refused a plain pull-request merge into
+# `main`. `main` stays protected by the ruleset `main` (pull requests, checks, no
+# deletion, no force push) and `main-updates` (no update but a merge); in
+# russetleaf-agent-state, by `agent_state_main` and `main-updates`
 resource "github_repository_ruleset" "agent_branches" {
   for_each = local.agent_push_repos
 
@@ -132,7 +137,7 @@ resource "github_repository_ruleset" "agent_branches" {
   conditions {
     ref_name {
       include = ["~ALL"]
-      exclude = each.key == "russetleaf-agent-state" ? [local.agent_branch_pattern, "refs/heads/main"] : [local.agent_branch_pattern]
+      exclude = [local.agent_branch_pattern, "~DEFAULT_BRANCH"]
     }
   }
 
