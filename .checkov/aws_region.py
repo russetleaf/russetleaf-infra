@@ -1,14 +1,16 @@
 # The repo's Region policy (Phase 3 step 1.9): AWS resources are created in us-east-1,
-# and us-west-2 is allowed only in envs/dr, the disaster recovery root. CKV_RL_2 reads
-# each AWS provider block's region; CKV_RL_3 reads the region argument that AWS
-# provider 6 adds to each resource. The Region SCP allows both Regions in every account;
-# this policy is narrower and catches a wrong Region before the plan.
+# and us-west-2 is allowed only in three roots, WEST_ROOTS: envs/dr (the disaster
+# recovery root), envs/org and envs/security (the organization's security services in
+# every Region the SCP allows: GuardDuty, Security Hub CSPM, Config, IAM Access
+# Analyzer, EBS encryption by default; Phase 1 step 2.1b). CKV_RL_2 reads each AWS
+# provider block's region; CKV_RL_3 reads the region argument that AWS provider 6 adds
+# to each resource. The Region SCP allows both Regions in every account; this policy
+# is narrower and catches a wrong Region before the plan.
 #
-# Pending the operator: envs/org and envs/security also use us-west-2, by design, for
-# the organization's security services in every Region the SCP allows (GuardDuty,
-# Security Hub CSPM, Config, IAM Access Analyzer, EBS encryption by default; Phase 1
-# step 2.1b), so they are in WEST_ROOTS beside envs/dr until the operator decides
-# between this and a checkov:skip on each of those resources.
+# PENDING THE OPERATOR (step 1.9 spec): decision 4, the three roots against envs/dr
+# alone with a checkov:skip on each security resource (option A is built here); and
+# decision 5, a resource region that Checkov cannot resolve in the source left
+# UNKNOWN, to the saved plan's scan and tools/check_plan.py (option A is built here).
 #
 # A source file is in one of those roots when its path, from the scanned folder,
 # starts with the root and a slash. A saved plan's path says nothing of its root, so a

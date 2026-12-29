@@ -11,19 +11,26 @@ locals {
   account_id = data.aws_caller_identity.current.account_id
 
   # Which topics post to which channel: #rl-aws-alerts gets every warning and critical
-  # alert of the site, #rl-critical the critical ones, #rl-costs the cost alerts
-  # (Phase 3 design, "Slack channels")
-  channel_topics = {
-    alerts   = ["alerts", "critical"]
-    critical = ["critical"]
-    costs    = ["costs"]
-  }
+  # alert of the site, #rl-critical the critical ones (Phase 3 design, "Slack
+  # channels"). The costs topic and #rl-costs exist only with costs_alerts, step 1.7
+  # decision 2's option B, which is pending the operator; the default, false, is the
+  # spec's recommendation A (the costs alerts stay on rl-org-costs in the management
+  # account)
+  channel_topics = merge(
+    {
+      alerts   = ["alerts", "critical"]
+      critical = ["critical"]
+    },
+    var.costs_alerts ? { costs = ["costs"] } : {},
+  )
 
-  topic_publishers = {
-    alerts   = ["cloudwatch.amazonaws.com"]
-    critical = ["cloudwatch.amazonaws.com"]
-    costs    = var.cost_publishers
-  }
+  topic_publishers = merge(
+    {
+      alerts   = ["cloudwatch.amazonaws.com"]
+      critical = ["cloudwatch.amazonaws.com"]
+    },
+    var.costs_alerts ? { costs = var.cost_publishers } : {},
+  )
 
   # The dimensions CloudWatch uses, taken from the ARNs: an ALB's LoadBalancer is the
   # part after "loadbalancer/" (app/<name>/<id>), an RDS instance's identifier and an
@@ -170,7 +177,9 @@ resource "aws_sns_topic_policy" "this" {
 }
 
 # The statements the topics' KMS key policy needs: the publishers only, from this
-# account. Amazon Q Developer gets no grant, unlike Security Tooling's alert key:
+# account. PENDING THE OPERATOR (step 1.7 spec, decisions 5 and 6): the key as an
+# input rather than created here, and no Amazon Q Developer grant on it. Amazon Q
+# Developer gets no grant, unlike Security Tooling's alert key:
 # SNS decrypts before it delivers to the subscription, and AWS's troubleshooting
 # page asks only that "you must give permissions to the sending services in your
 # AWS KMS key policy to post events to the encrypted SNS topics". Step 1.7's test

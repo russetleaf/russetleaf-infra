@@ -9,7 +9,7 @@ variable "scope" {
 }
 
 variable "kms_key_arn" {
-  description = "The customer-managed KMS key that encrypts the topics. Its key policy must include the statements in the kms_key_policy_json output, since CloudWatch alarms cannot publish to a topic encrypted with the AWS managed key for SNS."
+  description = "The customer-managed KMS key that encrypts the topics. Its key policy must include the statements in the kms_key_policy_json output, since CloudWatch alarms cannot publish to a topic encrypted with the AWS managed key for SNS. Taking the key as an input, rather than creating it here, is pending the operator (step 1.7 decision 5)."
   type        = string
 
   validation {
@@ -28,22 +28,33 @@ variable "slack_team_id" {
   }
 }
 
+variable "costs_alerts" {
+  description = "Whether the module also creates the costs topic rl-<scope>-costs, its grants to cost_publishers and the #rl-costs channel configuration: Phase 3 step 1.7 decision 2's option B, pending the operator. The default, false, is the spec's recommendation, option A: the costs alerts stay on rl-org-costs in the management account, which AWS Budgets needs (an SNS topic in the budget's own account)."
+  type        = bool
+  default     = false
+}
+
 variable "slack_channel_ids" {
-  description = "The IDs (C… or G…) of the private Slack channels: alerts (#rl-aws-alerts, the site's channel), critical (#rl-critical) and costs (#rl-costs)."
+  description = "The IDs (C… or G…) of the private Slack channels: alerts (#rl-aws-alerts, the site's channel), critical (#rl-critical) and, only when costs_alerts is true, costs (#rl-costs)."
   type = object({
     alerts   = string
     critical = string
-    costs    = string
+    costs    = optional(string)
   })
 
   validation {
-    condition     = alltrue([for id in values(var.slack_channel_ids) : can(regex("^[CG][A-Z0-9]{8,}$", id))])
+    condition     = alltrue([for id in values(var.slack_channel_ids) : id == null || can(regex("^[CG][A-Z0-9]{8,}$", id))])
     error_message = "Each Slack channel ID is C or G followed by upper-case letters and digits."
+  }
+
+  validation {
+    condition     = var.costs_alerts == (var.slack_channel_ids.costs != null)
+    error_message = "slack_channel_ids.costs is given when, and only when, costs_alerts is true (step 1.7 decision 2, pending)."
   }
 }
 
 variable "cost_publishers" {
-  description = "The AWS service principals allowed to publish to the costs topic, such as budgets.amazonaws.com for AWS Budgets."
+  description = "Only when costs_alerts is true (step 1.7 decision 2's option B, pending): the AWS service principals allowed to publish to the costs topic, such as budgets.amazonaws.com for AWS Budgets."
   type        = list(string)
   default     = ["budgets.amazonaws.com"]
 }

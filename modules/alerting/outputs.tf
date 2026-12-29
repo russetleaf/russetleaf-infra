@@ -1,5 +1,5 @@
 output "topic_arns" {
-  description = "The SNS topics' ARNs, by key: alerts, critical and costs (for AWS Budgets and other publishers)."
+  description = "The SNS topics' ARNs, by key: alerts and critical, and costs only when costs_alerts is true (step 1.7 decision 2, pending)."
   value       = { for key, topic in aws_sns_topic.this : key => topic.arn }
 }
 

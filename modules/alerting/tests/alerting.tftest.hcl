@@ -33,13 +33,6 @@ override_resource {
   }
 }
 
-override_resource {
-  target = aws_sns_topic.this["costs"]
-  values = {
-    arn = "arn:aws:sns:us-east-1:111111111111:rl-aws-costs"
-  }
-}
-
 variables {
   scope         = "aws"
   kms_key_arn   = "arn:aws:kms:us-east-1:111111111111:key/00000000-0000-0000-0000-000000000000"
@@ -47,7 +40,6 @@ variables {
   slack_channel_ids = {
     alerts   = "C0000000001"
     critical = "C0000000002"
-    costs    = "C0000000003"
   }
 }
 
@@ -55,8 +47,13 @@ run "topics_and_channels_only" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_sns_topic.this)) == toset(["alerts", "critical", "costs"]) && aws_sns_topic.this["alerts"].name == "rl-aws-alerts"
-    error_message = "The module must create the alerts, critical and costs topics, named rl-<scope>-<key>."
+    condition     = toset(keys(aws_sns_topic.this)) == toset(["alerts", "critical"]) && aws_sns_topic.this["alerts"].name == "rl-aws-alerts"
+    error_message = "By default (step 1.7 decision 2's recommendation A, pending), the module must create only the alerts and critical topics, named rl-<scope>-<key>."
+  }
+
+  assert {
+    condition     = toset(keys(aws_chatbot_slack_channel_configuration.this)) == toset(["alerts", "critical"])
+    error_message = "By default, the module must create no #rl-costs channel configuration."
   }
 
   assert {
@@ -123,6 +120,50 @@ run "alarms_from_arns" {
   }
 }
 
+# Step 1.7 decision 2's option B (pending the operator): the costs topic, its
+# publishers and the #rl-costs channel
+run "costs_alerts_option_b" {
+  command = plan
+
+  variables {
+    costs_alerts = true
+    slack_channel_ids = {
+      alerts   = "C0000000001"
+      critical = "C0000000002"
+      costs    = "C0000000003"
+    }
+  }
+
+  override_resource {
+    target = aws_sns_topic.this["costs"]
+    values = {
+      arn = "arn:aws:sns:us-east-1:111111111111:rl-aws-costs"
+    }
+  }
+
+  assert {
+    condition     = toset(keys(aws_sns_topic.this)) == toset(["alerts", "critical", "costs"]) && aws_chatbot_slack_channel_configuration.this["costs"].slack_channel_id == "C0000000003"
+    error_message = "With costs_alerts, the module must also create the costs topic and the #rl-costs channel configuration."
+  }
+}
+
+# A costs channel without costs_alerts is refused, so option B is never half built
+run "refuses_costs_channel_without_option_b" {
+  command = plan
+
+  variables {
+    slack_channel_ids = {
+      alerts   = "C0000000001"
+      critical = "C0000000002"
+      costs    = "C0000000003"
+    }
+  }
+
+  expect_failures = [
+    var.slack_channel_ids,
+  ]
+}
+
 # A deliberately broken input must fail (Phase 3 step 1.9's test)
 run "refuses_bad_inputs" {
   command = plan
@@ -131,7 +172,6 @@ run "refuses_bad_inputs" {
     slack_channel_ids = {
       alerts   = "#rl-aws-alerts"
       critical = "C0000000002"
-      costs    = "C0000000003"
     }
     alb_arn = "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/net/nlb/0123456789abcdef"
   }

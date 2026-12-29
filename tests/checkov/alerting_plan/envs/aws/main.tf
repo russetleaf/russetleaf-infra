@@ -16,6 +16,5 @@ module "alerting" {
   slack_channel_ids = {
     alerts   = "C0000000001"
     critical = "C0000000002"
-    costs    = "C0000000003"
   }
 }
