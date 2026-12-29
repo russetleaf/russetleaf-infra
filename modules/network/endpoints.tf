@@ -2,6 +2,13 @@
 # on the private route tables; and interface endpoints with private DNS for STS, SQS
 # (Karpenter's interruption queue) and Secrets Manager, so that traffic to them stays
 # inside the VPC and adds no NAT Gateway data charges.
+#
+# Also an interface endpoint for the EKS Auth API (eks-auth), which EKS Pod Identity
+# needs (Phase 3 step 0.2 decision 2, answer A). AWS, "Set up the Amazon EKS Pod
+# Identity Agent" (https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html,
+# read 2026-12-29): "The nodes where the EKS Pod Identity Agent runs must be able to
+# access the EKS Auth API. If you are using private subnets for your nodes, you must
+# set up an AWS PrivateLink interface endpoint for the EKS Auth API."
 
 data "aws_region" "current" {}
 

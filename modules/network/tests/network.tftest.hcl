@@ -59,8 +59,13 @@ run "defaults" {
   }
 
   assert {
-    condition     = toset(keys(aws_vpc_endpoint.interface)) == toset(["secretsmanager", "sqs", "sts"]) && alltrue([for e in aws_vpc_endpoint.interface : e.vpc_endpoint_type == "Interface" && e.private_dns_enabled])
-    error_message = "STS, SQS and Secrets Manager are reached through interface endpoints with private DNS."
+    condition     = toset(keys(aws_vpc_endpoint.interface)) == toset(["eks-auth", "secretsmanager", "sqs", "sts"]) && alltrue([for e in aws_vpc_endpoint.interface : e.vpc_endpoint_type == "Interface" && e.private_dns_enabled])
+    error_message = "EKS Auth, STS, SQS and Secrets Manager are reached through interface endpoints with private DNS."
+  }
+
+  assert {
+    condition     = aws_vpc_endpoint.interface["eks-auth"].service_name == "com.amazonaws.us-east-1.eks-auth" && aws_vpc_endpoint.interface["eks-auth"].tags["Name"] == "rl-use1-eks-auth"
+    error_message = "The EKS Auth endpoint, for EKS Pod Identity from the private subnets, is named rl-use1-eks-auth."
   }
 
   assert {

@@ -54,9 +54,9 @@ variable "nat_gateway_count" {
 }
 
 variable "interface_endpoint_services" {
-  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>)."
+  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): EKS Auth for EKS Pod Identity, Secrets Manager, SQS and STS."
   type        = set(string)
-  default     = ["secretsmanager", "sqs", "sts"]
+  default     = ["eks-auth", "secretsmanager", "sqs", "sts"]
 }
 
 variable "log_archive_bucket_arn" {
