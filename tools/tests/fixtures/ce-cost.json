@@ -1,0 +1,70 @@
+{
+  "GroupDefinitions": [
+    {"Type": "TAG", "Key": "Site"},
+    {"Type": "TAG", "Key": "Stack"}
+  ],
+  "ResultsByTime": [
+    {
+      "TimePeriod": {"Start": "2026-12-22", "End": "2026-12-23"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}},
+        {"Keys": ["Site$shared", "Stack$"], "Metrics": {"UnblendedCost": {"Amount": "0.9000000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-23", "End": "2026-12-24"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-24", "End": "2026-12-25"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$demo"], "Metrics": {"UnblendedCost": {"Amount": "0.0500000000", "Unit": "USD"}}},
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-25", "End": "2026-12-26"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-26", "End": "2026-12-27"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$demo"], "Metrics": {"UnblendedCost": {"Amount": "1.4000000000", "Unit": "USD"}}},
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}},
+        {"Keys": ["Site$dev", "Stack$"], "Metrics": {"UnblendedCost": {"Amount": "0.3000000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-27", "End": "2026-12-28"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$demo"], "Metrics": {"UnblendedCost": {"Amount": "2.5500000000", "Unit": "USD"}}},
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1200000000", "Unit": "USD"}}}
+      ],
+      "Estimated": false
+    },
+    {
+      "TimePeriod": {"Start": "2026-12-28", "End": "2026-12-29"},
+      "Total": {},
+      "Groups": [
+        {"Keys": ["Site$aws", "Stack$edge"], "Metrics": {"UnblendedCost": {"Amount": "0.1100000000", "Unit": "USD"}}}
+      ],
+      "Estimated": true
+    }
+  ],
+  "DimensionValueAttributes": []
+}
