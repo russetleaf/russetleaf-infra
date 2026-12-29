@@ -495,7 +495,7 @@ unset v p
 unset -f put
 ```
 
-Expected: `rl/onprem/argocd/slack-bot-token`, `rl/onprem/monitoring/slack-bot-token`, `rl/onprem/monitoring/heartbeat-url` and `rl/onprem/monitoring/grafana-admin`, one per line, and no `NOT saved` line. Each `put-secret-value` adds a version labelled `AWSCURRENT`, and the one before becomes `AWSPREVIOUS`.
+Expected: `rl/onprem/argocd/slack-bot-token`, `rl/onprem/monitoring/slack-bot-token`, `rl/onprem/monitoring/heartbeat-url` and `rl/onprem/monitoring/grafana-admin`, one per line, and no `NOT saved` line. Each `put-secret-value` adds a version labeled `AWSCURRENT`, and the one before becomes `AWSPREVIOUS`.
 
 **Step 6. Check that each entry matches its Bitwarden item,** byte for byte, no value shown:
 
