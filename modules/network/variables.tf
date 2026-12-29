@@ -93,7 +93,7 @@ variable "dns_firewall_block_response" {
 }
 
 variable "dns_firewall_fail_open" {
-  description = "Whether Resolver lets lookups through unfiltered when DNS Firewall cannot evaluate them; false fails closed. Pending the operator (step 1.3 spec)."
+  description = "Whether Resolver lets lookups through unfiltered when DNS Firewall cannot evaluate them; false fails closed. Decided A, fail closed (step 1.3 spec, decision 2)."
   type        = bool
   default     = false
 }

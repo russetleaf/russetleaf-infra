@@ -3,8 +3,11 @@
 # blocked, by dns_firewall_mode, so that even a compromised node cannot look up a
 # command-and-control or data-exfiltration domain. The first demo runs in ALERT mode
 # to complete the list from the Resolver query logs, then the mode becomes BLOCK.
-# The block response, mutation protection and fail-open settings are variables whose
-# defaults are pending the operator (step 1.3 spec).
+# DNS Firewall fails closed (step 1.3 decision 2, answered A; NIST SP 800-53 Rev. 5
+# SC-7(18) Fail Secure): when Resolver gets no reply from DNS Firewall, it blocks the
+# lookup with SERVFAIL rather than letting it through unfiltered. The block response
+# and mutation protection settings are variables whose defaults are pending the
+# operator (step 1.3 spec).
 
 resource "aws_route53_resolver_firewall_domain_list" "allowed" {
   name    = "${local.site_prefix}-dns-allow"
