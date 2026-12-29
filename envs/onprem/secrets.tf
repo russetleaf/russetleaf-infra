@@ -78,8 +78,10 @@ resource "aws_secretsmanager_secret_version" "tunnel_token" {
   secret_string = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
 }
 
-# The Loki gateway's passwords (spec 6.3, decision 7B): 32 letters and digits each, the
-# account sign-in guide's kind for software-generated secrets, one per tenant. The same
+# The Loki gateway's passwords (spec 6.3, decision 7B), one per tenant: 32 letters and
+# digits each (special = false, so no ":" to break an htpasswd line and no "$" for
+# Grafana's provisioning to expand), the account sign-in guide's kind "In-cluster service
+# password" (generated passwords and passphrases). The same
 # values go to the gateway's users file and to Alloy; Grafana's main organization gets
 # apps only, since it reads only that tenant (the Security organization's data source is
 # set by hand from the logging entry, grafana-security-org-missing runbook).
