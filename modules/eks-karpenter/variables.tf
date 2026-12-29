@@ -36,12 +36,6 @@ variable "node_role_ssm_managed_instance_core" {
   default     = false
 }
 
-variable "pod_identity_trust_session_tags" {
-  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
-  type        = bool
-  default     = true
-}
-
 variable "controller_instance_profile_write" {
   description = "PENDING the operator, decision 4 of the step 1.5 spec; the default is the recommendation, A. Whether the controller keeps the reference policy's instance-profile write statements (true, B) or only iam:GetInstanceProfile and iam:ListInstanceProfiles, since the EC2NodeClass names the pre-made instance profile (false, A)."
   type        = bool

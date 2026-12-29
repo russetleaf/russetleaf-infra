@@ -33,17 +33,14 @@ locals {
   queue_arn     = "arn:aws:sqs:${local.region}:${local.account_id}:${local.queue_name}"
 }
 
-# Pending the operator: decision 6 of the step 1.4 spec (session-tag conditions in
-# the Pod Identity roles' trust, which covers this role). var.pod_identity_trust_session_tags
-# defaults to the recommendation, A: the trust also requires the session tags EKS Pod
-# Identity sets for kube-system/karpenter on this cluster; false is B, aws:SourceOrgId
-# only
+# Decision 6 of the step 1.4 spec, decided 2026-12-29: A. The trust also requires the
+# session tags EKS Pod Identity sets for kube-system/karpenter on this cluster
 locals {
-  controller_trust_tags = var.pod_identity_trust_session_tags ? {
+  controller_trust_tags = {
     "aws:RequestTag/eks-cluster-name"           = var.cluster_name
     "aws:RequestTag/kubernetes-namespace"       = "kube-system"
     "aws:RequestTag/kubernetes-service-account" = "karpenter"
-  } : {}
+  }
 }
 
 data "aws_iam_policy_document" "controller_trust" {
