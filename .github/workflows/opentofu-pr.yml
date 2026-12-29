@@ -34,8 +34,10 @@ jobs:
       - name: Plan-check tool's tests
         run: python3 -m unittest discover -s tools/tests
       - name: Module tests
+        # bootstrap/ and its modules too: its CI roles' trust and state access
+        # (Phase 3 step 1.1), with mocked providers, so no credentials
         run: |
-          for module in modules/*/; do
+          for module in modules/*/ bootstrap/modules/*/ bootstrap/; do
             if [ -d "${module}tests" ]; then
               tofu -chdir="${module}" init -backend=false -input=false -no-color >/dev/null
               tofu -chdir="${module}" test -no-color
