@@ -54,13 +54,15 @@ variable "count_rules" {
   }
 }
 
-# The edge counts the core rule set's SizeRestrictions_BODY: spec 1.2 decision 3, decided A
-# on 2026-12-29 (russetleaf-docs #558), an accepted deviation in the statement of
-# applicability (control 8.21); the ALB's web ACL sets its own value (step 1.7)
+# No rule inside a managed group counts by default. The edge's caller sets
+# { core_rule_set = ["SizeRestrictions_BODY"] }: spec 1.2 decision 3, decided A on
+# 2026-12-29 (russetleaf-docs #558), an accepted deviation in the statement of
+# applicability (control 8.21). The ALB's web ACL keeps the rule blocking unless the
+# operator decides otherwise (step 1.7 spec, pending decision)
 variable "managed_rule_count_overrides" {
-  description = "Individual rules inside a managed rule group, by the group's key in var.rules, set to count instead of their own action; the default counts the core rule set's SizeRestrictions_BODY at the edge (spec 1.2 decision 3, decided A, russetleaf-docs #558)."
+  description = "Individual rules inside a managed rule group, by the group's key in var.rules, set to count instead of their own action; none by default. The edge's caller sets core_rule_set = [\"SizeRestrictions_BODY\"] (spec 1.2 decision 3, decided A, russetleaf-docs #558)."
   type        = map(list(string))
-  default     = { core_rule_set = ["SizeRestrictions_BODY"] }
+  default     = {}
 }
 
 variable "login_rate_limit" {

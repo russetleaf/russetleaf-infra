@@ -18,8 +18,10 @@ variables {
 run "edge_five_rules" {
   command = plan
 
+  # As the edge's caller sets it (spec 1.2 decision 3, decided A, russetleaf-docs #558)
   variables {
-    max_rules = 5
+    max_rules                    = 5
+    managed_rule_count_overrides = { core_rule_set = ["SizeRestrictions_BODY"] }
   }
 
   assert {
@@ -57,7 +59,7 @@ run "edge_five_rules" {
 
   assert {
     condition     = one([for r in aws_wafv2_web_acl.this.rule : [for o in r.statement[0].managed_rule_group_statement[0].rule_action_override : o.name if length(o.action_to_use[0].count) == 1] if r.name == "AWSManagedRulesCommonRuleSet"]) == ["SizeRestrictions_BODY"]
-    error_message = "The edge must count the core rule set's SizeRestrictions_BODY by default (spec 1.2 decision 3, decided A)."
+    error_message = "The edge's caller counts the core rule set's SizeRestrictions_BODY (spec 1.2 decision 3, decided A)."
   }
 
   assert {
@@ -66,6 +68,15 @@ run "edge_five_rules" {
       "rl-aws-edge-known-bad-inputs", "rl-aws-edge-core-rule-set",
     ])
     error_message = "Metric names must be lower case, rl-<scope>-<purpose>-<rule key> (step 5.2 spec, pending decision 5)."
+  }
+}
+
+run "no_rule_overrides_by_default" {
+  command = plan
+
+  assert {
+    condition     = alltrue([for r in aws_wafv2_web_acl.this.rule : length(try(r.statement[0].managed_rule_group_statement[0].rule_action_override, [])) == 0])
+    error_message = "No rule inside a managed group counts unless the caller names it."
   }
 }
 
@@ -133,7 +144,8 @@ run "alb_full_rule_set" {
       php          = true
       wordpress    = true
     }
-    count_rules                  = ["anonymous_ip"]
+    count_rules = ["anonymous_ip"]
+    # Checks the override mechanism only; the ALB's own value is pending (step 1.7 spec)
     managed_rule_count_overrides = { core_rule_set = ["SizeRestrictions_BODY"] }
     logging                      = true
     log_destination_arn          = "arn:aws:logs:us-east-1:111111111111:log-group:aws-waf-logs-rl-aws-alb"
