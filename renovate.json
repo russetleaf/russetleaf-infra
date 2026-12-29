@@ -27,6 +27,11 @@
       "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
       "matchDepNames": ["siderolabs/talos"],
       "automerge": false
+    },
+    {
+      "description": "kubelogin, pinned beside kubectl in russetleaf-gitops and russetleaf-infra and in russetleaf-docs, as a group of the same name in each repo, so the three pull requests are reviewed and merged together and the pins stay at one version (step 4.7, decision 22A).",
+      "matchDepNames": ["/int128\\/kubelogin/"],
+      "groupName": "kubelogin"
     }
   ]
 }
