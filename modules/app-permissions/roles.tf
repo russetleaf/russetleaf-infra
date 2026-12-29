@@ -33,6 +33,11 @@ locals {
   }
 }
 
+# Pending the operator: whether both roles' trust also requires the session tags
+# aws:RequestTag/eks-cluster-name, kubernetes-namespace and kubernetes-service-account,
+# as step 1.4 decision 6 (decided A) set for the step 1.4 and 1.5 roles (step 1.7
+# spec, pending decision of 2026-12-29, recommendation A; russetleaf-docs #725).
+# As built: aws:SourceOrgId only.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
