@@ -110,6 +110,7 @@ No modules.
 | <a name="output_app_secret_arn"></a> [app\_secret\_arn](#output\_app\_secret\_arn) | The application user's secret under `SECRETS`; null under `IAM_AUTH`. |
 | <a name="output_db_security_group_id"></a> [db\_security\_group\_id](#output\_db\_security\_group\_id) | The instance's security group. |
 | <a name="output_final_snapshot_prefix"></a> [final\_snapshot\_prefix](#output\_final\_snapshot\_prefix) | The final snapshots' name prefix, which the housekeeping of step 1.6 decision 4 matches. |
+| <a name="output_instance_address"></a> [instance\_address](#output\_instance\_address) | The DB instance's address, which the db-setup Job connects to straight over TLS (spec decision 8, B; step 3.1). |
 | <a name="output_instance_arn"></a> [instance\_arn](#output\_instance\_arn) | The DB instance's ARN. |
 | <a name="output_instance_identifier"></a> [instance\_identifier](#output\_instance\_identifier) | The DB instance's identifier. |
 | <a name="output_instance_resource_id"></a> [instance\_resource\_id](#output\_instance\_resource\_id) | The DB instance's resource ID (db-...), which an rds-db:connect on the instance names. |

@@ -39,6 +39,11 @@ output "db_instance_identifier" {
   value       = module.database.instance_identifier
 }
 
+output "db_instance_address" {
+  description = "The DB instance's address, which step 3.1's db-setup Job connects to straight over TLS with the master secret (step 1.6 decision 8, B)."
+  value       = module.database.instance_address
+}
+
 output "db_master_user_secret_arn" {
   description = "The master user's secret that RDS manages, which only the db-setup Job's role reads (step 1.6 decision 8, B; step 3.1)."
   value       = module.database.master_user_secret_arn

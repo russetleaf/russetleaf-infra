@@ -13,6 +13,11 @@ output "instance_resource_id" {
   value       = aws_db_instance.this.resource_id
 }
 
+output "instance_address" {
+  description = "The DB instance's address, which the db-setup Job connects to straight over TLS (spec decision 8, B; step 3.1)."
+  value       = aws_db_instance.this.address
+}
+
 output "master_user_secret_arn" {
   description = "The RDS-managed master secret, read by the db-setup Job (step 3.1)."
   value       = aws_db_instance.this.master_user_secret[0].secret_arn
