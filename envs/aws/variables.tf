@@ -136,11 +136,12 @@ variable "eks_key_administrator_arns" {
   }
 }
 
-# Pending the operator: decision 5 of the step 1.4 spec (the cluster creator's grant on
-# the Secrets key). The default is the recommendation, B; the creator is the CI apply
-# role, which calls CreateCluster.
+# Decision 5 of the step 1.4 spec (the cluster creator's grant on the Secrets key),
+# decided 2026-12-29: B. The creator is the CI apply role, which calls CreateCluster;
+# caller-account (A) is the fallback if the first apply shows the grant does not come
+# through EKS.
 variable "eks_cluster_creator_grant" {
-  description = "PENDING step 1.4 decision 5; the default is the recommendation, B. The CI apply role's grant on the Secrets key for CreateCluster: via-eks (B), caller-account (A) or none (C), as modules/eks-cluster's cluster_creator_grant."
+  description = "Step 1.4 decision 5, decided B (via-eks). The CI apply role's grant on the Secrets key for CreateCluster: via-eks (B), caller-account (A, the fallback) or none (C), as modules/eks-cluster's cluster_creator_grant."
   type        = string
   default     = "via-eks"
 }

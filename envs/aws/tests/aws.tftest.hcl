@@ -263,13 +263,17 @@ run "answered_decisions" {
   }
 }
 
-run "pending_decisions_default_to_recommendations" {
+run "decision_5_decided_b" {
   command = plan
 
   assert {
     condition     = var.eks_cluster_creator_grant == "via-eks"
-    error_message = "The creator's grant defaults to step 1.4 decision 5's recommendation (B), pending the operator."
+    error_message = "The creator's grant is via-eks, step 1.4 decision 5's answer (B, decided 2026-12-29)."
   }
+}
+
+run "pending_decisions_default_to_recommendations" {
+  command = plan
 
   assert {
     condition     = var.eks_wireguard_enabled == true
@@ -277,16 +281,16 @@ run "pending_decisions_default_to_recommendations" {
   }
 }
 
-run "pending_decision_5_none" {
+run "decision_5_fallback_a" {
   command = plan
 
   variables {
-    eks_cluster_creator_grant = "none"
+    eks_cluster_creator_grant = "caller-account"
   }
 
   assert {
-    condition     = var.eks_cluster_creator_grant == "none"
-    error_message = "Decision 5's answer is a variable, so it is a one-line change."
+    condition     = var.eks_cluster_creator_grant == "caller-account"
+    error_message = "Decision 5's fallback, option A, is a one-line change of the variable."
   }
 }
 
