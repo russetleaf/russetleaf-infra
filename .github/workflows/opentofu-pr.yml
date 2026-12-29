@@ -1,7 +1,8 @@
 name: opentofu-pr
 
 # Every pull request (Phase 1 step 2.4 spec): fmt and validate for every root, tofu
-# test for the modules, and a saved plan for envs/github, the one root CI plans and
+# test for the modules and the throwaway spike roots in spikes/ (validated and tested
+# only, never planned or applied by CI), and a saved plan for envs/github, the one root CI plans and
 # applies (decision 1). No paths filter, since its jobs are required checks. Fork pull
 # requests get no OIDC token and no plan; pull_request_target is never used.
 on:
@@ -33,9 +34,9 @@ jobs:
           done
       - name: Plan-check tool's tests
         run: python3 -m unittest discover -s tools/tests
-      - name: Module tests
+      - name: Module and spike tests
         run: |
-          for module in modules/*/; do
+          for module in modules/*/ spikes/*/; do
             if [ -d "${module}tests" ]; then
               tofu -chdir="${module}" init -backend=false -input=false -no-color >/dev/null
               tofu -chdir="${module}" test -no-color
