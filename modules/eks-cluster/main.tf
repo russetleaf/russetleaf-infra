@@ -5,9 +5,10 @@
 # entries only (authentication mode API), and audit logging. The node group, the
 # add-ons, Cilium, the access entries and the audit pipeline are in their own files.
 #
-# Left out while the operator decides (step 1.4 spec, Decisions):
-# - decision 2 (isolated pods for WordPress): no isolated or dedicated node pool;
-# - decisions 3 and 4 (GuardDuty EKS Protection and Runtime Monitoring): nothing here,
+# Not in this module (step 1.4 spec, Decisions):
+# - decision 2 (isolated pods for WordPress), answered 2026-12-29, recording pending:
+#   no isolated or dedicated node pool here; any node pool for WordPress is GitOps-side;
+# - decisions 3 and 4, pending the operator (GuardDuty EKS Protection and Runtime Monitoring): nothing here,
 #   since any plan turned on is changed in envs/security's GuardDuty policy.
 
 data "aws_caller_identity" "current" {}
@@ -51,7 +52,10 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 
 resource "aws_cloudwatch_log_group" "cluster" {
   # checkov:skip=CKV_AWS_338:The log group keeps the audit log 1 day only (step 1.4 spec, "Audit logs"); the subscription filter copies every event to the Log Archive account's Object Lock bucket, which keeps it 1 year
-  # checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts the 1-day copy at rest with its own keys; the year-long copy is in the Log Archive bucket under that bucket's encryption, and the KMS key here is for Secrets only (ADR 3004)
+  # checkov:skip=CKV_AWS_158:Pending the operator, decision 8 of the step 1.4 spec (cryptography), var.audit_log_encryption: its default, the recommendation A, has CloudWatch Logs encrypt the 1-day copy at rest with its own keys, and the year-long copy is in the Log Archive bucket under that bucket's encryption
+  # Pending the operator: decision 8 of the step 1.4 spec (customer-managed keys for
+  # the audit log's Firehose stream and log group; cryptography). CloudWatch Logs' own
+  # keys are var.audit_log_encryption's only accepted value, aws-managed (A)
   name              = local.cluster_log_group
   retention_in_days = 1
   tags              = var.tags
@@ -104,4 +108,15 @@ resource "aws_eks_cluster" "this" {
     aws_iam_role_policy_attachment.cluster,
     aws_cloudwatch_log_group.cluster,
   ]
+}
+
+# Karpenter's discovery tag on the cluster security group, which EKS creates and the
+# managed nodes use, so that step 2.3's EC2NodeClass selects it with
+# securityGroupSelectorTerms on karpenter.sh/discovery: rl-use1, the tag
+# modules/vpc-network sets on the private subnets for subnetSelectorTerms (Karpenter,
+# NodeClasses, v1.16). EKS creates the group, so the tag is a separate resource
+resource "aws_ec2_tag" "cluster_security_group_karpenter_discovery" {
+  resource_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+  key         = "karpenter.sh/discovery"
+  value       = aws_eks_cluster.this.name
 }

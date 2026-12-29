@@ -3,14 +3,27 @@
 # minimum waiting period, when the demo stack is destroyed (step 1.4 spec, "Secrets
 # key"). The custodians administer it and never use it; the cluster role uses it.
 #
-# Pending the operator: AWS's "Encrypt Kubernetes secrets with KMS" page says "make
-# sure that the kms:DescribeKey and kms:CreateGrant actions are permitted on the
-# policy for the principal that calls the create-cluster API", which the spec's
-# "use only to the cluster role" does not include. The CreatorGrants statement below
-# builds that grant for var.cluster_creator_arns (the CI apply role); it is a change
-# to a key policy, so it waits for the operator before a root uses the module.
+# Pending the operator, decision 5 of the step 1.4 spec: AWS's "Encrypt Kubernetes
+# secrets with KMS" page says "make sure that the kms:DescribeKey and kms:CreateGrant
+# actions are permitted on the policy for the principal that calls the create-cluster
+# API", which the spec's "use only to the cluster role" does not include. The
+# CreatorGrants statement below gives that grant to var.cluster_creator_arns (the CI
+# apply role) in the form var.cluster_creator_grant sets; its default, via-eks, is the
+# spec's recommendation (B), labelled pending until the operator answers.
+#
+# Whether the CI apply role is one of var.key_administrator_arns is also pending the
+# operator: decision 10 of the step 1.4 spec.
 
 locals {
+  # The CreatorGrants statement's conditions by var.cluster_creator_grant: AWS says
+  # kms:GrantIsForAWSResource "is not supported for the CreateCluster action", so the
+  # grant is limited to this account's callers (A), and through EKS as well (B)
+  creator_grant_conditions = var.cluster_creator_grant == "none" ? {} : merge(
+    { "kms:CallerAccount" = local.account_id },
+    var.cluster_creator_grant == "via-eks" ? { "kms:ViaService" = "eks.${local.region}.amazonaws.com" } : {},
+  )
+  creator_grant_statements = var.cluster_creator_grant == "none" ? [] : [var.cluster_creator_arns]
+
   # Administration only: no Encrypt, Decrypt, ReEncrypt, GenerateDataKey or
   # CreateGrant, so the custodians cannot use the key (ADR 1043), as the other
   # modules' keys
@@ -71,13 +84,10 @@ data "aws_iam_policy_document" "secrets_key" {
     }
   }
 
-  # Pending the operator (see the header): the creator's grant for CreateCluster.
-  # AWS says kms:GrantIsForAWSResource "is not supported for the CreateCluster
-  # action", so the grant is limited to this account's callers instead. Built only
-  # when var.cluster_creator_arns is set (null leaves it out), pending the brief in
-  # the step 1.4 spec
+  # Pending the operator (see the header): the creator's grant for CreateCluster,
+  # decision 5 of the step 1.4 spec; left out when var.cluster_creator_grant is none
   dynamic "statement" {
-    for_each = var.cluster_creator_arns == null ? [] : [var.cluster_creator_arns]
+    for_each = local.creator_grant_statements
     content {
       sid       = "CreatorGrants"
       actions   = ["kms:CreateGrant", "kms:DescribeKey"]
@@ -86,10 +96,13 @@ data "aws_iam_policy_document" "secrets_key" {
         type        = "AWS"
         identifiers = statement.value
       }
-      condition {
-        test     = "StringEquals"
-        variable = "kms:CallerAccount"
-        values   = [local.account_id]
+      dynamic "condition" {
+        for_each = local.creator_grant_conditions
+        content {
+          test     = "StringEquals"
+          variable = condition.key
+          values   = [condition.value]
+        }
       }
     }
   }

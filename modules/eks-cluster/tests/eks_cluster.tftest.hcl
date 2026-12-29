@@ -126,6 +126,18 @@ run "cluster" {
   }
 }
 
+# Karpenter's EC2NodeClass (step 2.3) selects the nodes' security group by the tag
+# karpenter.sh/discovery: rl-use1, the same tag modules/vpc-network sets on the
+# private subnets
+run "karpenter_discovery_tag" {
+  command = plan
+
+  assert {
+    condition     = aws_ec2_tag.cluster_security_group_karpenter_discovery.key == "karpenter.sh/discovery" && aws_ec2_tag.cluster_security_group_karpenter_discovery.value == "rl-use1"
+    error_message = "The cluster security group, which the nodes use, carries karpenter.sh/discovery with the cluster's name."
+  }
+}
+
 run "node_group_al2023_fallback" {
   command = plan
 
@@ -238,17 +250,140 @@ run "node_role_with_ssm" {
   }
 }
 
+# Step 1.4 decision 5, pending: the default is the recommendation, B
+run "creator_grant_via_eks_by_default" {
+  command = plan
+
+  assert {
+    condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111", "kms:ViaService" = "eks.us-east-1.amazonaws.com" })
+    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, pending; recommendation B)."
+  }
+
+  assert {
+    condition     = length(local.creator_grant_statements) == 1
+    error_message = "The CreatorGrants statement is built by default."
+  }
+}
+
+run "creator_grant_caller_account" {
+  command = plan
+
+  variables {
+    cluster_creator_grant = "caller-account"
+  }
+
+  assert {
+    condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111" })
+    error_message = "Option A limits the creator's grant to this account only."
+  }
+}
+
 run "without_creator_grants" {
   command = plan
 
   variables {
-    cluster_creator_arns = null
+    cluster_creator_grant = "none"
   }
 
   assert {
-    condition     = aws_kms_key.secrets.enable_key_rotation
-    error_message = "The module plans with cluster_creator_arns null (CreatorGrants left out)."
+    condition     = length(local.creator_grant_statements) == 0
+    error_message = "Option C leaves the CreatorGrants statement out."
   }
+}
+
+run "refuses_unknown_creator_grant" {
+  command = plan
+
+  variables {
+    cluster_creator_grant = "everyone"
+  }
+
+  expect_failures = [var.cluster_creator_grant]
+}
+
+# Step 1.4 decision 6, pending: the default is the recommendation, A
+run "pod_identity_trust_session_tags_by_default" {
+  command = plan
+
+  assert {
+    condition = local.pod_identity_trust_tags["aws-ebs-csi-driver"] == tomap({
+      "aws:RequestTag/eks-cluster-name"           = "rl-use1"
+      "aws:RequestTag/kubernetes-namespace"       = "kube-system"
+      "aws:RequestTag/kubernetes-service-account" = "ebs-csi-controller-sa"
+    })
+    error_message = "By default each Pod Identity role is limited to its cluster, namespace and service account (step 1.4 decision 6, pending; recommendation A)."
+  }
+
+  assert {
+    condition     = local.pod_identity_trust_tags["vpc-cni"]["aws:RequestTag/kubernetes-service-account"] == "aws-node"
+    error_message = "aws-node's role is limited to aws-node."
+  }
+}
+
+run "pod_identity_trust_org_only" {
+  command = plan
+
+  variables {
+    pod_identity_trust_session_tags = false
+  }
+
+  assert {
+    condition     = alltrue([for t in local.pod_identity_trust_tags : length(t) == 0])
+    error_message = "Option B trusts by aws:SourceOrgId only."
+  }
+}
+
+# Step 1.4 decision 7, pending: the default is the recommendation, A
+run "ebs_csi_policy_v2_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, pending; recommendation A)."
+  }
+}
+
+run "ebs_csi_policy_v1" {
+  command = plan
+
+  variables {
+    ebs_csi_driver_policy = "AmazonEBSCSIDriverPolicy"
+  }
+
+  assert {
+    condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+    error_message = "Option B attaches AmazonEBSCSIDriverPolicy."
+  }
+}
+
+run "refuses_unknown_ebs_csi_policy" {
+  command = plan
+
+  variables {
+    ebs_csi_driver_policy = "AdministratorAccess"
+  }
+
+  expect_failures = [var.ebs_csi_driver_policy]
+}
+
+# Step 1.4 decision 8, pending: the default is the recommendation, A; B is not built
+run "audit_log_encryption_aws_managed_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_kinesis_firehose_delivery_stream.audit.server_side_encryption[0].key_type == "AWS_OWNED_CMK" && aws_cloudwatch_log_group.cluster.kms_key_id == null
+    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, pending; recommendation A)."
+  }
+}
+
+run "refuses_customer_managed_audit_key_until_built" {
+  command = plan
+
+  variables {
+    audit_log_encryption = "customer-managed"
+  }
+
+  expect_failures = [var.audit_log_encryption]
 }
 
 run "addons_and_pod_identity" {
