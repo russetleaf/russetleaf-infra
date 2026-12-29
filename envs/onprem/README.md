@@ -8,7 +8,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`), and the AWS provider for russetleaf-onprem with the profile `rl-onprem-admin`, plus an alias `staging` that tags `Env=staging`.
 - `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID, the operator's address for Access, and russetleaf-onprem's account ID.
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
-- `locals.tf`: the versions, the addresses and each node's interface and system disk.
+- `locals.tf`: the versions, the addresses, and each node's interface, system disk, labels and own kernel parameters (`sysctls`).
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
@@ -390,3 +390,19 @@ talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 netstat -l -t | grep 
 ```
 
 Expected: for each node, `127.0.0.1:2381`, `127.0.0.1:10257` and `127.0.0.1:10259` in `LISTEN`, and no other address on those ports. A node rebooted a minute earlier may not list 10257 and 10259 yet, until its controller manager and scheduler have started; run the line again. Prometheus's targets confirm the metrics once the agents run (step 4.4's acceptance tests).
+
+## gVisor
+
+gVisor (step 6.5, [spec](https://docs.russetleaf.dev/specs/phase-1/6.5-gvisor/); [ADR 1009](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1009-gvisor-sandboxing/)) runs from the Talos extension `siderolabs/gvisor`, which the Image Factory schematic in `image.tf` puts on every node. gVisor needs unprivileged user namespaces, which Talos turns off (`user.max_user_namespaces` is `0`, the Kernel Self Protection Project's recommended setting), so a node that runs gVisor pods has `user.max_user_namespaces` set to `11255`, the value the extension's README gives, through its `sysctls` in `locals.tf`, which `talos.tf` adds as a `SysctlConfig` document. The same node carries the label `russetleaf.dev/gvisor=true`, which the RuntimeClass `gvisor` in `russetleaf-gitops` (`platform/runtime-classes/`) selects.
+
+**Pending the operator (step 6.5 decision 1):** `locals.tf` sets both on `rl-onprem-cp02` only, option B, the recommendation, as the default. That node departs from the KSPP setting; the other two keep `0`.
+
+After the apply, with the WireGuard tunnel up and the operator's talosconfig and kubeconfig, check the extension on every node, the setting on `rl-onprem-cp02` and the label:
+
+```bash
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get extensions | grep -E 'NODE|gvisor'
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 read /proc/sys/user/max_user_namespaces
+kubectl get nodes -l russetleaf.dev/gvisor=true
+```
+
+Expected: a `gvisor` line for each of the three nodes; `11255` for 10.10.0.12 and `0` for the other two; and only `rl-onprem-cp02` listed. Talos does not list `sysctl` settings among the changes that need a reboot, but says its list is not exhaustive; if 10.10.0.12 still prints `0`, reboot that node as in [the control plane's metrics](#the-control-planes-metrics) (with `-e 10.10.0.13` on the status line) and read it again before any gVisor pod is started.
