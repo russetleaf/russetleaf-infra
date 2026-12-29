@@ -479,6 +479,42 @@ run "stack_guard" {
     contains(flatten([for s in data.aws_iam_policy_document.stack_guard["demo"].statement : tolist(s.actions) if s.sid == "DenyTaggingOtherStack"]), a)])
     error_message = "The Stack guard covers EC2's and the Tagging API's tag actions."
   }
+
+  # The services the stacks use: Firehose and CloudWatch alarms (demo); S3, CloudFront,
+  # WAF, Route 53 and ACM (edge, whose resources the demo role may not retag)
+  assert {
+    condition = alltrue([for a in [
+      "firehose:TagDeliveryStream", "cloudwatch:TagResource",
+      "s3:TagResource", "s3:PutBucketTagging", "cloudfront:TagResource", "wafv2:TagResource",
+      "route53:ChangeTagsForResource", "acm:AddTagsToCertificate",
+      ] :
+    contains(flatten([for s in data.aws_iam_policy_document.stack_guard["demo"].statement : tolist(s.actions) if s.sid == "DenyOtherStackValue"]), a)])
+    error_message = "The Stack guard's tag actions cover Firehose, CloudWatch, S3, CloudFront, WAF, Route 53 and ACM."
+  }
+
+  assert {
+    condition = alltrue([for a in [
+      "firehose:UntagDeliveryStream", "cloudwatch:UntagResource",
+      "s3:UntagResource", "cloudfront:UntagResource", "wafv2:UntagResource",
+      "route53:ChangeTagsForResource", "acm:RemoveTagsFromCertificate",
+      ] :
+    contains(flatten([for s in data.aws_iam_policy_document.stack_guard["demo"].statement : tolist(s.actions) if s.sid == "DenyStackTagRemoval"]), a)])
+    error_message = "The Stack guard's untag actions cover Firehose, CloudWatch, S3, CloudFront, WAF, Route 53 and ACM."
+  }
+
+  assert {
+    condition = alltrue([for a in [
+      "firehose:TagDeliveryStream", "firehose:UntagDeliveryStream",
+      "cloudwatch:TagResource", "cloudwatch:UntagResource",
+      "s3:TagResource", "s3:UntagResource", "s3:PutBucketTagging",
+      "cloudfront:TagResource", "cloudfront:UntagResource",
+      "wafv2:TagResource", "wafv2:UntagResource",
+      "route53:ChangeTagsForResource",
+      "acm:AddTagsToCertificate", "acm:RemoveTagsFromCertificate",
+      ] :
+    contains(flatten([for s in data.aws_iam_policy_document.stack_guard["demo"].statement : tolist(s.actions) if s.sid == "DenyTaggingOtherStack"]), a)])
+    error_message = "The demo apply role may not change the tags of the edge's S3, CloudFront, WAF, Route 53 and ACM resources."
+  }
 }
 
 # The final-snapshot housekeeping's grant (Phase 3 step 1.6 spec, decision 4)

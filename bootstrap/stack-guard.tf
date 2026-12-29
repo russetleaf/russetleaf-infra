@@ -8,17 +8,25 @@
 # added by the steps that add the resources (steps 1.2 to 1.7), with each action that
 # has no tag condition key scoped by ARN instead and listed there.
 #
-# The tag actions are listed per service, for the services the demo stack uses (plan
-# steps 1.3 to 1.7); a step that adds a service adds its tag actions here, and Access
-# Analyzer's validate-policy checks every name before the apply.
+# The tag actions are listed per service, for the services both stacks use: the demo
+# stack's (plan steps 1.3 to 1.7, including Firehose and CloudWatch alarms) and the
+# edge's (step 1.2: S3, CloudFront, WAF, Route 53 and ACM, so the demo role cannot
+# retag the edge's resources); a step that adds a service adds its tag actions here,
+# and Access Analyzer's validate-policy checks every name before the apply. Route 53's
+# one tag action, ChangeTagsForResource, both adds and removes tags; S3's
+# DeleteBucketTagging is authorized by s3:PutBucketTagging.
 
 locals {
   stack_tag_actions = [
+    "acm:AddTagsToCertificate",
+    "cloudfront:TagResource",
+    "cloudwatch:TagResource",
     "ec2:CreateTags",
     "eks:TagResource",
     "elasticache:AddTagsToResource",
     "elasticloadbalancing:AddTags",
     "events:TagResource",
+    "firehose:TagDeliveryStream",
     "iam:TagInstanceProfile",
     "iam:TagOpenIDConnectProvider",
     "iam:TagPolicy",
@@ -27,18 +35,26 @@ locals {
     "logs:TagLogGroup",
     "logs:TagResource",
     "rds:AddTagsToResource",
+    "route53:ChangeTagsForResource",
     "route53resolver:TagResource",
+    "s3:PutBucketTagging",
+    "s3:TagResource",
     "secretsmanager:TagResource",
     "sqs:TagQueue",
     "tag:TagResources",
+    "wafv2:TagResource",
   ]
 
   stack_untag_actions = [
+    "acm:RemoveTagsFromCertificate",
+    "cloudfront:UntagResource",
+    "cloudwatch:UntagResource",
     "ec2:DeleteTags",
     "eks:UntagResource",
     "elasticache:RemoveTagsFromResource",
     "elasticloadbalancing:RemoveTags",
     "events:UntagResource",
+    "firehose:UntagDeliveryStream",
     "iam:UntagInstanceProfile",
     "iam:UntagOpenIDConnectProvider",
     "iam:UntagPolicy",
@@ -47,10 +63,13 @@ locals {
     "logs:UntagLogGroup",
     "logs:UntagResource",
     "rds:RemoveTagsFromResource",
+    "route53:ChangeTagsForResource",
     "route53resolver:UntagResource",
+    "s3:UntagResource",
     "secretsmanager:UntagResource",
     "sqs:UntagQueue",
     "tag:UntagResources",
+    "wafv2:UntagResource",
   ]
 
   # Each apply role's stack and the other stack's value; the edge's apply role gets
