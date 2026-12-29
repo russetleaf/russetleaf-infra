@@ -99,7 +99,7 @@ variable "dns_firewall_fail_open" {
 }
 
 variable "dns_firewall_mutation_protection" {
-  description = "Whether the rule group's association with the VPC has mutation protection, which stops it being changed or removed until turned off; off lets the demo stack's destroy remove it. Pending the operator (step 1.3 spec)."
+  description = "Whether the rule group's association with the VPC has mutation protection, which stops it being changed or removed until turned off; off lets the demo stack's destroy remove it. Off, as the operator decided (step 1.3 spec, decision 4, answered A)."
   type        = bool
   default     = false
 }

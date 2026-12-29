@@ -6,9 +6,9 @@
 # DNS Firewall fails closed (step 1.3 decision 2, answered A; NIST SP 800-53 Rev. 5
 # SC-7(18) Fail Secure): when Resolver gets no reply from DNS Firewall, it blocks the
 # lookup with SERVFAIL rather than letting it through unfiltered. In BLOCK mode a
-# lookup outside the allow-list gets NODATA (decision 3, answered A). The mutation
-# protection setting is a variable whose default is pending the operator (step 1.3
-# spec).
+# lookup outside the allow-list gets NODATA (decision 3, answered A). The rule
+# group's association has no mutation protection (decision 4, answered A): the demo
+# apply role's IAM permissions and the SCPs limit who may change it.
 
 resource "aws_route53_resolver_firewall_domain_list" "allowed" {
   name    = "${local.site_prefix}-dns-allow"
