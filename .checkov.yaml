@@ -5,3 +5,6 @@ framework:
 # The repo's own policies (Phase 1 step 2.4 spec): .checkov/
 external-checks-dir:
   - .checkov
+# The policies' fixtures fail on purpose; tools/tests/test_checkov_policies.py scans them
+skip-path:
+  - tests/checkov
