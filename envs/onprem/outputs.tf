@@ -20,7 +20,7 @@ output "tunnel_id" {
 }
 
 output "tunnel_token" {
-  description = "The token cloudflared runs the tunnel with, piped into the Secret cloudflared-tunnel-token by the operator (README); never printed."
+  description = "The token cloudflared runs the tunnel with; the apply also writes it to the Secrets Manager entry rl/onprem/cloudflared/tunnel-token (secrets.tf), from which External Secrets writes the Secret cloudflared-tunnel-token (README); never printed."
   value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
   sensitive   = true
 }
