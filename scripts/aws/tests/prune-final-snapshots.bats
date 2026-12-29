@@ -4,7 +4,8 @@
 # prune-final-snapshots.bats
 #
 # Tests for prune-final-snapshots.sh. A stub aws command answers describe-db-snapshots
-# from STUB_SNAPSHOTS (in the order given, which is not the order of time) and records
+# with a JSON array, one name per line as the AWS CLI prints it, built from
+# STUB_SNAPSHOTS (in the order given, which is not the order of time), and records
 # every call in aws.log, so nothing reaches AWS.
 #
 # This program is licensed under the terms of the GNU General Public License v3.0.
@@ -17,9 +18,17 @@ bats_require_minimum_version 1.5.0
 
 SCRIPT="${BATS_TEST_DIRNAME}/../prune-final-snapshots.sh"
 
+# The stub's answer to describe-db-snapshots: STUB_SNAPSHOTS as a JSON array of
+# strings, one per line, or [] when it is empty, as the AWS CLI prints a --query list.
+# It is written for the stub, so nothing in it expands here.
+# shellcheck disable=SC2016
+JSON_ANSWER='sep=""; printf "[\n"; for n in ${STUB_SNAPSHOTS}; do printf "%s    \"%s\"" "${sep}" "${n}"; sep=",
+"; done; printf "\n]\n"'
+
 function setup() {
   make_isolated_bin
   ln -s "$(command -v sort)" "${BIN}/sort"
+  ln -s "$(command -v jq)" "${BIN}/jq"
   LOG="${BATS_TEST_TMPDIR}/aws.log"
   export LOG
   # Five final snapshots out of order, plus names the pattern must never match: another
@@ -34,7 +43,7 @@ rl-aws-wordpress-final-20261215t150000z rl-aws-wordpress-final-20261229T150000Z"
   stub_script aws '
 echo "$*" >>"${LOG}"
 case "$*" in
-  *describe-db-snapshots*) echo ${STUB_SNAPSHOTS} ;;
+  *describe-db-snapshots*) '"${JSON_ANSWER}"' ;;
 esac
 '
 }
@@ -45,6 +54,7 @@ esac
   [[ "${output}" == *"Usage: prune-final-snapshots.sh"* ]]
   [[ "${output}" == *"--dry-run"* ]]
   [[ "${output}" == *"Exit codes:"* ]]
+  [[ "${output}" == *"Needs bash 4.0 or later, the AWS CLI and jq."* ]]
 }
 
 @test "an unknown option exits 64" {
@@ -78,7 +88,7 @@ esac
   [ "${status}" -eq 0 ]
   run grep -c 'describe-db-snapshots' "${LOG}"
   [ "${output}" -eq 1 ]
-  grep -q -- '--region us-east-1 --output text rds describe-db-snapshots --snapshot-type manual' "${LOG}"
+  grep -q -- '--region us-east-1 --output json rds describe-db-snapshots --snapshot-type manual' "${LOG}"
   grep -q -- "--query DBSnapshots\[?Status=='available'\].DBSnapshotIdentifier" "${LOG}"
   run ! grep -q -- '--profile' "${LOG}"
 }
@@ -143,10 +153,29 @@ esac
 }
 
 @test "with no final snapshot at all it deletes nothing and exits 0" {
-  STUB_SNAPSHOTS="None" run_isolated "${SCRIPT}" --no-color --apply
+  STUB_SNAPSHOTS="" run_isolated "${SCRIPT}" --no-color --apply
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"No final snapshot"* ]]
   run ! grep -q 'delete-db-snapshot' "${LOG}"
+}
+
+@test "every name is considered when the list spans more than one page (over 100)" {
+  # 250 final snapshots, more than the 100 a page of describe-db-snapshots holds, so
+  # the CLI fetches three pages; the JSON array is printed across 252 lines.
+  local day
+  STUB_SNAPSHOTS=""
+  for ((day = 0; day < 250; day++)); do
+    STUB_SNAPSHOTS+=" rl-aws-wordpress-final-2026$(printf '%04d' "${day}")t150000z"
+  done
+  export STUB_SNAPSHOTS
+  run_isolated "${SCRIPT}" --no-color
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Would delete rl-aws-wordpress-final-20260000t150000z"* ]]
+  [[ "${output}" == *"Would delete rl-aws-wordpress-final-20260246t150000z"* ]]
+  [[ "${output}" == *"Keep rl-aws-wordpress-final-20260247t150000z"* ]]
+  [[ "${output}" == *"Keep rl-aws-wordpress-final-20260249t150000z"* ]]
+  run grep -c '^Would delete ' <<<"${output}"
+  [ "${output}" -eq 247 ]
 }
 
 @test "a failed AWS call stops the script with that call's exit code" {
@@ -161,7 +190,7 @@ esac
   stub_script aws '
 echo "$*" >>"${LOG}"
 case "$*" in
-  *describe-db-snapshots*) echo ${STUB_SNAPSHOTS} ;;
+  *describe-db-snapshots*) '"${JSON_ANSWER}"' ;;
   *delete-db-snapshot*) exit 254 ;;
 esac
 '

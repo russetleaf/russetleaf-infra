@@ -15,6 +15,12 @@ set -Eeuo pipefail
 # one still being created is neither counted nor deleted. Without --apply it only
 # reports what it would keep and delete.
 #
+# The listing is read as JSON with jq: with --output text, the AWS CLI applies --query to
+# each page of 100 snapshots and prints one line per page, so a read of one line would
+# miss every page after the first; with --output json it prints one array of all pages.
+# No empty array is expanded under set -u, so it runs on bash 4.0 and later (mapfile),
+# not only on 4.4 and later.
+#
 # Credentials come from the environment (the workflow's OIDC role) or from --profile.
 #
 # See docs/standards/bash.md for the standard this follows.
@@ -118,6 +124,7 @@ Usage: ${SCRIPT_NAME} [-h|--help] [--apply|--dry-run] [--keep N] [--profile PROF
 
 Keeps the newest N final snapshots of the demo database (rl-aws-wordpress-final-*)
 and deletes the rest. Without --apply it only reports what it would keep and delete.
+Needs bash 4.0 or later, the AWS CLI and jq.
 
 Available options:
   -h|--help          Display help
@@ -140,7 +147,7 @@ EOF
 }
 
 ########################################
-# Run the AWS CLI with the chosen profile and Region, with text output
+# Run the AWS CLI with the chosen profile and Region, with JSON output
 # Globals:
 #   profile, region (read)
 # Arguments:
@@ -149,12 +156,12 @@ EOF
 #   Writes the command's output to stdout
 ########################################
 function aws_run() {
-  local -a scope=()
-
+  # Two calls rather than an array that may be empty, which set -u refuses before bash 4.4
   if [[ -n "${profile}" ]]; then
-    scope=(--profile "${profile}")
+    aws --profile "${profile}" --region "${region}" --output json "$@"
+  else
+    aws --region "${region}" --output json "$@"
   fi
-  aws "${scope[@]}" --region "${region}" --output text "$@"
 }
 
 ########################################
@@ -167,17 +174,22 @@ function aws_run() {
 #   Writes one snapshot name per line to stdout
 ########################################
 function list_final_snapshots() {
-  local listed name
-  local -a names finals=()
+  local listed names name
+  local -a all=() finals=()
 
+  # Assigned first, so a failed call stops the script (a process substitution would hide it)
   listed="$(aws_run rds describe-db-snapshots --snapshot-type manual \
     --query "DBSnapshots[?Status=='available'].DBSnapshotIdentifier")"
-  read -r -a names <<<"${listed}"
-  for name in "${names[@]}"; do
-    if [[ "${name}" =~ ${SNAPSHOT_PATTERN} ]]; then
-      finals+=("${name}")
-    fi
-  done
+  # One array of every page's names; jq fails on anything else, which stops the script
+  names="$(jq -r '.[]' <<<"${listed}")"
+  if [[ -n "${names}" ]]; then
+    mapfile -t all <<<"${names}"
+    for name in "${all[@]}"; do
+      if [[ "${name}" =~ ${SNAPSHOT_PATTERN} ]]; then
+        finals+=("${name}")
+      fi
+    done
+  fi
   if [[ ${#finals[@]} -gt 0 ]]; then
     printf '%s\n' "${finals[@]}" | sort
   fi
