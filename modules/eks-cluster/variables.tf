@@ -90,17 +90,6 @@ variable "cluster_creator_arns" {
   }
 }
 
-variable "ebs_csi_driver_policy" {
-  description = "PENDING the operator, decision 7 of the step 1.4 spec; the default is the recommendation, A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
-  type        = string
-  default     = "AmazonEBSCSIDriverPolicyV2"
-
-  validation {
-    condition     = contains(["AmazonEBSCSIDriverPolicyV2", "AmazonEBSCSIDriverPolicy"], var.ebs_csi_driver_policy)
-    error_message = "ebs_csi_driver_policy is AmazonEBSCSIDriverPolicyV2 or AmazonEBSCSIDriverPolicy."
-  }
-}
-
 variable "audit_log_encryption" {
   description = "PENDING the operator, decision 8 of the step 1.4 spec (cryptography); the default is the recommendation, A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused until the operator chooses it."
   type        = string
@@ -180,7 +169,7 @@ variable "eviction_hard" {
 }
 
 variable "addon_versions" {
-  description = "The pinned EKS add-on versions. The defaults are AWS's latest for Kubernetes 1.37, read on 2026-12-29 from the add-ons' pages; the Pod Identity agent and the EBS CSI driver have no default, since AWS publishes their versions only through `aws eks describe-addon-versions`, read when the root module is built."
+  description = "The pinned EKS add-on versions. The defaults are AWS's latest for Kubernetes 1.37, read on 2026-12-29 from the add-ons' pages; the Pod Identity agent and the EBS CSI driver have no default, since AWS publishes their versions only through `aws eks describe-addon-versions`, read when the root module is built. The EBS CSI driver is at least v1.58.0, the first to tag volumes for AmazonEBSCSIDriverEKSClusterScopedPolicy (step 1.4 spec, decision 7, decided C)."
   type = object({
     vpc_cni            = optional(string, "v1.23.2-eksbuild.12")
     coredns            = optional(string, "v1.14.7-eksbuild.35")
@@ -192,6 +181,14 @@ variable "addon_versions" {
   validation {
     condition     = tonumber(split(".", trimprefix(split("-", var.addon_versions.vpc_cni)[0], "v"))[1]) >= 16
     error_message = "The VPC CNI is at least v1.16 (Pod Identity needs v1.15.5, AL2023 v1.16.2)."
+  }
+
+  validation {
+    condition = (
+      tonumber(split(".", trimprefix(split("-", var.addon_versions.ebs_csi_driver)[0], "v"))[0]) > 1 ||
+      tonumber(split(".", trimprefix(split("-", var.addon_versions.ebs_csi_driver)[0], "v"))[1]) >= 58
+    )
+    error_message = "The EBS CSI driver is at least v1.58.0, which AmazonEBSCSIDriverEKSClusterScopedPolicy needs (step 1.4 decision 7, decided C)."
   }
 }
 
