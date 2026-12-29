@@ -5,27 +5,31 @@ variables {
   target_policy = file("../../envs/security/policies/guardduty-protection-plans.json")
 }
 
-run "rds_protection_staged" {
+run "rds_and_eks_protection_staged" {
   command = plan
 
   variables {
-    staged_plans = ["rds_login_events"]
+    staged_plans = ["rds_login_events", "eks_audit_logs"]
   }
 
   assert {
     condition = alltrue([
-      for region in ["us-east-1", "us-west-2"] :
-      jsondecode(output.root_content).guardduty.enablement[region].rds_login_events.status["@@assign"] == "disabled"
+      for region in ["us-east-1", "us-west-2"] : alltrue([
+        for plan in ["rds_login_events", "eks_audit_logs"] :
+        jsondecode(output.root_content).guardduty.enablement[region][plan].status["@@assign"] == "disabled"
+      ])
     ])
-    error_message = "While RDS Protection is staged, the root's policy must keep it disabled in both Regions."
+    error_message = "While RDS Protection and EKS Protection are staged, the root's policy must keep them disabled in both Regions."
   }
 
   assert {
     condition = alltrue([
-      for region in ["us-east-1", "us-west-2"] :
-      jsondecode(output.staging_content).guardduty.enablement[region].rds_login_events.status["@@assign"] == "enabled"
+      for region in ["us-east-1", "us-west-2"] : alltrue([
+        for plan in ["rds_login_events", "eks_audit_logs"] :
+        jsondecode(output.staging_content).guardduty.enablement[region][plan].status["@@assign"] == "enabled"
+      ])
     ])
-    error_message = "While RDS Protection is staged, the Policy Staging policy must enable it in both Regions."
+    error_message = "While RDS Protection and EKS Protection are staged, the Policy Staging policy must enable them in both Regions."
   }
 
   assert {
@@ -41,7 +45,7 @@ run "rds_protection_staged" {
   assert {
     condition = alltrue([
       for region in ["us-east-1", "us-west-2"] : alltrue([
-        for plan in ["eks_audit_logs", "ebs_malware_protection", "lambda_network_logs", "runtime_monitoring", "ai_protection"] :
+        for plan in ["ebs_malware_protection", "lambda_network_logs", "runtime_monitoring", "ai_protection"] :
         jsondecode(output.root_content).guardduty.enablement[region][plan].status["@@assign"] == "disabled" &&
         jsondecode(output.staging_content).guardduty.enablement[region][plan].status["@@assign"] == "disabled"
       ])
@@ -55,7 +59,32 @@ run "rds_protection_staged" {
   }
 }
 
-run "rds_protection_rolled_out" {
+run "eks_protection_staged_alone" {
+  command = plan
+
+  variables {
+    staged_plans = ["eks_audit_logs"]
+  }
+
+  assert {
+    condition = alltrue([
+      for region in ["us-east-1", "us-west-2"] :
+      jsondecode(output.root_content).guardduty.enablement[region].eks_audit_logs.status["@@assign"] == "disabled" &&
+      jsondecode(output.root_content).guardduty.enablement[region].rds_login_events.status["@@assign"] == "enabled"
+    ])
+    error_message = "With only EKS Protection staged, the root's policy must keep it disabled and enable RDS Protection, in both Regions."
+  }
+
+  assert {
+    condition = alltrue([
+      for region in ["us-east-1", "us-west-2"] :
+      jsondecode(output.staging_content).guardduty.enablement[region].eks_audit_logs.status["@@assign"] == "enabled"
+    ])
+    error_message = "While EKS Protection is staged, the Policy Staging policy must enable it in both Regions."
+  }
+}
+
+run "all_plans_rolled_out" {
   command = plan
 
   variables {
@@ -64,15 +93,22 @@ run "rds_protection_rolled_out" {
 
   assert {
     condition = alltrue([
-      for region in ["us-east-1", "us-west-2"] :
-      jsondecode(output.root_content).guardduty.enablement[region].rds_login_events.status["@@assign"] == "enabled"
+      for region in ["us-east-1", "us-west-2"] : alltrue([
+        for plan in ["rds_login_events", "eks_audit_logs"] :
+        jsondecode(output.root_content).guardduty.enablement[region][plan].status["@@assign"] == "enabled"
+      ])
     ])
-    error_message = "Once rolled out, the root's policy must enable RDS Protection in both Regions."
+    error_message = "Once rolled out, the root's policy must enable RDS Protection and EKS Protection in both Regions."
   }
 
   assert {
     condition     = output.staging_content == null
     error_message = "With nothing staged, there is no Policy Staging policy."
+  }
+
+  assert {
+    condition     = join(",", output.root_enabled_plans) == "eks_audit_logs,foundational,rds_login_events,s3_data_events"
+    error_message = "Once rolled out, the root enables foundational detection, S3 Protection, EKS Protection and RDS Protection only."
   }
 }
 
@@ -100,11 +136,11 @@ run "root_enabled_plans_listed" {
   command = plan
 
   variables {
-    staged_plans = ["rds_login_events"]
+    staged_plans = ["rds_login_events", "eks_audit_logs"]
   }
 
   assert {
     condition     = join(",", output.root_enabled_plans) == "foundational,s3_data_events"
-    error_message = "While RDS Protection is staged, the root enables foundational detection and S3 Protection only."
+    error_message = "While RDS Protection and EKS Protection are staged, the root enables foundational detection and S3 Protection only."
   }
 }
