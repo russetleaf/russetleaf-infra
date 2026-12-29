@@ -16,7 +16,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
 - `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy (the backup, restore and staging users limited to the backup bucket's `mariadb/` prefix), and the access keys of the jobs that use theirs.
-- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
+- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key, the jobs' keys and the tunnel token written to them; four entries are set by hand from Bitwarden ([below](#the-values-set-by-hand-in-secrets-manager)).
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
 - `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
@@ -288,16 +288,129 @@ Each admin hostname's route sets the origin parameter `access` (`required`, the 
 
 ### The tunnel token in the cluster
 
-cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`, which Argo CD does not manage until External Secrets has its AWS store (step 4.2). After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
+cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`. The apply writes the token to the Secrets Manager entry `rl/onprem/cloudflared/tunnel-token` (`secrets.tf`), and the `ExternalSecret` of the same name in `russetleaf-gitops` (`platform/cloudflared/base/externalsecret.yaml`) writes the Secret from it and refreshes it hourly (improvement I1-106), so nothing is copied by hand: a replaced tunnel reaches the cluster at the next refresh, or at once with the `force-sync` annotation, as the [credential leak runbook](https://docs.russetleaf.dev/runbooks/credential-leak/#the-tunnels-token) does. Once the `cloudflared` Application has synced, with the WireGuard tunnel up and the operator's kubeconfig:
 
 ```bash
-kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
-tofu output -raw tunnel_token \
-  | kubectl -n cloudflared create secret generic cloudflared-tunnel-token --from-file=token=/dev/stdin
+kubectl -n cloudflared get externalsecret cloudflared-tunnel-token
 kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.token}' | wc -c
 ```
 
-Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
+Expected: `SecretSynced` and `READY` `True`, then a number above 100, the encoded token's length.
+
+## The values set by hand in Secrets Manager
+
+> **For the verifier:** this procedure is to be checked against the AWS CLI's and the Bitwarden CLI's documentation before it is handed to the operator ([`AGENTS.md`](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), "A script that changes a system is a procedure"). Not yet verified.
+
+Four entries in `secrets.tf` hold values that OpenTofu does not know, so the operator sets them from Bitwarden once the apply has created them, before the `russetleaf-gitops` change whose `ExternalSecret`s read them is merged (improvement I1-106). Each value is piped from Bitwarden into `aws secretsmanager put-secret-value --secret-string file:///dev/stdin`, so it never reaches a command line, a file or the screen. The same commands replace a value after a rotation or a leak; External Secrets brings it into the cluster within an hour.
+
+| Entry | Bitwarden item and field | Read by |
+|---|---|---|
+| `rl/onprem/argocd/slack-bot-token` | `Slack russetleaf - bot token`, password | `argocd-notifications-secret` in `argocd` |
+| `rl/onprem/monitoring/grafana-admin` | `rl-onprem - Grafana admin login`, username and password, as JSON `{"admin-user": ..., "admin-password": ...}` | `monitoring-grafana-admin` in `monitoring` |
+| `rl/onprem/monitoring/heartbeat-url` | `Healthchecks.io russetleaf - rl-onprem alertmanager ping URL`, password | `monitoring-heartbeat-url` in `monitoring` |
+| `rl/onprem/monitoring/slack-bot-token` | `Slack russetleaf - bot token`, password | `monitoring-slack-token` in `monitoring` |
+
+The hand-off copies each block below on its own; a coding agent wraps every block that does not prompt in its output log when it hands it over. The Bitwarden CLI must already be signed in (`bw login`); no step here needs the WireGuard tunnel or the kubeconfig.
+
+**Step 1. Check the state (read-only).** Whether the AWS session is current, the four entries exist and which already hold a value, and whether the Bitwarden CLI is unlocked:
+
+```bash
+p=(--profile rl-onprem-admin --region us-east-1)
+aws sts get-caller-identity --profile rl-onprem-admin --query Arn --output text 2>/dev/null || echo "AWS NOT signed in"
+for id in rl/onprem/argocd/slack-bot-token rl/onprem/monitoring/grafana-admin rl/onprem/monitoring/heartbeat-url rl/onprem/monitoring/slack-bot-token; do
+  aws secretsmanager describe-secret "${p[@]}" --secret-id "${id}" \
+    --query '[Name, length(keys(VersionIdsToStages || `{}`))]' --output text 2>&1 | head -1
+done
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+bw status | jq -r '"project vault: \(if ((.userEmail // "") | endswith("@russetleaf.dev")) then "yes" else "NO" end)", (if .status == "unlocked" then "Bitwarden unlocked" else "Bitwarden LOCKED" end)'
+```
+
+Expected: an ARN ending `:assumed-role/AWSReservedSSO_admin_<suffix>/<user>` in russetleaf-onprem, or `AWS NOT signed in` (then Step 2); each of the four entries' names followed by a count of versions, `0` for an entry with no value yet and `1` or more for one that holds a value (record the count of `rl/onprem/argocd/slack-bot-token`: a value there confirms that Argo CD Notifications' entry was set before); then `project vault: yes` and `Bitwarden unlocked` or `Bitwarden LOCKED`. A `ResourceNotFoundException` for an entry means the apply that creates it has not run: stop, and run Parts 1 to 6 first. `project vault: NO` means the CLI is signed in to another account: stop.
+
+**Step 2. Sign in to AWS** (only if Step 1 printed `AWS NOT signed in`), in a block of its own:
+
+```bash
+aws sso login --sso-session russetleaf
+```
+
+It opens the AWS access portal, `https://russetleaf.awsapps.com/start`, which asks, in the order it shows them, for the IAM Identity Center user's name and its password, both in the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a touch of a YubiKey, its MFA device, and then, if it appears, an approval screen for a client whose name begins with `botocore-client-`, where the operator selects its allow button. The profile `rl-onprem-admin` is the account russetleaf-onprem with the permission set `admin`. Expected: `Successfully logged into Start URL: https://russetleaf.awsapps.com/start`; then run Step 1 again.
+
+**Step 3. Unlock Bitwarden** (only if Step 1 printed `Bitwarden LOCKED`), in a block of its own, not logged, since `bw unlock` asks `Master password:`: the Bitwarden master password of the project's account, typed from memory. The block sets the data folder too, so both variables last in the terminal:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+export BW_SESSION="$(bw unlock --raw)"
+```
+
+Expected: no output, and the prompt returns.
+
+**Step 4. Check the Bitwarden items (read-only),** each found once by its exact name with its fields filled, no value shown:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+bw sync
+for n in 'Slack russetleaf - bot token' 'Healthchecks.io russetleaf - rl-onprem alertmanager ping URL' 'rl-onprem - Grafana admin login'; do
+  bw list items --search "${n}" | jq -r --arg n "${n}" '[.[] | select(.name == $n)]
+    | "\(length) item(s) named \($n): username \(if (.[0].login.username // "") == "" then "EMPTY" else "set" end), password \(if (.[0].login.password // "") == "" then "EMPTY" else "set" end)"'
+done
+```
+
+Expected: `Syncing complete.`, then `1 item(s) named` for each of the three items, each with `password set`, and `rl-onprem - Grafana admin login` with `username set` too (the bot token's and the ping URL's username may be `EMPTY`). Any other count, or `password EMPTY`: stop.
+
+**Step 5. Set the four values,** piped from Bitwarden:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+p=(--profile rl-onprem-admin --region us-east-1)
+put() { aws secretsmanager put-secret-value "${p[@]}" --secret-id "$1" --secret-string file:///dev/stdin --query Name --output text; }
+v="$(bw get password 'Slack russetleaf - bot token')" && [ -n "${v}" ] \
+  && printf '%s' "${v}" | put rl/onprem/argocd/slack-bot-token \
+  && printf '%s' "${v}" | put rl/onprem/monitoring/slack-bot-token \
+  || echo "Bot token NOT saved"
+v="$(bw get password 'Healthchecks.io russetleaf - rl-onprem alertmanager ping URL')" && [ -n "${v}" ] \
+  && printf '%s' "${v}" | put rl/onprem/monitoring/heartbeat-url \
+  || echo "Heartbeat URL NOT saved"
+v="$(bw get item 'rl-onprem - Grafana admin login')" \
+  && jq -e '(.login.username // "") != "" and (.login.password // "") != ""' <<<"${v}" >/dev/null \
+  && jq -cj '{"admin-user": .login.username, "admin-password": .login.password}' <<<"${v}" | put rl/onprem/monitoring/grafana-admin \
+  || echo "Grafana admin NOT saved"
+unset v p
+unset -f put
+```
+
+Expected: `rl/onprem/argocd/slack-bot-token`, `rl/onprem/monitoring/slack-bot-token`, `rl/onprem/monitoring/heartbeat-url` and `rl/onprem/monitoring/grafana-admin`, one per line, and no `NOT saved` line. Each `put-secret-value` adds a version labelled `AWSCURRENT`, and the one before becomes `AWSPREVIOUS`.
+
+**Step 6. Check that each entry matches its Bitwarden item,** byte for byte, no value shown:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+p=(--profile rl-onprem-admin --region us-east-1)
+get() { aws secretsmanager get-secret-value "${p[@]}" --secret-id "$1" --query SecretString --output text; }
+for id in rl/onprem/argocd/slack-bot-token rl/onprem/monitoring/slack-bot-token; do
+  cmp -s <(get "${id}") <(bw get password 'Slack russetleaf - bot token'; echo) && echo "${id}: match" || echo "${id}: DIFFERENT"
+done
+cmp -s <(get rl/onprem/monitoring/heartbeat-url) <(bw get password 'Healthchecks.io russetleaf - rl-onprem alertmanager ping URL'; echo) \
+  && echo "rl/onprem/monitoring/heartbeat-url: match" || echo "rl/onprem/monitoring/heartbeat-url: DIFFERENT"
+cmp -s <(get rl/onprem/monitoring/grafana-admin | jq -cS .) \
+  <(bw get item 'rl-onprem - Grafana admin login' | jq -cS '{"admin-user": .login.username, "admin-password": .login.password}') \
+  && echo "rl/onprem/monitoring/grafana-admin: match" || echo "rl/onprem/monitoring/grafana-admin: DIFFERENT"
+unset p
+unset -f get
+```
+
+Expected: `match` for each of the four entries (`--output text` ends the value with a newline, which the `echo` after each Bitwarden value matches). `DIFFERENT` for an entry: run Step 5 again for it, then this step.
+
+**Step 7. Lock Bitwarden,** in a block of its own, not logged, since `unset` must act on the terminal itself:
+
+```bash
+export BITWARDENCLI_APPDATA_DIR="${HOME}/.config/Bitwarden CLI RussetLeaf"
+bw lock
+unset BW_SESSION
+```
+
+Expected: `Your vault is locked.`
+
+Once the `russetleaf-gitops` change is merged and synced, its `bootstrap/onprem/README.md` ("The Secrets from Secrets Manager") checks that the five `ExternalSecret`s are `SecretSynced`.
 
 ## The Google login method and the notifications
 
