@@ -33,6 +33,10 @@ locals {
   queue_arn     = "arn:aws:sqs:${local.region}:${local.account_id}:${local.queue_name}"
 }
 
+# Pending the operator: decision 6 of the step 1.4 spec (session-tag conditions in
+# the Pod Identity roles' trust, which covers this role). As built, the trust is
+# limited by aws:SourceOrgId only, with no condition on the session tags EKS Pod
+# Identity sets (kubernetes-namespace, kubernetes-service-account)
 data "aws_iam_policy_document" "controller_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
@@ -312,6 +316,11 @@ data "aws_iam_policy_document" "iam_integration" {
     }
   }
 
+  # Pending the operator: decision 4 of the step 1.5 spec (whether the controller
+  # keeps Karpenter's instance-profile permissions). As built, the three
+  # instance-profile write statements below are kept as Karpenter's reference policy
+  # has them (option B); option A drops them, since the EC2NodeClass names the
+  # pre-made instance profile and Karpenter then does not manage instance profiles
   statement {
     sid       = "AllowScopedInstanceProfileCreationActions"
     actions   = ["iam:CreateInstanceProfile"]

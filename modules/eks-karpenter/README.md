@@ -2,7 +2,7 @@
 
 Karpenter's AWS side for the EKS cluster of aws.russetleaf.dev, built to the [step 1.5 spec](https://github.com/russetleaf/russetleaf-docs/blob/main/docs/specs/phase-3/1.5-karpenter-infrastructure.md) of the Phase 3 plan, beside `modules/eks-cluster`:
 
-- **The controller role** `rl-aws-karpenter-controller`, reached through EKS Pod Identity by `kube-system/karpenter`, with the six policies of Karpenter's reference template for the pinned version, limited to the cluster by its tags and to the node role for `iam:PassRole`.
+- **The controller role** `rl-aws-karpenter-controller`, reached through EKS Pod Identity by `kube-system/karpenter`, with the six policies of Karpenter's reference template for the pinned version, limited to the cluster by its tags and to the node role for `iam:PassRole`. Two points are built as the spec's approach and marked pending in `controller.tf`: the trust without session-tag conditions (decision 6 of the [step 1.4 spec](https://github.com/russetleaf/russetleaf-docs/blob/main/docs/specs/phase-3/1.4-eks-cluster.md)) and the reference policy's instance-profile write statements (decision 4 of this step's spec).
 - **The node role and instance profile** `rl-aws-karpenter-node`, with an `EC2_LINUX` access entry; no CNI policy, since `aws-node` has its own Pod Identity role. Whether it carries the SSM policy waits for decision 3 of the spec (`node_role_ssm_managed_instance_core`, no default).
 - **The interruption queue** `rl-aws-karpenter-interruption`, encrypted, TLS only, with one EventBridge rule per event in `interruption_events`, which has no default until decision 2 of the spec is answered.
 
