@@ -1,6 +1,6 @@
 # RDS Proxy in front of the instance (ADR 3007): TLS required, and clients log in
-# with IAM tokens. How the proxy logs in to the database waits for step 1.6
-# decision 2 (var.proxy_auth_scheme):
+# with IAM tokens. How the proxy logs in to the database is var.proxy_auth_scheme,
+# by step 1.6 decision 2 (decided 2026-12-29: A; IAM_AUTH if the spike passes):
 #
 # - IAM_AUTH: end-to-end IAM ("default_auth_scheme" IAM_AUTH). No secret; the
 #   proxy's role has rds-db:connect on the instance's application user, and the

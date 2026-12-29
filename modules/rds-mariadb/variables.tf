@@ -26,10 +26,10 @@ variable "final_snapshot_prefix" {
   }
 }
 
-# Pending the operator, decision 2: A (end-to-end IAM, no secret, if the spike
-# passes) gives "IAM_AUTH"; B, C or a failed spike give "SECRETS"
+# Step 1.6 decision 2, decided 2026-12-29: A. The spike tests end-to-end IAM;
+# "IAM_AUTH" if it passes, "SECRETS" (the fallback) only if it fails
 variable "proxy_auth_scheme" {
-  description = "How the proxy logs in to the database: `IAM_AUTH` (end-to-end IAM; no `wordpress` secret, and IAM database authentication on the instance) or `SECRETS` (the `wordpress` secret, its password set from an ephemeral value through a write-only argument). Clients log in to the proxy with IAM tokens over TLS either way. Pending the operator: step 1.6 spec decision 2."
+  description = "How the proxy logs in to the database: `IAM_AUTH` (end-to-end IAM; no `wordpress` secret, and IAM database authentication on the instance) or `SECRETS` (the `wordpress` secret, its password set from an ephemeral value through a write-only argument). Clients log in to the proxy with IAM tokens over TLS either way. Step 1.6 spec decision 2, decided 2026-12-29: A: `IAM_AUTH` once the spike's end-to-end IAM test passes; `SECRETS` only if it fails. No default until the spike's result is known."
   type        = string
 
   validation {
