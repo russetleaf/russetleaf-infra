@@ -480,3 +480,38 @@ run "stack_guard" {
     error_message = "The Stack guard covers EC2's and the Tagging API's tag actions."
   }
 }
+
+# The final-snapshot housekeeping's grant (Phase 3 step 1.6 spec, decision 4)
+run "snapshot_prune" {
+  command = plan
+
+  assert {
+    condition     = aws_iam_role_policy.snapshot_prune.role == "rl-aws-github-demo-apply" && aws_iam_role_policy.snapshot_prune.name == "snapshot-prune"
+    error_message = "The demo apply role carries the snapshot-prune policy."
+  }
+
+  assert {
+    condition     = length(data.aws_iam_policy_document.snapshot_prune.statement) == 2 && alltrue([for s in data.aws_iam_policy_document.snapshot_prune.statement : s.effect == "Allow"])
+    error_message = "The snapshot-prune policy has exactly its two allows."
+  }
+
+  # Deletes only the final snapshots, in russetleaf-aws's us-east-1, the account from
+  # var.account_ids
+  assert {
+    condition = anytrue([for s in data.aws_iam_policy_document.snapshot_prune.statement :
+      s.sid == "DeleteFinalSnapshots" &&
+      toset(s.actions) == toset(["rds:DeleteDBSnapshot"]) &&
+    toset(s.resources) == toset(["arn:aws:rds:us-east-1:777777777777:snapshot:rl-aws-wordpress-final-*"])])
+    error_message = "rds:DeleteDBSnapshot is granted on rl-aws-wordpress-final-* snapshots in russetleaf-aws's us-east-1 only."
+  }
+
+  # Lists snapshots in us-east-1 only
+  assert {
+    condition = anytrue([for s in data.aws_iam_policy_document.snapshot_prune.statement :
+      s.sid == "ListSnapshots" &&
+      toset(s.actions) == toset(["rds:DescribeDBSnapshots"]) &&
+      toset(s.resources) == toset(["*"]) &&
+    anytrue([for c in s.condition : c.test == "StringEquals" && c.variable == "aws:RequestedRegion" && toset(c.values) == toset(["us-east-1"])])])
+    error_message = "rds:DescribeDBSnapshots is granted on * only with aws:RequestedRegion us-east-1."
+  }
+}
