@@ -15,10 +15,10 @@ locals {
 
   # Machine endpoints (step 7.15, decision 1: A): aws-events receives the security
   # events Firehose rl-org-security-events pushes from Security Tooling, routed by the
-  # HTTPRoute logging-aws to Alloy's loki.source.awsfirehose. Its Cloudflare Access
-  # application and service token are made by hand while it is checked whether Access
-  # accepts the token from X-Amz-Firehose-Access-Key (the hand-off); Alloy checks
-  # Firehose's access key in either case.
+  # HTTPRoute alloy in logging-aws to Alloy's loki.source.awsfirehose. Its Cloudflare
+  # Access application and service token are made by hand while it is checked whether
+  # Access accepts the token from X-Amz-Firehose-Access-Key (the hand-off); Alloy
+  # checks Firehose's access key in either case.
   ingest_hostnames = ["aws-events.russetleaf.dev"]
 
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
