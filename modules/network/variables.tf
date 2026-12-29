@@ -42,17 +42,6 @@ variable "availability_zones" {
   }
 }
 
-variable "nat_gateway_count" {
-  description = "NAT Gateways, one per Availability Zone from the first; the private subnets of the other zones route through the last one. 1 for the demo (Phase 3 design), 3 for zone-redundant egress; the count is pending the operator's decision (step 1.3 spec, decision 1)."
-  type        = number
-  default     = 1
-
-  validation {
-    condition     = contains([1, 2, 3], var.nat_gateway_count)
-    error_message = "The NAT Gateway count is 1, 2 or 3."
-  }
-}
-
 variable "interface_endpoint_services" {
   description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): EKS Auth for EKS Pod Identity, Secrets Manager, SQS and STS."
   type        = set(string)

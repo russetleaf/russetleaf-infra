@@ -1,6 +1,6 @@
 # The aws.russetleaf.dev network (Phase 3 plan step 1.3): a VPC across three
-# Availability Zones, a public and a private subnet in each, an Internet Gateway, the
-# NAT Gateways (nat_gateway_count, pending decision 1 of the step 1.3 spec), the
+# Availability Zones, a public and a private subnet in each, an Internet Gateway, a
+# NAT Gateway in each zone (step 1.3 spec, decision 1, answered B), the
 # default security group with no rules, and the subnet tags by which the AWS Load
 # Balancer Controller and Karpenter find the subnets. The endpoints, the logs and DNS
 # Firewall are in their own files.
@@ -17,10 +17,6 @@ locals {
   # the load balancers and the NAT Gateways (step 1.3 spec, "Addressing")
   private_cidrs = [for i in range(3) : cidrsubnet(var.cidr_block, 4, i)]
   public_cidrs  = [for i in range(3) : cidrsubnet(var.cidr_block, 8, 48 + i)]
-
-  # Each private subnet routes through the NAT Gateway in its own zone when there is
-  # one, otherwise through the last one
-  nat_index = [for i in range(3) : min(i, var.nat_gateway_count - 1)]
 }
 
 resource "aws_vpc" "this" {
@@ -82,8 +78,14 @@ resource "aws_internet_gateway" "this" {
   tags = merge(var.tags, { Name = "${local.prefix}-igw" })
 }
 
+# One NAT Gateway and Elastic IP in each zone's public subnet, so that a zone's failure
+# costs only that zone's egress (step 1.3 spec, decision 1, answered B). AWS, NAT
+# gateway basics (https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html):
+# "To improve resiliency, create a NAT gateway in each Availability Zone, and configure
+# your routing to ensure that resources use the NAT gateway in the same Availability
+# Zone."
 resource "aws_eip" "nat" {
-  count = var.nat_gateway_count
+  count = 3
 
   domain = "vpc"
 
@@ -93,7 +95,7 @@ resource "aws_eip" "nat" {
 }
 
 resource "aws_nat_gateway" "this" {
-  count = var.nat_gateway_count
+  count = 3
 
   allocation_id = aws_eip.nat[count.index].id
   subnet_id     = aws_subnet.public[count.index].id
@@ -130,12 +132,13 @@ resource "aws_route_table" "private" {
   tags = merge(var.tags, { Name = "${local.prefix}-rt-private-${local.letters[count.index]}" })
 }
 
+# Each private route table sends internet traffic to its own zone's NAT Gateway
 resource "aws_route" "private_nat" {
   count = 3
 
   route_table_id         = aws_route_table.private[count.index].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.this[local.nat_index[count.index]].id
+  nat_gateway_id         = aws_nat_gateway.this[count.index].id
 }
 
 resource "aws_route_table_association" "private" {

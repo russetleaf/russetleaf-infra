@@ -24,8 +24,8 @@ run "defaults" {
   }
 
   assert {
-    condition     = length(aws_nat_gateway.this) == 1 && length(aws_eip.nat) == 1
-    error_message = "One NAT Gateway by default."
+    condition     = length(aws_nat_gateway.this) == 3 && length(aws_eip.nat) == 3 && aws_nat_gateway.this[0].tags["Name"] == "rl-use1-nat-a" && aws_nat_gateway.this[2].tags["Name"] == "rl-use1-nat-c"
+    error_message = "One NAT Gateway and Elastic IP in each of the three zones (step 1.3 decision 1, B)."
   }
 
   assert {
@@ -216,27 +216,78 @@ run "outside_tags_kept_plan" {
   }
 }
 
-run "three_nat_gateways" {
-  command = plan
+# Applied against the mocked provider, so the IDs are known: each zone's NAT Gateway
+# sits in that zone's public subnet with that zone's Elastic IP, and each zone's
+# private route table sends internet traffic to it
+run "nat_per_zone_routes" {
+  command = apply
 
-  variables {
-    nat_gateway_count = 3
+  # The mocked provider gives every instance the same generated ID, so each zone's
+  # gateway, Elastic IP and subnets get their own, or the checks below could not tell
+  # the zones apart
+  override_resource {
+    target = aws_nat_gateway.this[0]
+    values = { id = "nat-a" }
+  }
+  override_resource {
+    target = aws_nat_gateway.this[1]
+    values = { id = "nat-b" }
+  }
+  override_resource {
+    target = aws_nat_gateway.this[2]
+    values = { id = "nat-c" }
+  }
+  override_resource {
+    target = aws_eip.nat[0]
+    values = { id = "eipalloc-a" }
+  }
+  override_resource {
+    target = aws_eip.nat[1]
+    values = { id = "eipalloc-b" }
+  }
+  override_resource {
+    target = aws_eip.nat[2]
+    values = { id = "eipalloc-c" }
+  }
+  override_resource {
+    target = aws_subnet.public[0]
+    values = { id = "subnet-public-a" }
+  }
+  override_resource {
+    target = aws_subnet.public[1]
+    values = { id = "subnet-public-b" }
+  }
+  override_resource {
+    target = aws_subnet.public[2]
+    values = { id = "subnet-public-c" }
+  }
+  override_resource {
+    target = aws_route_table.private[0]
+    values = { id = "rtb-private-a" }
+  }
+  override_resource {
+    target = aws_route_table.private[1]
+    values = { id = "rtb-private-b" }
+  }
+  override_resource {
+    target = aws_route_table.private[2]
+    values = { id = "rtb-private-c" }
   }
 
   assert {
-    condition     = length(aws_nat_gateway.this) == 3 && length(aws_eip.nat) == 3
-    error_message = "One NAT Gateway per zone when three are asked for."
-  }
-}
-
-run "nat_count_out_of_range" {
-  command = plan
-
-  variables {
-    nat_gateway_count = 0
+    condition     = alltrue([for i in range(3) : aws_nat_gateway.this[i].subnet_id == aws_subnet.public[i].id && aws_nat_gateway.this[i].allocation_id == aws_eip.nat[i].id])
+    error_message = "Each zone's NAT Gateway is in that zone's public subnet, with its own Elastic IP."
   }
 
-  expect_failures = [var.nat_gateway_count]
+  assert {
+    condition     = alltrue([for i in range(3) : aws_route.private_nat[i].route_table_id == aws_route_table.private[i].id && aws_route.private_nat[i].nat_gateway_id == aws_nat_gateway.this[i].id && aws_route.private_nat[i].destination_cidr_block == "0.0.0.0/0"])
+    error_message = "Each zone's private route table sends internet traffic to its own zone's NAT Gateway."
+  }
+
+  assert {
+    condition     = length(distinct(aws_route.private_nat[*].nat_gateway_id)) == 3
+    error_message = "The three private route tables use three different NAT Gateways."
+  }
 }
 
 run "dns_firewall_mode_invalid" {
