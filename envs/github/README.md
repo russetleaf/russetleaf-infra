@@ -22,3 +22,5 @@ Only in CI (`.github/workflows/`), never from the workstation:
 - **`opentofu-apply`:** after the merge, finds that pull request's last successful `opentofu-pr` run and, when its plan had changes, waits for the operator's approval in the `apply` environment; the apply role reads the key of `russetleaf-opentofu` and applies exactly that saved plan.
 
 The workflows read the role ARNs from the Actions secrets `AWS_ROLE_PLAN_SHARED` (repository) and `AWS_ROLE_APPLY_SHARED` (the `apply` environment), so account IDs stay out of the public logs.
+
+The demo stack's workflows, `demo-up` and `demo-down` ([ADR 3006](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/adr/3006-on-demand-demo-stack/)), are started by hand and, once the operator approves in the `apply` environment, apply or destroy `envs/aws` with `rl-aws-github-demo-apply`, whose ARN they read from the `apply` environment's secret `AWS_ROLE_APPLY_DEMO`. They share the concurrency group `demo-stack`, so they never overlap. Phase 3 step 1.3 builds them minimal, the apply and the destroy only; step 5.1 extends them.
