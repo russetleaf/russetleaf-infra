@@ -20,8 +20,9 @@
 #
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
-# - decisions 3 and 4 (GuardDuty EKS Protection and Runtime Monitoring): organization
-#   settings in envs/security (GuardDutyProtectionPlans), nothing in this root;
+# - decision 4 (GuardDuty Runtime Monitoring), like decision 3 (EKS Protection, decided
+#   2026-12-29: A), is an organization setting in envs/security
+#   (GuardDutyProtectionPlans), nothing in this root;
 # - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
 #   via-eks (B), for the CI apply role;
 # - decision 6 (session-tag conditions in the Pod Identity roles' trust): the modules'
