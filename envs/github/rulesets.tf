@@ -82,12 +82,13 @@ resource "github_repository_ruleset" "main" {
 
 # The agent push credential (russetleaf-docs, the agent push credential spec, decisions 1
 # to 3, the operator's answers of 2026-12-29): the GitHub App russetleaf-agent-push, with
-# Contents write, may create, update and delete only `agent/` branches, and in
-# russetleaf-agent-state also push `main` (the step 1.2 spec's decision 1, answer A).
-# Four rulesets per repository: `agent-branches`, `agent-branch-rules`, `main-updates`
-# and `tags`. New resources without `import` blocks. The bypass lists name every actor
-# that makes branches or tags in these repositories, listed from their configurations on
-# 2026-12-29: the operator (the organization's owner, `OrganizationAdmin`) and the App
+# Contents write, may create and update only `agent/` branches (deleting them is left to
+# the operator), and in russetleaf-agent-state also push `main` (the step 1.2 spec's
+# decision 1, answer A). Four rulesets per repository: `agent-branches`,
+# `agent-branch-rules`, `main-updates` and `tags`. New resources without `import` blocks.
+# The bypass lists (the spec's decision 7, pending the operator; written for its option A)
+# name every actor that makes branches or tags in these repositories, listed from their
+# configurations on 2026-12-29: the operator (the organization's owner, `OrganizationAdmin`) and the App
 # russetleaf-renovate, which creates and deletes `renovate/` branches and turns on
 # auto-merge (installed on the four public repositories only). No workflow pushes a
 # branch or a tag, and no repository has a tag or a release.
@@ -104,7 +105,8 @@ locals {
 }
 
 # Every branch but the agents' (and, in russetleaf-agent-state, `main`): only the bypass
-# actors create, update or delete one, so the App can change `agent/**/*` alone
+# actors create, update or delete one, so the App can create and update `agent/**/*`
+# alone (`agent-branch-rules` keeps their deletion to the operator)
 resource "github_repository_ruleset" "agent_branches" {
   for_each = local.agent_push_repos
 
