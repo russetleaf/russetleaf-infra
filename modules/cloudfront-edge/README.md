@@ -11,14 +11,16 @@ The always-on edge of aws.russetleaf.dev (Phase 3 step 1.2; [ADR 3009](https://d
 
 The buckets come from the [`s3-bucket`](../s3-bucket/README.md) module, and the web ACL from [`waf-web-acl`](../waf-web-acl/README.md). The bucket policy statements CloudFront needs are the outputs `media_bucket_policy_json` and `offline_bucket_policy_json`, for the buckets' `policy_documents`: CloudFront reads only `wp-content/uploads/*` in the media bucket and `offline/*` in the offline-page bucket, so objects keep the path they are served at. Replication of the buckets to the Backup account is Phase 1 step 2.5's.
 
-**Decided:** the step 1.2 spec's decision 1, the DNSSEC key's `prevent_destroy` and its key policy, answered A by the operator on 2026-12-29 (russetleaf-docs #549), as built here.
+**Decided,** by the operator on 2026-12-29, as built here:
+
+- decision 1: the DNSSEC key's `prevent_destroy` and its key policy, answered A (russetleaf-docs #549);
+- decision 2: `ksk_name` is `rl_<scope>_ksk` (`rl_aws_ksk`), and `rl_<scope>_ksk_<YYYYMMDD>` for a second key during a rotation, answered A (russetleaf-docs #551). It uses underscores because Route 53 refuses hyphens: "`Name` can include numbers, letters, and underscores (_)." ([CreateKeySigningKey](https://docs.aws.amazon.com/Route53/latest/APIReference/API_CreateKeySigningKey.html)); the naming standard's "Systems that refuse hyphens".
 
 **Pending the operator,** in the step 1.2 spec (`docs/specs/phase-3/1.2-always-on-edge.md`, russetleaf-docs #502):
 
-- decision 2: the naming rule for `ksk_name`;
 - decision 4: the `CKV2_AWS_39` skip (no query logging on the zone).
 
-Each changes with its answer before `envs/aws-edge` uses the module. Decision 3 (the core rule set's `SizeRestrictions_BODY`) belongs to the [`waf-web-acl`](../waf-web-acl/README.md) module.
+It changes with its answer before `envs/aws-edge` uses the module. Decision 3 (the core rule set's `SizeRestrictions_BODY`) belongs to the [`waf-web-acl`](../waf-web-acl/README.md) module.
 
 `key_administrator_arns` has no default: the root module names the key custodians as IAM roles or users, and the account root (`:root`) is refused.
 
@@ -94,7 +96,7 @@ No modules.
 | <a name="input_domain_name"></a> [domain\_name](#input\_domain\_name) | The site's hostname and its Route 53 hosted zone, delegated from the parent zone at Cloudflare. | `string` | `"aws.russetleaf.dev"` | no |
 | <a name="input_error_caching_seconds"></a> [error\_caching\_seconds](#input\_error\_caching\_seconds) | How long CloudFront caches an error response from the origin: 10 seconds (Phase 3 step 1.2). | `number` | `10` | no |
 | <a name="input_key_administrator_arns"></a> [key\_administrator\_arns](#input\_key\_administrator\_arns) | The key custodians, who administer the DNSSEC and RDS keys but never use them: IAM roles or users, never the account root. Required, with no default, so the root module names them. | `list(string)` | n/a | yes |
-| <a name="input_ksk_name"></a> [ksk\_name](#input\_ksk\_name) | The Route 53 key-signing key's name: letters, digits and underscores only. Its naming rule is pending the operator, spec 1.2 decision 2 (russetleaf-docs #502). | `string` | n/a | yes |
+| <a name="input_ksk_name"></a> [ksk\_name](#input\_ksk\_name) | The Route 53 key-signing key's name, rl\_<scope>\_ksk (rl\_aws\_ksk), or rl\_<scope>\_ksk\_<YYYYMMDD> for a second key during a rotation (spec 1.2 decision 2, decided A). Underscores, because Route 53 refuses hyphens: letters, digits and underscores only. | `string` | n/a | yes |
 | <a name="input_media_bucket"></a> [media\_bucket](#input\_media\_bucket) | The media bucket (module s3-bucket) that serves /wp-content/uploads/* through origin access control. | <pre>object({<br/>    name                 = string<br/>    arn                  = string<br/>    regional_domain_name = string<br/>  })</pre> | n/a | yes |
 | <a name="input_offline_bucket"></a> [offline\_bucket](#input\_offline\_bucket) | The offline-page bucket (module s3-bucket) that serves /offline/* and the 503 error page through origin access control. | <pre>object({<br/>    name                 = string<br/>    arn                  = string<br/>    regional_domain_name = string<br/>  })</pre> | n/a | yes |
 | <a name="input_offline_page_path"></a> [offline\_page\_path](#input\_offline\_page\_path) | The page CloudFront returns, with status 503, when the origin answers 502, 503 or 504 or cannot be reached. | `string` | `"/offline/index.html"` | no |

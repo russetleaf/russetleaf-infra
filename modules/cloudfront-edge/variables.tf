@@ -95,10 +95,13 @@ variable "error_caching_seconds" {
   default     = 10
 }
 
-# The key-signing key's name is pending the operator, spec 1.2 decision 2
-# (russetleaf-docs #502): the naming standard has no rule for it yet
+# The key-signing key's name: spec 1.2 decision 2, decided A (2026-12-29):
+# rl_<scope>_ksk (rl_aws_ksk), and rl_<scope>_ksk_<YYYYMMDD> for a second key
+# during a rotation. Underscores, because Route 53 refuses hyphens: "Name can
+# include numbers, letters, and underscores (_)" (CreateKeySigningKey); the
+# naming standard's "Systems that refuse hyphens" (russetleaf-docs #551).
 variable "ksk_name" {
-  description = "The Route 53 key-signing key's name: letters, digits and underscores only. Its naming rule is pending the operator, spec 1.2 decision 2 (russetleaf-docs #502)."
+  description = "The Route 53 key-signing key's name, rl_<scope>_ksk (rl_aws_ksk), or rl_<scope>_ksk_<YYYYMMDD> for a second key during a rotation (spec 1.2 decision 2, decided A). Underscores, because Route 53 refuses hyphens: letters, digits and underscores only."
   type        = string
 
   validation {

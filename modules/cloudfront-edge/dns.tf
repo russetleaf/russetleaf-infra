@@ -165,8 +165,10 @@ resource "aws_kms_alias" "dnssec" {
 resource "aws_route53_key_signing_key" "this" {
   hosted_zone_id             = aws_route53_zone.this.id
   key_management_service_arn = aws_kms_key.dnssec.arn
-  name                       = var.ksk_name
-  status                     = "ACTIVE"
+  # rl_aws_ksk (spec 1.2 decision 2, decided A): underscores, because Route 53
+  # refuses hyphens in a key-signing key's name
+  name   = var.ksk_name
+  status = "ACTIVE"
 }
 
 resource "aws_route53_hosted_zone_dnssec" "this" {
