@@ -47,9 +47,9 @@ data "aws_organizations_organization" "alerts" {
 # need AWS KMS/CMK for encrypted SNS topics"
 data "aws_iam_policy_document" "alerts_key" {
   provider = aws.security
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only
+  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals: the account through IAM, and EventBridge and Amazon Q Developer to kms:Decrypt and kms:GenerateDataKey* only
+  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals: the account through IAM, and EventBridge and Amazon Q Developer to kms:Decrypt and kms:GenerateDataKey* only
+  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals: the account through IAM, and EventBridge and Amazon Q Developer to kms:Decrypt and kms:GenerateDataKey* only
   statement {
     sid       = "AccountRoot"
     actions   = ["kms:*"]

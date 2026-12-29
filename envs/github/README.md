@@ -8,9 +8,9 @@ Not managed here: the repos themselves, among them the private `russetleaf-onpre
 
 - `versions.tf`: OpenTofu and the GitHub provider, the S3 backend (`envs/github/terraform.tfstate`, the state key by its alias), and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the GitHub provider, signed in as a GitHub App from `var.github_app`.
-- `variables.tf`: the state passphrase and the app's ID, installation ID and key, both set by CI from Secrets Manager.
+- `variables.tf`: the state passphrase and the app's ID, installation ID and key, both set by CI from Secrets Manager; and `agent_push_app_id`, the App ID of the GitHub App `russetleaf-agent-push`, which is not a secret: CI sets it from the repository's Actions variable `AGENT_PUSH_APP_ID`. It has no default, so no plan of this root runs until the operator has created the App and set the variable ([agent push credential spec](https://docs.russetleaf.dev/specs/phase-1/agent-push-credential/)).
 - `actions.tf`: the Actions policy, the allow-list and the default workflow token.
-- `rulesets.tf`: each repo's ruleset `main`, with its required checks.
+- `rulesets.tf`: each repo's ruleset `main`, with its required checks; the agent push credential's four rulesets in each repository the App `russetleaf-agent-push` is installed on (`agent-branches`, `agent-branch-rules`, `main-updates`, `tags`), which hold the App to `agent/**/*` branches; and the private repository `russetleaf-agent-state`'s rulesets (signed commits on `main`, which takes direct pushes, and no workflow files), the repository itself having been created by hand.
 - `environments.tf`: each repo's environments and their `main` deployment policies, and russetleaf-infra's `plan` environment, open to every branch, whose runs the operator approves: apart from the `opentofu-drift` workflow on `main`, only its jobs can assume the plan role, which reads the state passphrase; and, created rather than imported (step 5.5), `russetleaf-gitops`'s `dispatch` environment, holding the dispatch App's key, deploying only from `main`.
 
 ## How it runs
