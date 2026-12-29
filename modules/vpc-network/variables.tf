@@ -43,9 +43,9 @@ variable "availability_zones" {
 }
 
 variable "interface_endpoint_services" {
-  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): EKS Auth for EKS Pod Identity, Secrets Manager, SQS and STS."
+  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): Secrets Manager, SQS and STS. EKS Auth (eks-auth), for EKS Pod Identity, is added only once the step 1.3 spec's pending decision on it is answered (a cost outside the spec; pending the operator)."
   type        = set(string)
-  default     = ["eks-auth", "secretsmanager", "sqs", "sts"]
+  default     = ["secretsmanager", "sqs", "sts"]
 }
 
 variable "log_archive_bucket_arn" {
