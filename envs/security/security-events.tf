@@ -130,6 +130,15 @@ data "aws_iam_policy_document" "security_events_bus" {
       variable = "aws:PrincipalOrgID"
       values   = [data.aws_organizations_organization.alerts.id]
     }
+    # Only the seven accounts' forwarding roles (modules/security-event-forwarding)
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values = [
+        for code in ["security", "mgmt", "logs", "shared", "onprem", "backup", "policytest"] :
+        "arn:aws:iam::${var.account_ids[code]}:role/rl-${code}-security-event-forwarding"
+      ]
+    }
   }
 }
 
@@ -257,6 +266,9 @@ resource "aws_secretsmanager_secret_version" "firehose_access_key" {
 
 # --- Firehose's failed records, and its error log ---
 
+# No server access logging yet: its S3.9 treatment waits on the step 7.15 spec's
+# decision 3, pending the operator (B, the recommendation, adds an access-log bucket in
+# Security Tooling and sets access_logging here).
 module "security_events_failed" {
   source    = "../../modules/s3-bucket"
   providers = { aws = aws.security }
@@ -265,8 +277,10 @@ module "security_events_failed" {
   expiration_days = 30
 }
 
+# The log group's key (CloudWatch Logs' own encryption, no customer managed key) is
+# pending the operator: the step 7.15 spec's decision 5.
 resource "aws_cloudwatch_log_group" "firehose" {
-  # checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts every log group at rest; Firehose's delivery errors hold no secret
+  # checkov:skip=CKV_AWS_158:Pending the operator (step 7.15 spec, decision 5): CloudWatch Logs encrypts every log group at rest; a customer managed key is option B
   provider = aws.security
 
   name              = "/rl/org/firehose/security-events"
@@ -340,8 +354,10 @@ resource "aws_iam_role_policy" "firehose" {
   policy = data.aws_iam_policy_document.firehose.json
 }
 
+# The stream's key (an AWS owned key, no customer managed key) is pending the operator:
+# the step 7.15 spec's decision 5.
 resource "aws_kinesis_firehose_delivery_stream" "security_events" {
-  # checkov:skip=CKV_AWS_241:Encrypted at rest with an AWS owned key; the records are already held by CloudTrail and GuardDuty under the organization's keys, and a customer managed key would add a key policy for EventBridge to maintain
+  # checkov:skip=CKV_AWS_241:Pending the operator (step 7.15 spec, decision 5): an AWS owned key at rest; a customer managed key is option B
   provider = aws.security
 
   name        = local.security_events_bus_name
