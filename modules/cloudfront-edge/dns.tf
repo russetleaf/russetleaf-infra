@@ -44,6 +44,7 @@ locals {
 }
 
 resource "aws_route53_zone" "this" {
+  # The skip below is pending the operator, spec 1.2 decision 4 (russetleaf-docs #502)
   # checkov:skip=CKV2_AWS_39:Query logging for a public zone sends every lookup to CloudWatch Logs in us-east-1 at a cost; not in Phase 3 step 1.2's scope, and the zone serves only the site's own records
   name    = var.domain_name
   comment = "rl-${var.scope}-zone (russetleaf-infra modules/cloudfront-edge)"
@@ -71,9 +72,9 @@ resource "cloudflare_dns_record" "delegation" {
 # of Route 53's "customer managed key permissions required for DNSSEC signing",
 # limited to this zone and account (aws:SourceAccount, aws:SourceArn) against the
 # confused deputy problem.
-# PENDING the operator: this policy builds option A of spec 1.2's decision 1 (the
-# DNSSEC key's protection and key policy), which is not answered yet; it changes with
-# the answer before envs/aws-edge uses the module
+# This policy is pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): it
+# builds option A (the DNSSEC key's protection and key policy), and changes with the
+# answer before envs/aws-edge uses the module
 data "aws_iam_policy_document" "dnssec_key" {
   # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
   # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
@@ -88,6 +89,8 @@ data "aws_iam_policy_document" "dnssec_key" {
     }
   }
 
+  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): the actions and
+  # conditions granted to Route 53
   statement {
     sid       = "Route53DNSSECSigns"
     actions   = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
@@ -108,6 +111,8 @@ data "aws_iam_policy_document" "dnssec_key" {
     }
   }
 
+  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): CreateGrant is in
+  # Route 53's documented policy but not in option A's three actions
   statement {
     sid       = "Route53DNSSECCreatesGrant"
     actions   = ["kms:CreateGrant"]
@@ -145,8 +150,8 @@ resource "aws_kms_key" "dnssec" {
 
   # Deleting the key while the DS record is published would make the zone fail
   # validation for every validating resolver.
-  # PENDING the operator: prevent_destroy here is option A of spec 1.2's decision 1,
-  # not answered yet; option B removes it
+  # prevent_destroy here is pending the operator, spec 1.2 decision 1
+  # (russetleaf-docs #502): option A keeps it, option B removes it
   lifecycle {
     prevent_destroy = true
   }

@@ -272,3 +272,23 @@ run "origin_certificate_other_region" {
     error_message = "The origin's certificate must follow the ALB's Region; CloudFront's stays in us-east-1."
   }
 }
+
+run "account_root_refused_as_custodian" {
+  command = plan
+
+  variables {
+    key_administrator_arns = ["arn:aws:iam::111111111111:root"]
+  }
+
+  expect_failures = [var.key_administrator_arns]
+}
+
+run "no_custodians_refused" {
+  command = plan
+
+  variables {
+    key_administrator_arns = []
+  }
+
+  expect_failures = [var.key_administrator_arns]
+}

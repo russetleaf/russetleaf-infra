@@ -54,8 +54,10 @@ variable "count_rules" {
   }
 }
 
+# Whether the edge counts the core rule set's SizeRestrictions_BODY is pending the
+# operator, spec 1.2 decision 3 (russetleaf-docs #502); the default leaves it blocking
 variable "managed_rule_count_overrides" {
-  description = "Individual rules inside a managed rule group, by the group's key in var.rules, set to count instead of their own action (for example core_rule_set = [\"SizeRestrictions_BODY\"])."
+  description = "Individual rules inside a managed rule group, by the group's key in var.rules, set to count instead of their own action (for example core_rule_set = [\"SizeRestrictions_BODY\"], pending the operator, spec 1.2 decision 3, russetleaf-docs #502)."
   type        = map(list(string))
   default     = {}
 }

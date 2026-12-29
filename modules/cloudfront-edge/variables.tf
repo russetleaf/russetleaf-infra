@@ -95,8 +95,10 @@ variable "error_caching_seconds" {
   default     = 10
 }
 
+# The key-signing key's name is pending the operator, spec 1.2 decision 2
+# (russetleaf-docs #502): the naming standard has no rule for it yet
 variable "ksk_name" {
-  description = "The Route 53 key-signing key's name (letters, digits and underscores only, which the naming standard has no rule for yet)."
+  description = "The Route 53 key-signing key's name: letters, digits and underscores only. Its naming rule is pending the operator, spec 1.2 decision 2 (russetleaf-docs #502)."
   type        = string
 
   validation {
@@ -106,11 +108,14 @@ variable "ksk_name" {
 }
 
 variable "key_administrator_arns" {
-  description = "The principals that administer the DNSSEC and RDS keys (the key custodians): administration only, never use. Required, so the root module names them."
+  description = "The key custodians, who administer the DNSSEC and RDS keys but never use them: IAM roles or users, never the account root. Required, with no default, so the root module names them."
   type        = list(string)
 
   validation {
-    condition     = length(var.key_administrator_arns) > 0 && alltrue([for a in var.key_administrator_arns : can(regex("^arn:aws:iam::[0-9]{12}:", a))])
-    error_message = "key_administrator_arns must name at least one IAM principal ARN."
+    condition = length(var.key_administrator_arns) > 0 && alltrue([
+      for a in var.key_administrator_arns :
+      can(regex("^arn:aws:iam::[0-9]{12}:(role|user)/", a)) && !endswith(a, ":root")
+    ])
+    error_message = "key_administrator_arns must name at least one IAM role or user ARN, and never the account root (:root)."
   }
 }
