@@ -3,7 +3,8 @@
 # also covers the management account, as SCPs and RCPs never do (decision log,
 # 2026-12-20). Every policy is attached to Policy Staging first and tested in the
 # policy test account (the AWS Organization policy tests setup guide). AWS's guide
-# "Organizing Your AWS Environment Using Multiple Accounts" (Policy Staging OU):
+# "Organizing Your AWS Environment Using Multiple Accounts" (Policy Staging OU,
+# https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/procedural-ous.html#policy-staging-ou):
 # "Once you have tested changes in the Policy Staging OU, we recommend that you
 # temporarily associate the policy changes to a single account in the intended OU.
 # If the changes are ultimately targeting an OU, apply the changes to the intended

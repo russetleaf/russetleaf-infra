@@ -69,8 +69,10 @@ locals {
     # every other profile, are still denied outside the two Regions, and the
     # originating call stays limited to them (AWS, "Geographic cross-Region
     # inference": "This exemption can't bypass the Region restriction on the
-    # originating call"). The account in the ARN is a wildcard, so no ID is in the
-    # repo. Kept on Policy Staging only, in place of RestrictRegions (rollout.tf),
+    # originating call"). Only calls made in us-east-1 are exempt: a call made in
+    # us-west-2 through the same United States profile carries a us-west-2 profile
+    # ARN, so it is still denied when routed to us-east-2. The account in the ARN is a
+    # wildcard, so no ID is in the repo. Kept on Policy Staging only, in place of RestrictRegions (rollout.tf),
     # until its test passes in russetleaf-policy-test. PENDING THE OPERATOR: how this
     # relaxing change reaches the real OUs (this policy swapped in per stage, or
     # RestrictRegions edited in one apply after the test) is the operator's decision;
