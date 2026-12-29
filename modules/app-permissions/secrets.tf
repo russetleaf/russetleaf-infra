@@ -5,7 +5,9 @@
 # decision 1 (none under option A) is not here.
 
 resource "aws_secretsmanager_secret" "app" {
-  # checkov:skip=CKV_AWS_149:Encrypted with KMS by the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050); reads are limited by IAM to External Secrets' role
+  # Pending the operator (a brief is being written): whether the secrets keep the
+  # AWS managed key aws/secretsmanager, as built, or take a customer-managed key
+  # checkov:skip=CKV_AWS_149:Pending the operator: built with the AWS managed key aws/secretsmanager, as envs/onprem's cluster secrets (ADR 1050), until the key brief is answered; reads are limited by IAM to External Secrets' role
   # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value at the provider (Google, Slack), not by a rotation Lambda
   for_each = var.secrets
 

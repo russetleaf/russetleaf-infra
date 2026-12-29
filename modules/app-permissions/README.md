@@ -2,7 +2,7 @@
 
 aws.russetleaf.dev's Secrets Manager entries and the S3 Pod Identity roles, built to the [step 1.7 spec](https://github.com/russetleaf/russetleaf-docs/blob/main/docs/specs/phase-3/1.7-app-resources-and-permissions.md) of the Phase 3 plan:
 
-- **The secrets:** `rl/aws/wordpress/google-oauth-client` and `rl/aws/argocd/slack-bot-token`, read by External Secrets. Their values are set by hand after the apply; OpenTofu writes none. They have no recovery window by default, so the next `demo-up` can create the same names again.
+- **The secrets:** `rl/aws/wordpress/google-oauth-client` and `rl/aws/argocd/slack-bot-token`, read by External Secrets. Their values are set by hand after the apply; OpenTofu writes none. They have no recovery window by default, so the next `demo-up` can create the same names again. They are encrypted with the AWS managed key `aws/secretsmanager`, as `envs/onprem`'s cluster secrets, pending the operator's answer to a brief being written.
 - **The WordPress role** `rl-aws-wordpress-app`: lists, reads, writes and deletes objects in the aws.russetleaf.dev media bucket, and `rds-db:connect` on the proxy's `wordpress` user.
 - **The seed Job's role** `rl-aws-seed-job-copy`: reads russetleaf.dev's media bucket in russetleaf-onprem, writes (never deletes) the aws.russetleaf.dev media bucket, and `rds-db:connect` through the proxy.
 - **Trust:** each role trusts `pods.eks.amazonaws.com` only, with `aws:SourceOrgId` against the confused deputy (step 0.2 decision 2, answered A), and has one Pod Identity association. AWS's [Use pod identity with the AWS SDK](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-minimum-sdk.html) page gives the minimums "PHP – 3.289.0" for WordPress and "AWS CLI – 2.15.0" for the seed Job.
@@ -16,7 +16,7 @@ No root module calls it yet. The tests (`tests/`) run with a mocked provider in 
 - **SES for WordPress:** step 1.7 decision 1, pending the operator.
 - **The `alerting` module:** decision 2, pending; `russetleaf-infra` pull request #114.
 - **The ExternalDNS role:** decision 3, pending.
-- **The seed Job's read of russetleaf.dev's backup bucket and key:** blocked by Phase 1 step 4.5.
+- **The seed Job's read of russetleaf.dev's backup bucket and key:** blocked by Phase 1 step 4.5. When added, its `s3:ListBucket` takes an `s3:prefix` condition on the dump prefix, since that bucket holds other backups. The media buckets' listing stays whole-bucket, because the seed Job copies every upload.
 - **The bucket policy in `envs/onprem`** that lets the seed Job's role read russetleaf.dev's media bucket: added with the root module, naming the `seed_job_role_arn` output.
 - **The External Secrets, Load Balancer Controller and `db-setup` roles, and the ALB web ACL:** other parts of step 1.7.
 

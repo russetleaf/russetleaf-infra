@@ -99,8 +99,15 @@ data "aws_iam_policy_document" "wordpress" {
 
 # The seed Job: reads russetleaf.dev's media (cross-account, granted also by the
 # bucket policy in envs/onprem), writes aws.russetleaf.dev's media bucket, and
-# imports the dump through the proxy. It never deletes
+# imports the dump through the proxy. It never deletes.
+#
+# The read of russetleaf.dev's backup bucket, added once Phase 1 step 4.5 fixes the
+# dump prefix, limits its s3:ListBucket with an s3:prefix condition on that prefix,
+# since the bucket holds other backups the seed Job must not list.
 data "aws_iam_policy_document" "seed_job" {
+  # Whole-bucket listing on purpose: the seed Job copies every upload, so its task
+  # is the whole of both media buckets, and an s3:prefix condition would narrow
+  # nothing
   statement {
     sid       = "ListMediaBuckets"
     actions   = ["s3:ListBucket"]
