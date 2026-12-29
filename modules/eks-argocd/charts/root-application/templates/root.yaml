@@ -1,0 +1,26 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+# The root "app of apps", as envs/onprem renders it for a fresh bootstrap: the default
+# project until step 2.1's root.yaml and AppProjects in bootstrap/aws take it over, and
+# automatic sync, so demo-up needs no manual sync. Without the resources finalizer, so
+# that demo-down's helm uninstall never leaves the Application waiting on an Argo CD
+# that the next destroy step removes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: {{ .Release.Namespace }}
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.path | quote }}
+    directory:
+      exclude: README.md
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Release.Namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
