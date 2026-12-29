@@ -19,6 +19,10 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # The access key Firehose rl-org-security-events sends to Alloy in logging-aws, the
+    # same value as rl/org/security-events/firehose-access-key in Security Tooling
+    # (envs/security; step 7.15), set by hand
+    "rl/onprem/logging-aws/firehose-access-key" = "The access key Alloy in logging-aws accepts from Firehose rl-org-security-events (step 7.15; set by hand)"
   }
 }
 

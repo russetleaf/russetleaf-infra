@@ -13,6 +13,14 @@ locals {
   # comes with step 5.6, so until then it answers 404.
   admin_hostnames = ["deploy.russetleaf.dev", "monitoring.russetleaf.dev", "network.russetleaf.dev", "staging.russetleaf.dev"]
 
+  # Machine endpoints (step 7.15, decision 1: A): aws-events receives the security
+  # events Firehose rl-org-security-events pushes from Security Tooling, routed by the
+  # HTTPRoute logging-aws to Alloy's loki.source.awsfirehose. Its Cloudflare Access
+  # application and service token are made by hand while it is checked whether Access
+  # accepts the token from X-Amz-Firehose-Access-Key (the hand-off); Alloy checks
+  # Firehose's access key in either case.
+  ingest_hostnames = ["aws-events.russetleaf.dev"]
+
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
   # in the Gateway's namespace), and its HTTP listener's port. TLS ends at Cloudflare.
   gateway_service = "http://cilium-gateway-ingress-public.ingress.svc.cluster.local:80"
@@ -80,6 +88,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
           }
         }
       }],
+      [for host in local.ingest_hostnames : {
+        hostname = host
+        service  = local.gateway_service
+      }],
       # Anything else that reaches the tunnel is refused.
       [{ service = "http_status:404" }],
     )
@@ -87,7 +99,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
 }
 
 resource "cloudflare_dns_record" "tunnel" {
-  for_each = toset(concat(local.site_hostnames, local.admin_hostnames))
+  for_each = toset(concat(local.site_hostnames, local.admin_hostnames, local.ingest_hostnames))
 
   zone_id = var.cloudflare_zone_id
   name    = each.value
