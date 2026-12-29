@@ -12,9 +12,16 @@
 # spec, decided 2026-12-29: A): the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the
 # EBS CSI controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
 #
-# Pending the operator, an input whose default is the spec's recommendation:
-# - decision 7 of the step 1.4 spec (the EBS CSI driver's managed policy):
-#   var.ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A).
+# The EBS CSI driver's role gets AmazonEBSCSIDriverEKSClusterScopedPolicy (decision 7
+# of the step 1.4 spec, decided 2026-12-29: C), AWS's policy "for cluster-scoped
+# isolation": the driver manages only volumes and snapshots tagged
+# ebs.csi.aws.com/cluster-name with its principal's eks-cluster-name session tag,
+# which Pod Identity sets, and attaches only to instances tagged with the cluster's
+# name. The add-on is at v1.58.0 or later (var.addon_versions) and sets
+# controller.k8sTagClusterId to the cluster's name, so its volumes carry that tag. The
+# broader AmazonEBSCSIDriverPolicy and AmazonEBSCSIDriverPolicyV2 are never attached:
+# "keeping both attached will result in the broader permissions" (the driver's issue
+# 2918).
 
 locals {
   # Add-on name => the service account and the AWS managed policy of its Pod
@@ -28,16 +35,10 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # Pending the operator: decision 7 of the step 1.4 spec (see the header)
-      policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
+      # Decision 7 of the step 1.4 spec, decided C (see the header); the ARN from
+      # AWS's managed policy reference, not under service-role/
+      policy_arn = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverEKSClusterScopedPolicy"
     }
-  }
-
-  # The two policies decision 7 chooses between, with their ARNs from AWS's managed
-  # policy reference (V2 is not under service-role/)
-  ebs_csi_driver_policy_arns = {
-    AmazonEBSCSIDriverPolicyV2 = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    AmazonEBSCSIDriverPolicy   = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
   }
 
   # Decision 6 of the step 1.4 spec, decided 2026-12-29: A. Add-on name => the session
@@ -69,10 +70,14 @@ locals {
 
   addons_after_cilium = {
     coredns = {
-      version = var.addon_versions.coredns
+      version              = var.addon_versions.coredns
+      configuration_values = null
     }
     aws-ebs-csi-driver = {
       version = var.addon_versions.ebs_csi_driver
+      # Decision 7, decided C: the volumes' ebs.csi.aws.com/cluster-name tag, which
+      # the cluster-scoped policy requires
+      configuration_values = jsonencode({ controller = { k8sTagClusterId = local.name } })
     }
   }
 }
@@ -150,6 +155,7 @@ resource "aws_eks_addon" "after_cilium" {
   cluster_name                = aws_eks_cluster.this.name
   addon_name                  = each.key
   addon_version               = each.value.version
+  configuration_values        = each.value.configuration_values
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"
 
