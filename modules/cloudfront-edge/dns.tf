@@ -72,9 +72,8 @@ resource "cloudflare_dns_record" "delegation" {
 # of Route 53's "customer managed key permissions required for DNSSEC signing",
 # limited to this zone and account (aws:SourceAccount, aws:SourceArn) against the
 # confused deputy problem.
-# This policy is pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): it
-# builds option A (the DNSSEC key's protection and key policy), and changes with the
-# answer before envs/aws-edge uses the module
+# This policy is option A of spec 1.2 decision 1 (the DNSSEC key's protection and key
+# policy), answered A by the operator on 2026-12-29 (russetleaf-docs #549)
 data "aws_iam_policy_document" "dnssec_key" {
   # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
   # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
@@ -89,8 +88,8 @@ data "aws_iam_policy_document" "dnssec_key" {
     }
   }
 
-  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): the actions and
-  # conditions granted to Route 53
+  # The actions and conditions granted to Route 53, without kms:Verify: spec 1.2
+  # decision 1, answered A on 2026-12-29 (russetleaf-docs #549)
   statement {
     sid       = "Route53DNSSECSigns"
     actions   = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
@@ -111,8 +110,8 @@ data "aws_iam_policy_document" "dnssec_key" {
     }
   }
 
-  # Pending the operator, spec 1.2 decision 1 (russetleaf-docs #502): this statement is
-  # part of option A, kms:CreateGrant only with kms:GrantIsForAWSResource true
+  # kms:CreateGrant only with kms:GrantIsForAWSResource true: spec 1.2 decision 1,
+  # answered A on 2026-12-29 (russetleaf-docs #549)
   statement {
     sid       = "Route53DNSSECCreatesGrant"
     actions   = ["kms:CreateGrant"]
@@ -150,8 +149,8 @@ resource "aws_kms_key" "dnssec" {
 
   # Deleting the key while the DS record is published would make the zone fail
   # validation for every validating resolver.
-  # prevent_destroy here is pending the operator, spec 1.2 decision 1
-  # (russetleaf-docs #502): option A keeps it, option B removes it
+  # prevent_destroy: spec 1.2 decision 1, answered A on 2026-12-29
+  # (russetleaf-docs #549)
   lifecycle {
     prevent_destroy = true
   }

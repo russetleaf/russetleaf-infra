@@ -11,9 +11,10 @@ The always-on edge of aws.russetleaf.dev (Phase 3 step 1.2; [ADR 3009](https://d
 
 The buckets come from the [`s3-bucket`](../s3-bucket/README.md) module, and the web ACL from [`waf-web-acl`](../waf-web-acl/README.md). The bucket policy statements CloudFront needs are the outputs `media_bucket_policy_json` and `offline_bucket_policy_json`, for the buckets' `policy_documents`: CloudFront reads only `wp-content/uploads/*` in the media bucket and `offline/*` in the offline-page bucket, so objects keep the path they are served at. Replication of the buckets to the Backup account is Phase 1 step 2.5's.
 
+**Decided:** the step 1.2 spec's decision 1, the DNSSEC key's `prevent_destroy` and its key policy, answered A by the operator on 2026-12-29 (russetleaf-docs #549), as built here.
+
 **Pending the operator,** in the step 1.2 spec (`docs/specs/phase-3/1.2-always-on-edge.md`, russetleaf-docs #502):
 
-- decision 1: the DNSSEC key's `prevent_destroy` and its key policy, built here as option A;
 - decision 2: the naming rule for `ksk_name`;
 - decision 4: the `CKV2_AWS_39` skip (no query logging on the zone).
 
