@@ -360,24 +360,14 @@ run "accepts_ebs_csi_driver_v2" {
   }
 }
 
-# Step 1.4 decision 8, pending: the default is the recommendation, A; B is not built
-run "audit_log_encryption_aws_managed_by_default" {
+# Step 1.4 decision 8, decided 2026-12-29: A; AWS-managed encryption, with no input
+run "audit_log_encryption_aws_managed" {
   command = plan
 
   assert {
     condition     = aws_kinesis_firehose_delivery_stream.audit.server_side_encryption[0].key_type == "AWS_OWNED_CMK" && aws_cloudwatch_log_group.cluster.kms_key_id == null
-    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, pending; recommendation A)."
+    error_message = "The audit log's copies use AWS-managed encryption (step 1.4 decision 8, decided A)."
   }
-}
-
-run "refuses_customer_managed_audit_key_until_built" {
-  command = plan
-
-  variables {
-    audit_log_encryption = "customer-managed"
-  }
-
-  expect_failures = [var.audit_log_encryption]
 }
 
 run "addons_and_pod_identity" {
