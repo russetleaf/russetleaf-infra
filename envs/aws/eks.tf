@@ -18,20 +18,24 @@
 #   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
 #   node role.
 #
-# Decision 6 (session-tag conditions in the Pod Identity roles' trust) is decided
-# 2026-12-29: A, built into modules/eks-cluster and modules/eks-karpenter with no input.
+# Step 1.4 decisions 3 to 8, decided 2026-12-29:
+# - decision 3 (A, EKS Protection) and decision 4 (B, Runtime Monitoring off, Falco the
+#   runtime detection control) are organization settings in envs/security
+#   (GuardDutyProtectionPlans), nothing in this root;
+# - decision 5 (B): the CI apply role's grant on the Secrets key for CreateCluster is
+#   via-eks (var.eks_cluster_creator_grant), limited by kms:CallerAccount and
+#   kms:ViaService; option A, without kms:ViaService, is the fallback if the first
+#   apply shows the grant does not come through EKS;
+# - decision 6 (A): session-tag conditions in the Pod Identity roles' trust, built into
+#   modules/eks-cluster and modules/eks-karpenter with no input;
+# - decision 7 (C): the EBS CSI driver's role gets
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy, built into modules/eks-cluster with no
+#   input;
+# - decision 8 (A): the audit log's Firehose stream and log group keep AWS-managed
+#   encryption, built into modules/eks-cluster with no input.
 #
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
-# - decision 4 (GuardDuty Runtime Monitoring), like decision 3 (EKS Protection, decided
-#   2026-12-29: A), is an organization setting in envs/security
-#   (GuardDutyProtectionPlans), nothing in this root;
-# - decision 5 (the creator's grant on the Secrets key): var.eks_cluster_creator_grant,
-#   via-eks (B), for the CI apply role;
-# - decision 7 (the EBS CSI driver's managed policy): modules/eks-cluster's
-#   ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A);
-# - decision 8 (keys for the audit log's Firehose stream and log group):
-#   modules/eks-cluster's audit_log_encryption, aws-managed (A);
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
@@ -69,7 +73,7 @@ module "eks" {
 
   # PENDING step 1.4 decision 10
   key_administrator_arns = local.eks_key_administrator_arns
-  # PENDING step 1.4 decision 5 (default: recommendation B)
+  # Step 1.4 decision 5 (B, decided 2026-12-29)
   cluster_creator_arns  = [local.demo_apply_role_arn]
   cluster_creator_grant = var.eks_cluster_creator_grant
 
