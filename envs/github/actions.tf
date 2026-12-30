@@ -11,6 +11,8 @@ locals {
 
   allowed_actions = [
     "DavidAnson/markdownlint-cli2-action@*",
+    # The kind cluster rl-ci for russetleaf-wordpress's ci-kind (step 5.4)
+    "helm/kind-action@*",
     "jdx/mise-action@*",
     "kujov/gitlab-sync@*",
     "ossf/scorecard-action@*",
