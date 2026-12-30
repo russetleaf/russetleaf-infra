@@ -42,7 +42,7 @@ variable "secrets_kms_key_arn" {
 }
 
 variable "secret_recovery_window_days" {
-  description = "The days a deleted secret can be restored. 0 deletes at once, so the next demo-up can create the same name again; a hand-set value is then lost with every demo-down."
+  description = "PENDING step 1.7 decision 4. The days a deleted secret can be restored. 0 deletes at once, so the next demo-up can create the same name again; a hand-set value is then lost with every demo-down."
   type        = number
   default     = 0
 }
