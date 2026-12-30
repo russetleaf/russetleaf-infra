@@ -71,7 +71,10 @@ resource "aws_db_parameter_group" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "db" {
-  # checkov:skip=CKV_AWS_158:Encrypted by CloudWatch Logs' own key, as the EKS audit log group (step 1.4 spec decision 8); kept 7 days and destroyed with the demo stack; access is limited by IAM to the account's roles
+  # checkov:skip=CKV_AWS_158:PENDING the operator, the step 1.6 spec's pending decision "the RDS log groups' key" (cryptography); as built (its option A), encrypted by CloudWatch Logs' own key, kept 7 days and destroyed with the demo stack, access limited by IAM to the account's roles. Step 1.4 decision 8 covers the EKS audit log only
+  # Pending the operator: the step 1.6 spec's decision "the RDS log groups' key"
+  # (whether these log groups keep CloudWatch Logs' own encryption, as step 1.4's
+  # decision 8 chose for the EKS audit log). Built as its option A; changes once answered
   # checkov:skip=CKV_AWS_338:Kept 7 days on purpose: the error and slow query logs serve the demo session and its load tests only
   for_each = toset(["error", "slowquery"])
 
