@@ -5,7 +5,9 @@
 # GuardDuty in every Region: foundational detection ("foundational must be enabled if
 # any other feature in that same block is enabled"), S3 Protection and, by the Phase 3
 # step 1.6 spec's decision 3 (A, 2026-12-29), RDS Protection's login monitoring, which
-# reaches only russetleaf-aws, the one account with a database; every other plan off.
+# reaches only russetleaf-aws, the one account with a database, and, by the Phase 3
+# step 1.4 spec's decision 3 (A, 2026-12-29), EKS Protection's audit-log monitoring,
+# which reaches only russetleaf-aws, the one account with a cluster; every other plan off.
 # It "automatically enables the specified GuardDuty protection plans for all member
 # accounts within that scope". A newly enabled plan is tried on the Policy Staging OU
 # first (modules/guardduty-plans): listed in staged_plans below, it stays disabled in
@@ -26,7 +28,7 @@ locals {
   policy_staging_ou_id = one([for ou in data.aws_organizations_organizational_units.root.children : ou.id if ou.name == "Policy Staging"])
 
   # Plans still being tried on Policy Staging, kept off the root until their rollout
-  guardduty_staged_plans = ["rds_login_events"]
+  guardduty_staged_plans = ["rds_login_events", "eks_audit_logs"]
 }
 
 module "guardduty_plans" {
@@ -40,7 +42,7 @@ resource "aws_organizations_policy" "guardduty_protection_plans" {
   provider = aws.security
 
   name        = "GuardDutyProtectionPlans"
-  description = "GuardDuty in us-east-1 and us-west-2, on: ${join(", ", module.guardduty_plans.root_enabled_plans)}; every other plan off (step 2.1b; Phase 3 step 1.6)"
+  description = "GuardDuty in us-east-1 and us-west-2, on: ${join(", ", module.guardduty_plans.root_enabled_plans)}; every other plan off (step 2.1b; Phase 3 steps 1.4 and 1.6)"
   type        = "GUARDDUTY_POLICY"
   content     = module.guardduty_plans.root_content
 }

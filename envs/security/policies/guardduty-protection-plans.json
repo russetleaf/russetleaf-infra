@@ -14,7 +14,7 @@
         },
         "eks_audit_logs": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "ebs_malware_protection": {
@@ -73,7 +73,7 @@
         },
         "eks_audit_logs": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "ebs_malware_protection": {
