@@ -7,7 +7,7 @@
 # exclusion in the real account, scoped to the whole VPC, before step 7.15's alert
 # exists, is the step 1.4 spec's spike decision 3, built as its option A (option B
 # moves it to the NAT gateway's public subnet). The range is the demo VPC's
-# (modules/network), since the spike is destroyed before step 1.3's VPC exists.
+# (modules/vpc-network), since the spike is destroyed before step 1.3's VPC exists.
 
 # Two zones pinned by ID, which is the same physical zone in every account (zone
 # names are mapped per account); use1-az3 is the one us-east-1 zone EKS does not
@@ -30,7 +30,7 @@ locals {
 }
 
 resource "aws_vpc" "this" {
-  # checkov:skip=CKV2_AWS_11:A throwaway VPC that lives for the spike's sitting only; flow logs are step 1.3's, in modules/network
+  # checkov:skip=CKV2_AWS_11:A throwaway VPC that lives for the spike's sitting only; flow logs are step 1.3's, in modules/vpc-network
   cidr_block           = "10.30.0.0/16"
   enable_dns_support   = true
   enable_dns_hostnames = true
