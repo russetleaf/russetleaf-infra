@@ -19,6 +19,11 @@ locals {
   # Access application and service token are made by hand while it is checked whether
   # Access accepts the token from X-Amz-Firehose-Access-Key (the hand-off); Alloy
   # checks Firehose's access key in either case.
+  # PENDING the operator: the step 7.15 spec's decision 6 of 8, how Access lets
+  # Firehose through if the single-header token is not passed on (a Bypass policy on
+  # the push path's application, or an application on the whole hostname with a public
+  # path override). The tunnel route and DNS record here are the same either way; the
+  # Access application made by hand, and any later code for it, follow the answer.
   ingest_hostnames = ["aws-events.russetleaf.dev"]
 
   # The Service Cilium creates for the Gateway ingress-public (cilium-gateway-<name>
