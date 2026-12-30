@@ -97,12 +97,16 @@ resource "aws_iam_role" "firehose" {
 
 data "aws_iam_policy_document" "firehose" {
   statement {
+    # PENDING the operator: the step 1.4 spec's decision on the Firehose role's S3
+    # actions (russetleaf-docs pull request #807); these actions may change with it
     sid       = "BucketLocation"
     actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
     resources = [var.log_archive_bucket_arn]
   }
 
   statement {
+    # PENDING the operator: the step 1.4 spec's decision on the Firehose role's S3
+    # actions (russetleaf-docs pull request #807); these actions may change with it
     sid       = "WriteUnderSitePrefix"
     actions   = ["s3:AbortMultipartUpload", "s3:PutObject"]
     resources = ["${var.log_archive_bucket_arn}/${local.audit_prefix}*"]
