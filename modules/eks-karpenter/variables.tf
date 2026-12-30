@@ -31,13 +31,13 @@ variable "karpenter_version" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: decision 3 of the step 1.5 spec, answered 2026-12-29, recording pending (the policy stays off Karpenter's node role)."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: decision 3 of the step 1.5 spec, pending, its record on an unmerged docs branch (the policy stays off Karpenter's node role)."
   type        = bool
   default     = false
 }
 
 variable "pod_identity_trust_session_tags" {
-  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
+  description = "Decision 6 of the step 1.4 spec, decided 2026-12-29: A, the default. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
   type        = bool
   default     = true
 }
