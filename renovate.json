@@ -20,12 +20,37 @@
       "matchStrings": ["talos_version += \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "siderolabs/talos",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "The argo-cd chart envs/onprem installs as an inline manifest (argocd_chart_version in envs/onprem/locals.tf; improvements list I1-196). Grouped with modules/eks-argocd's pin, so both sites run the same Argo CD",
+      "customType": "regex",
+      "managerFilePatterns": ["/^envs/onprem/locals\\.tf$/"],
+      "matchStrings": ["argocd_chart_version += \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "argo-cd",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://argoproj.github.io/argo-helm"
+    },
+    {
+      "description": "The argo-cd chart modules/eks-argocd installs on EKS (the chart_version variable's default in modules/eks-argocd/variables.tf; improvements list I1-196). Grouped with envs/onprem's pin",
+      "customType": "regex",
+      "managerFilePatterns": ["/^modules/eks-argocd/variables\\.tf$/"],
+      "matchStrings": ["variable \"chart_version\" \\{[^}]*?default += \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "argo-cd",
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://argoproj.github.io/argo-helm"
     }
   ],
   "packageRules": [
     {
       "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
       "matchDepNames": ["siderolabs/talos"],
+      "automerge": false
+    },
+    {
+      "description": "Every argo-cd chart pin moves in one pull request, so the on-premises and AWS sites run the same Argo CD; never merged automatically, since envs/onprem is a production root (improvements list I1-196)",
+      "matchDatasources": ["helm"],
+      "matchPackageNames": ["argo-cd"],
+      "groupName": "argo-cd chart",
       "automerge": false
     }
   ]
