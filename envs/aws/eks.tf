@@ -4,7 +4,7 @@
 # managed node group rl-use1-sys of two Bottlerocket t3.medium nodes, the add-ons with
 # Pod Identity, and Cilium in chaining mode with the VPC CNI.
 #
-# Answered decisions this root follows:
+# Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
 # - step 1.4 decision 2, answered C 2026-12-29 (record pending the operator's PR): a
@@ -22,22 +22,20 @@
 #   node role; pending: whether step 1.5 decision 3's answer (A) also covers the
 #   managed node group is an open question to the operator.
 #
-# Decision 6 (session-tag conditions in the Pod Identity roles' trust) is decided
-# 2026-12-29: A, built into modules/eks-cluster and modules/eks-karpenter with no input.
+# Decided on 2026-12-29 (step 1.4 spec, Decisions):
+# - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
+#   Protection, A) are organization settings in envs/security
+#   (GuardDutyProtectionPlans), nothing in this root;
+# - decision 6 (session-tag conditions in the Pod Identity roles' trust, A): built
+#   into modules/eks-cluster and modules/eks-karpenter with no input;
+# - decision 7 (the EBS CSI driver's managed policy, C): built in russetleaf-infra
+#   #156, which removes modules/eks-cluster's ebs_csi_driver_policy; until that stack
+#   is merged, this branch keeps its AmazonEBSCSIDriverPolicyV2 default;
+# - decision 8 (keys for the audit log's Firehose stream and log group, A):
+#   modules/eks-cluster's audit_log_encryption, aws-managed.
 #
-# Decided 2026-12-29 (step 1.4 spec, Decisions):
-# - decision 4 (GuardDuty Runtime Monitoring), B: Falco only, Runtime Monitoring off;
-#   like decision 3 (EKS Protection, decided 2026-12-29: A), it is an organization
-#   setting in envs/security (GuardDutyProtectionPlans), nothing in this root;
-# - decision 7 (the EBS CSI driver's managed policy), C:
-#   AmazonEBSCSIDriverEKSClusterScopedPolicy; not built yet: modules/eks-cluster's
-#   ebs_csi_driver_policy still defaults to AmazonEBSCSIDriverPolicyV2 (A) until C is
-#   built;
-# - decision 8 (keys for the audit log's Firehose stream and log group), A:
-#   AWS-managed encryption, modules/eks-cluster's audit_log_encryption, aws-managed.
-#
-# Pending the operator (step 1.4 spec, Decisions); each default is the spec's
-# recommendation, labelled pending where it is set:
+# Pending the operator (step 1.4 spec, Decisions), each default the spec's
+# recommendation, labeled pending where it is set:
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.

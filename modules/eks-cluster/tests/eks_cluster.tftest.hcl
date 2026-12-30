@@ -311,13 +311,14 @@ run "pod_identity_trust_session_tags" {
   }
 }
 
-# Step 1.4 decision 7, pending: the default is the recommendation, A
+# Step 1.4 decision 7, decided 2026-12-29: C, built in russetleaf-infra #156, which
+# replaces this test; until that stack is merged, this branch keeps the V2 default
 run "ebs_csi_policy_v2_by_default" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, pending; recommendation A)."
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, decided C, is built in #156; this branch keeps V2 until then)."
   }
 }
 
@@ -344,13 +345,13 @@ run "refuses_unknown_ebs_csi_policy" {
   expect_failures = [var.ebs_csi_driver_policy]
 }
 
-# Step 1.4 decision 8, pending: the default is the recommendation, A; B is not built
+# Step 1.4 decision 8, decided 2026-12-29: A, the default; B is not built
 run "audit_log_encryption_aws_managed_by_default" {
   command = plan
 
   assert {
     condition     = aws_kinesis_firehose_delivery_stream.audit.server_side_encryption[0].key_type == "AWS_OWNED_CMK" && aws_cloudwatch_log_group.cluster.kms_key_id == null
-    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, pending; recommendation A)."
+    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, decided 2026-12-29: A)."
   }
 }
 
