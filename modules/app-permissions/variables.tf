@@ -115,7 +115,8 @@ variable "service_accounts" {
   type = object({
     wordpress = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "wordpress" })
     seed_job  = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "seed-job" })
-    # Pending the operator (I1-205): the db-setup role's service account
+    # Pending the operator (I1-205): the db-setup role's service account, step 1.7
+    # spec decision 1 of 2 on the db-setup role (russetleaf-docs #776); option A as built
     db_setup = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "db-setup" })
   })
   default = {}
