@@ -134,7 +134,7 @@ data "aws_iam_policy_document" "trust_apply" {
 }
 
 data "aws_iam_policy_document" "trust_env_apply" {
-  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); requirement: each environment's apply role must trust that environment's apply jobs by GitHub's immutable sub, which the pattern cannot match; used only for these roles' trust; controls: the literal sub (environment apply, which has a required reviewer and allows main only), repository_owner_id, repository_id, ref refs/heads/main and the environment's named workflows; which repository the sub and repository ID name is PENDING step 1.1 decision 3 (the subject input)
   for_each = var.environments
 
   # One environment's apply role (Phase 3 step 1.1 spec): only jobs in the protected
