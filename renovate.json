@@ -27,6 +27,11 @@
       "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
       "matchDepNames": ["siderolabs/talos"],
       "automerge": false
+    },
+    {
+      "description": "kubelogin, pinned beside kubectl here as in russetleaf-docs and the other repo that runs kubectl (step 4.7, decision 22A). groupName groups only within this repo: each repo has its own kubelogin pull request, which merges by itself on a patch update once CI passes (the shared preset), so the pins can differ briefly, and the weekly review's Renovate check catches a lasting drift.",
+      "matchDepNames": ["/int128\\/kubelogin/"],
+      "groupName": "kubelogin"
     }
   ]
 }

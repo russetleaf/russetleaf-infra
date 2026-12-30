@@ -6,22 +6,22 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 
 - `versions.tf`: the OpenTofu and provider versions, and the state and plan encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: the Talos, Helm and Cloudflare providers, with no settings (the Cloudflare provider reads its token from `CLOUDFLARE_API_TOKEN`), and the AWS provider for russetleaf-onprem with the profile `rl-onprem-admin`, plus an alias `staging` that tags `Env=staging`.
-- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, where the kubeconfig and talosconfig are written, the Cloudflare account's ID, the operator's address for Access, and russetleaf-onprem's account ID.
+- `variables.tf`: the passphrase, the host firewall's default action, whether Cilium and Argo CD are inline manifests, the Cloudflare account's ID, the operator's address for Access, russetleaf-onprem's account ID, and Dex's Google OAuth client and service account key (step 4.7).
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
 - `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
-- `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
-- `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
+- `talos.tf`: the machine secrets, one machine config per node (with the API server's structured authentication trusting Dex and Dex's resources encrypted in etcd, step 4.7), the apply, the bootstrap and the admin credentials.
+- `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator`, an Access application per admin hostname, and Dex's hostname `login.russetleaf.dev` with its Access application, public path overrides and two tunnel routes (step 4.7).
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
 - `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy (the backup, restore and staging users limited to the backup bucket's `mariadb/` prefix), and the access keys of the jobs that use theirs.
-- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
+- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key, the tunnel token, Dex's Google values and Grafana's client secret at Dex (generated, written to both namespaces' paths) written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
 - `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
-- `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
+- `outputs.tf`: the schematic, the installer image, the rendered machine configs, the admin kubeconfig and the `os:admin` talosconfig (sensitive, never written to a file; step 4.7 decision 13), and the tunnel's ID and token.
 
 ## State
 
@@ -66,14 +66,17 @@ export TF_VAR_operator_email="$(bw get username 'Google Workspace russetleaf - o
 export TF_VAR_google_oauth_client_id="$(bw get username 'Google Workspace russetleaf - rl-onprem-access OAuth client')"
 export TF_VAR_google_oauth_client_secret="$(bw get password 'Google Workspace russetleaf - rl-onprem-access OAuth client')"
 export TF_VAR_slack_onprem_alerts_webhook_url="$(bw get notes 'Slack russetleaf #rl-onprem-alerts - incoming webhook')"
+export TF_VAR_dex_google_client_id="$(bw get username 'Google Workspace russetleaf - rl-onprem-dex OAuth client')"
+export TF_VAR_dex_google_client_secret="$(bw get password 'Google Workspace russetleaf - rl-onprem-dex OAuth client')"
+export TF_VAR_dex_google_service_account_key="$(bw get notes 'Google Workspace russetleaf - rl-onprem-dex service account key')"
 unset cf_item
-for v in TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url; do
+for v in TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url TF_VAR_dex_google_client_id TF_VAR_dex_google_client_secret TF_VAR_dex_google_service_account_key; do
   [ -n "${!v}" ] && echo "${v} set" || echo "${v} EMPTY"
 done
 tofu init
 ```
 
-Expected: each of the eight names followed by `set`. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
+Expected: each of the eleven names followed by `set`. The three `TF_VAR_dex_*` items exist from step 4.7's [Google setup guide for Dex](https://docs.russetleaf.dev/phase-1-russetleaf-dev/setup/google-dex/) on; before them, a build from nothing creates them first. The AWS provider uses the profile `rl-onprem-admin` of the same AWS access portal session that direnv used, and `onprem.auto.tfvars` must exist (`ls onprem.auto.tfvars`).
 
 ### Part 2: The machine secrets (once)
 
@@ -183,7 +186,7 @@ AWS_PROFILE=rl-onprem-admin python3 ../../tools/check_plan.py /dev/shm/onprem-pl
 
 The plan is checked with `tools/check_plan.py` (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer), as CI checks `envs/github`'s; its JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. Expected: `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply (one that depends on a resource the same apply creates) counts as a problem unless its address is named with `--allow-unknown <address>`: it is then printed as `allowed unknown: <address> (check after apply)`, and the procedure checks the applied policy right after the apply (`get-key-policy` or `get-policy`, then Access Analyzer's `validate-policy`). Access Analyzer is called with the AWS CLI, which needs a profile of its own: the folder's `.envrc` gives one to OpenTofu only (`AWS_PROFILE=rl-onprem-admin` on the command).
 
-The plan creates one `talos_machine_configuration_apply` per node, the bootstrap, the kubeconfig and the two credential files, and never replaces `talos_machine_secrets`.
+The plan creates one `talos_machine_configuration_apply` per node, the bootstrap and the kubeconfig, writes no credential file (step 4.7 decision 13), and never replaces `talos_machine_secrets`.
 
 ### Part 5: Apply
 
@@ -192,7 +195,7 @@ tofu apply onprem.tfplan
 rm onprem.tfplan
 ```
 
-Each node installs Talos on its system disk from the Secure Boot installer image, restarts from the disk, and joins; `rl-onprem-cp03` bootstraps etcd. The kubeconfig and talosconfig are written to `~/.kube/config` and `~/.talos/config` with mode 600. The apply waits up to 20 minutes for each node and 30 for the bootstrap and the kubeconfig; if one still times out, run `tofu plan` and `tofu apply` again, which picks up where it stopped. The talosconfig's endpoints are the nodes' own addresses, never the VIP, which depends on etcd and the API server (Talos's VIP guide).
+Each node installs Talos on its system disk from the Secure Boot installer image, restarts from the disk, and joins; `rl-onprem-cp03` bootstraps etcd. The apply writes no credential file (step 4.7 decision 13A): the admin kubeconfig and the `os:admin` talosconfig exist only in the encrypted state, as the sensitive outputs `admin_kubeconfig` and `admin_talosconfig`, which are never printed. Their place is the Bitwarden items `rl-onprem - break-glass kubeconfig` and `rl-onprem - talosconfig`; the step that pipes the outputs into those items, without a file, waits on the operator (step 4.7 spec, decision 13), so it is not written here yet. The apply waits up to 20 minutes for each node and 30 for the bootstrap and the kubeconfig; if one still times out, run `tofu plan` and `tofu apply` again, which picks up where it stopped. The talosconfig's endpoints are the nodes' own addresses, never the VIP, which depends on etcd and the API server (Talos's VIP guide).
 
 ### Part 6: Finish
 
@@ -200,7 +203,7 @@ Lock Bitwarden and clear the secrets from the shell:
 
 ```bash
 bw lock
-unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url
+unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url TF_VAR_dex_google_client_id TF_VAR_dex_google_client_secret TF_VAR_dex_google_service_account_key
 ```
 
 ## Handing Cilium and Argo CD over to Argo CD
@@ -294,6 +297,18 @@ Expected: `10 smtp.google.com.`, then `1`.
 
 Each admin hostname's route sets the origin parameter `access` (`required`, the team name `russetleaf`, and that hostname's Access application's audience tag, read from the application), so cloudflared refuses with 403 a request through the tunnel that carries no valid `Cf-Access-Jwt-Assertion` for that application: "Requires `cloudflared` to validate the Cloudflare Access JWT prior to proxying traffic to your origin" ([origin parameters](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/cloudflared-parameters/origin-parameters/)). It checks only what comes through the tunnel; a pod, a host on the server network or a WireGuard client that reaches the gateway's Service or NodePort directly is not checked until step 6.3's network policies admit ingress to the gateway from cloudflared only. cloudflared fetches the keys it checks with from `russetleaf.cloudflareaccess.com` on port 443, which step 6.3's egress policy for cloudflared must allow ([tunnel with firewall](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)).
 
+### Dex's hostname
+
+`login.russetleaf.dev` (step 4.7, [spec](https://docs.russetleaf.dev/specs/phase-1/4.7-cluster-access/), decision 1A) has an Access application like the admin hostnames, with **public path overrides** on its destination for the four endpoints the API server, Argo CD and Grafana call without a browser (`/.well-known/openid-configuration`, `/keys`, `/token`, `/userinfo`): an override makes a path "skip Access authentication and all Access policy checks", and "A pattern does not include an implicit wildcard" ([make specific paths public](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/)). Requests on those paths carry no Access token, so the tunnel has two routes for the hostname, in order: the four exact paths (a regular expression) with no token check, then every other path with cloudflared's check, as for the admin hostnames. Whether Access logs the requests the overrides let through is not documented; it is checked after the apply, and the result recorded in the step 4.7 spec. The tunnel's `path` as a regular expression is documented for a locally managed tunnel's configuration file ("You can also enter regular expressions for the `path` key", and rules are checked "from first to last", [configuration file](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/)); the remote configuration's page does not say it, so the two routes are tested right after the apply, from the workstation:
+
+```bash
+for p in /.well-known/openid-configuration /keys /auth; do
+  printf '%s %s\n' "${p}" "$(curl -s -o /dev/null -w '%{http_code}' "https://login.russetleaf.dev${p}")"
+done
+```
+
+**Expected:** `/.well-known/openid-configuration 200` and `/keys 200` (public, no token), and `/auth` answered by Cloudflare Access's sign-in (`302` to the Access login page, or `403`), never `200`, since every other path needs Access and then cloudflared's token check.
+
 ### The tunnel token in the cluster
 
 cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`, which Argo CD does not manage until External Secrets has its AWS store (step 4.2). After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
@@ -313,6 +328,109 @@ The OAuth client and the webhook are made by hand first (Cloudflare Zero Trust s
 
 - **Test the Google login method:** **Zero Trust → Integrations → Identity providers**, **Test** next to Google, in a private window, signing in as the Workspace account. The generic Google method needs no authorization link and reads no groups; the Workspace method (`google-apps`) it replaced failed to fetch group information (improvement I1-28).
 - **The destination tests itself:** creating it makes Cloudflare post "Hello World! This is a test message sent from https://cloudflare.com…" to `#rl-onprem-alerts` (seen 2026-12-24, not documented); the dashboard has no other test for it.
+
+## The API server's sign-in through Dex
+
+`talos.tf` gives every node a `KubeAuthenticationConfig` document (step 4.7, [spec](https://docs.russetleaf.dev/specs/phase-1/4.7-cluster-access/)): Kubernetes' structured authentication, with one issuer, Dex at `https://login.russetleaf.dev`, the audience `kubernetes` (Dex's static client for kubelogin), users named `oidc:<email>` and groups `oidc:<group address>`, and a rule refusing a token whose email is not verified. Talos replaces the document's `configuration` whole when it merges a patch (`merge:"replace"` in Talos v1.14.0's source), so the anonymous block of Talos's default, which admits only `/livez`, `/readyz` and `/healthz`, is repeated in it unchanged; Talos adds `apiVersion: apiserver.config.k8s.io/v1beta1` and `kind: AuthenticationConfiguration` when it renders the file. No `certificateAuthority`: Dex is reached through Cloudflare's public certificate. Client certificates, the admin kubeconfig's among them, do not depend on it, so a wrong document cannot lock the operator out of the API server.
+
+Kubernetes says "The API server also automatically reloads the authenticators when the configuration file is modified" ([authenticating](https://kubernetes.io/docs/reference/access-authn-authz/authentication/)), but Talos does not say how it writes a changed document, so the change is tried first in Talos's try mode, on all three nodes at once, which rolls back on its own unless the config is applied again, and the API server is checked within the try's ten minutes. With the WireGuard tunnel up and the admin kubeconfig and `os:admin` talosconfig, first read what Talos renders today, read-only:
+
+```bash
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get authenticationconfigs -o yaml
+```
+
+Expected: one resource per node whose spec holds the anonymous block above and an empty `jwt` list. Anything else in it (a `jwt` entry, other anonymous paths) is reported before going further, since the patch replaces it. Then run Part 1 without its maintenance-mode check, and Part 4, and read the saved plan: besides step 4.7's Secrets Manager entries and Cloudflare resources, it changes only the three machine configs. Step 4.7's first apply also carries the etcd encryption document for Dex's resources ([below](#dexs-resources-encrypted-in-etcd)), which holds the cluster's encryption key and so is never written into a patch file: that apply is tried with the rendered configs, which hold both documents, as the next section describes, and the patch below is used only for a later change to the authentication document alone. Then write the same document as `talos.tf` to memory and try it:
+
+```bash
+cat > /dev/shm/auth-patch.yaml <<'PATCH'
+apiVersion: v1alpha1
+kind: KubeAuthenticationConfig
+configuration:
+  anonymous:
+    enabled: true
+    conditions:
+      - path: /livez
+      - path: /readyz
+      - path: /healthz
+  jwt:
+    - issuer:
+        url: https://login.russetleaf.dev
+        audiences:
+          - kubernetes
+      claimMappings:
+        username:
+          claim: email
+          prefix: "oidc:"
+        groups:
+          claim: groups
+          prefix: "oidc:"
+      claimValidationRules:
+        - expression: claims.email_verified == true
+          message: the email address must be verified
+PATCH
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 patch machineconfig --mode=try --timeout=10m --patch @/dev/shm/auth-patch.yaml
+rm /dev/shm/auth-patch.yaml
+```
+
+Within the ten minutes:
+
+```bash
+kubectl get --raw /readyz
+kubectl -n kube-system get pods -l k8s-app=kube-apiserver -o wide
+talosctl -n 10.10.0.11,10.10.0.12,10.10.0.13 -e 10.10.0.12 get authenticationconfigs -o yaml | grep -E '^node:|url:|audiences|prefix'
+```
+
+Expected: `ok`; three `kube-apiserver` pods `Running` and `1/1`; and for each node the issuer `https://login.russetleaf.dev`, the audience `kubernetes` and the two `oidc:` prefixes. Anything else: let the try mode roll back, and delete the saved plan. Otherwise run Part 5 within the ten minutes, applying the saved plan, which makes the configuration permanent. Sign-in with kubelogin is tested once Dex runs (the step 4.7 setup guide). The document was checked with `talosctl gen config` and `talosctl validate --mode metal --strict` (v1.14.8) on 2026-12-28; `get authenticationconfigs` is taken from Talos's source and not yet run against this cluster (its short name is confirmed with `talosctl get rd -n 10.10.0.11 -e 10.10.0.11 | grep -i authentication` before the first read).
+
+The admin kubeconfig and the `os:admin` talosconfig leave the workstation in step 4.7 for Bitwarden and the break-glass kit. Decision 13 of the step 4.7 spec was answered **A** on 2026-12-28 and is implemented: `talos.tf` has `removed` blocks with `destroy = false` for the two `local_sensitive_file` resources, so the next apply forgets them from the state without deleting the files, and no later apply writes them back. The files an earlier apply wrote stay on disk until the step 4.7 hand-off has compared each with its Bitwarden item, put the `os:reader` talosconfig in place and removed them. The step that pipes the sensitive outputs into the Bitwarden items for a build from nothing waits on the operator (Part 5).
+
+## Dex's resources encrypted in etcd
+
+Dex keeps its token-signing keys and refresh tokens in its own custom resources (group `dex.coreos.com`), which the API server encrypts at rest only if its encryption configuration names them (step 4.7, [spec](https://docs.russetleaf.dev/specs/phase-1/4.7-cluster-access/), decision 14A). `talos.tf` adds a second `KubeEtcdEncryptionConfig` entry for `*.dex.coreos.com`, with the `secretbox` key Talos already generates for `secrets` (name `key2`) and then `identity`, so objects written before the change stay readable; Talos merges a list by appending, so the generated entry stays as it is. A precondition on each node's rendered config checks one document, two `key2` entries, one Dex entry and no legacy `EncryptionSecret:` field. A wrong encryption document stops the API server on a node, and a key carried over wrongly leaves Secrets unreadable, so the change is checked read-only first and tried in Talos's try mode with the rendered configs, never with a patch, since the document holds the key. It runs before Dex is deployed.
+
+**Read-only check of the generated document.** With the WireGuard tunnel up and the admin kubeconfig and `os:admin` talosconfig, count, for each node, the `KubeEtcdEncryptionConfig` documents, the legacy `secretboxEncryptionSecret` or `aescbcEncryptionSecret` fields and the key names, never a value:
+
+```bash
+for ip in 10.10.0.11 10.10.0.12 10.10.0.13; do
+  printf '%s ' "${ip}"
+  talosctl -n "${ip}" -e "${ip}" get machineconfig v1alpha1 -o yaml |
+    awk '/kind: KubeEtcdEncryptionConfig$/{d++} /(secretbox|aescbc)EncryptionSecret:/{l++} /name: key[0-9]+$/{k++} END{print d+0, l+0, k+0}'
+done
+```
+
+Expected: `1 0 1` on each node (one document, no legacy field, one key). Anything else: stop and report it. `0 1 0` means the legacy field is in use: the config is then changed to remove the field and carry the same key into the document as `key2`, only after the cluster's legacy secret and the bundle's `secretbox_encryption_secret` are shown to be the same by their SHA-256 sums, without showing either.
+
+**Render, validate and plan.** Run Part 1 without its maintenance-mode check, and Part 3 with the configs written to `/dev/shm/rl-onprem-d14-configs` and kept (not shredded) for the try, then Part 4, and read the saved plan: the change to the three `talos_machine_configuration_apply` resources is the Dex entry of the `KubeEtcdEncryptionConfig`, besides step 4.7's other changes.
+
+**Try mode with the rendered configs,** one node at a time, so the try holds exactly what the saved plan applies; `--dry-run` is not used, since its diff would show the key. For `rl-onprem-cp01`:
+
+```bash
+talosctl -n 10.10.0.11 -e 10.10.0.11 apply-config --mode=try --timeout=30m --file /dev/shm/rl-onprem-d14-configs/rl-onprem-cp01.yaml
+```
+
+Expected: no error. Then, after a minute, until the pod is `Running`:
+
+```bash
+printf '10.10.0.11 '
+talosctl -n 10.10.0.11 -e 10.10.0.11 get machineconfig v1alpha1 -o yaml |
+  awk '/kind: KubeEtcdEncryptionConfig$/{d++} /(secretbox|aescbc)EncryptionSecret:/{l++} /name: key[0-9]+$/{k++} END{print d+0, l+0, k+0}'
+kubectl -n kube-system get pod kube-apiserver-rl-onprem-cp01
+kubectl get secrets -A --no-headers | wc -l
+```
+
+Expected: `10.10.0.11 1 0 2`; the pod `kube-apiserver-rl-onprem-cp01` `1/1` and `Running`; a count of Secrets above zero, with no error. Repeat for `10.10.0.12` (`rl-onprem-cp02`) and `10.10.0.13` (`rl-onprem-cp03`). Anything else on any node: let the tries roll back, delete the saved plan and the rendered configs (`rm onprem.tfplan`, `shred -u /dev/shm/rl-onprem-d14-configs/* && rmdir /dev/shm/rl-onprem-d14-configs`), and report it. Otherwise run Part 5 with the saved plan, which makes the change permanent whether or not a try rolled back first, shred the rendered configs the same way, and run the read-only check again. Expected: `1 0 2` on each node.
+
+**Rewrite Dex's objects,** so any stored before the change are encrypted: Kubernetes says existing custom resources "will be unencrypted until they are next written to storage" ([encrypting confidential data at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)). The loop runs over the group's resources and skips a resource with no objects:
+
+```bash
+for r in $(kubectl api-resources --api-group=dex.coreos.com -o name); do
+  if [ -n "$(kubectl get "${r}" -A -o name 2>/dev/null)" ]; then
+    kubectl get "${r}" -A -o json | kubectl replace -f -
+  fi
+done
+```
+
+Expected: no output when there are no objects (Dex not yet deployed); otherwise one `<kind>.dex.coreos.com/<name> replaced` line for each object. Then run Part 6.
 
 ## SES
 

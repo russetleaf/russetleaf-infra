@@ -9,6 +9,12 @@ gitleaks = "8.30.1"
 # version, kubectl within one minor version of the clusters
 talosctl = "1.14.8"
 kubectl = "1.37.4"
+# kubelogin, the kubectl plugin the daily kubeconfig runs to sign in through Dex, on PATH
+# wherever kubectl is pinned (step 4.7, decision 22A); the same version as
+# russetleaf-docs' pin; each repo's Renovate pull request moves its own pin, and the
+# weekly review's Renovate check catches a lasting drift (renovate.json). aqua's
+# registry installs it as kubectl-oidc_login.
+"aqua:int128/kubelogin" = "1.36.5"
 # OpenTofu and the AWS CLI for envs/ (ADR 1052); the AWS CLI also signs in through
 # IAM Identity Center (aws configure sso, aws sso login)
 opentofu = "1.13.13"

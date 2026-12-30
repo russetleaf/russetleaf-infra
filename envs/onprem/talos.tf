@@ -214,6 +214,72 @@ locals {
         ]
       }
     }),
+    # The API server trusts Dex for people (step 4.7; russetleaf-docs spec 4.7; ADR
+    # 1033): Kubernetes' structured authentication, which Talos renders from this
+    # document, adding apiVersion apiserver.config.k8s.io/v1beta1 and kind
+    # AuthenticationConfiguration (Talos v1.14.0's ControlPlaneAuthenticationController).
+    # Talos merges this field by replacing it whole (merge:"replace"), so the
+    # anonymous block of Talos's own default, the health endpoints only, is repeated
+    # here unchanged. One issuer: Dex at login.russetleaf.dev, reached through
+    # Cloudflare's public certificate, so no certificateAuthority. The audience is
+    # the static client kubernetes; users are oidc:<email> and groups
+    # oidc:<group address>; and the email must be verified, a CEL expression since
+    # requiredValue takes only strings. Applied in try mode first (README).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeAuthenticationConfig"
+      configuration = {
+        anonymous = {
+          enabled    = true
+          conditions = [{ path = "/livez" }, { path = "/readyz" }, { path = "/healthz" }]
+        }
+        jwt = [{
+          issuer = {
+            url       = "https://login.russetleaf.dev"
+            audiences = ["kubernetes"]
+          }
+          claimMappings = {
+            username = { claim = "email", prefix = "oidc:" }
+            groups   = { claim = "groups", prefix = "oidc:" }
+          }
+          claimValidationRules = [{
+            expression = "claims.email_verified == true"
+            message    = "the email address must be verified"
+          }]
+        }]
+      }
+    }),
+    # Dex's custom resources encrypted at rest like Secrets (step 4.7, decision 14:
+    # A): Dex keeps its token-signing keys and refresh tokens in the group
+    # dex.coreos.com, which etcd snapshots would otherwise hold in clear. Talos's
+    # generated KubeEtcdEncryptionConfig (v1.14 version contract) already encrypts
+    # secrets with one secretbox key named key2, from the bundle's
+    # secretbox_encryption_secret (Talos v1.14.8's generate/kubernetes.go; a v1.14
+    # bundle holds no AES-CBC secret). Talos merges a list by appending, and
+    # config is not merge:"replace", so this patch adds a second entry and leaves
+    # the generated one as it is: the same key under the same name, then identity,
+    # so objects written before the change stay readable until they are rewritten
+    # once (README). Applied in try mode first (README).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeEtcdEncryptionConfig"
+      config = {
+        resources = [{
+          resources = ["*.dex.coreos.com"]
+          providers = [
+            {
+              secretbox = {
+                keys = [{
+                  name   = "key2"
+                  secret = talos_machine_secrets.this.machine_secrets.secrets.secretbox_encryption_secret
+                }]
+              }
+            },
+            { identity = {} },
+          ]
+        }]
+      }
+    }),
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "NetworkDefaultActionConfig"
@@ -325,6 +391,18 @@ resource "talos_machine_configuration_apply" "node" {
       condition     = strcontains(local.machine_configs[each.key], "- ${local.pod_subnet}")
       error_message = "The rendered config's pod subnet is not local.pod_subnet, which the firewall rule for pods uses."
     }
+    precondition {
+      # The Dex entry reuses the generated document's key under its name, key2;
+      # both are present only if Talos still generates that document with a
+      # secretbox key, and no legacy v1alpha1 field, which Talos refuses beside it.
+      condition = (
+        length(regexall("(?m)^kind: KubeEtcdEncryptionConfig$", local.machine_configs[each.key])) == 1
+        && length(regexall("(?m)^ +- name: key2$", local.machine_configs[each.key])) == 2
+        && length(regexall("(?m)^ +- '\\*\\.dex\\.coreos\\.com'$", local.machine_configs[each.key])) == 1
+        && !strcontains(local.machine_configs[each.key], "EncryptionSecret:")
+      )
+      error_message = "The rendered KubeEtcdEncryptionConfig is not one document with the generated secretbox key2 for secrets and a second entry for *.dex.coreos.com with the same key name; check how Talos generates it."
+    }
   }
 }
 
@@ -353,14 +431,24 @@ resource "talos_cluster_kubeconfig" "this" {
   depends_on = [talos_machine_bootstrap.this]
 }
 
-resource "local_sensitive_file" "kubeconfig" {
-  content         = talos_cluster_kubeconfig.this.kubeconfig_raw
-  filename        = pathexpand(var.kubeconfig_path)
-  file_permission = "0600"
+# The admin kubeconfig and the os:admin talosconfig are no longer written to
+# files (step 4.7, decision 13: A): OpenTofu forgets the two files without
+# deleting them, and the credentials stay readable only as the sensitive
+# outputs admin_kubeconfig and admin_talosconfig, which the README pipes into
+# Bitwarden without a file. Kept until every state that held the resources has
+# been applied; a fresh state never had them, so the blocks then do nothing.
+removed {
+  from = local_sensitive_file.kubeconfig
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "local_sensitive_file" "talosconfig" {
-  content         = data.talos_client_configuration.this.talos_config
-  filename        = pathexpand(var.talosconfig_path)
-  file_permission = "0600"
+removed {
+  from = local_sensitive_file.talosconfig
+
+  lifecycle {
+    destroy = false
+  }
 }
