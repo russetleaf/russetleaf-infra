@@ -20,7 +20,7 @@ variable "values" {
 }
 
 variable "slack_token_secret_name" {
-  description = "The Secrets Manager entry that holds Slack russetleaf-bot's token for Argo CD Notifications, as a plain string (Phase 3 step 1.7)."
+  description = "The Secrets Manager entry that holds Slack russetleaf-bot's token for Argo CD Notifications, as a plain string (Phase 3 step 1.7). PENDING russetleaf-docs #541 (unmerged): this name follows #541; the step 1.8 spec on main names it rl/aws/argocd/slack-token."
   type        = string
   default     = "rl/aws/argocd/slack-bot-token"
 }
