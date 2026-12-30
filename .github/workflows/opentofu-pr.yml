@@ -58,6 +58,12 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # One plan of envs/github at a time: plans of the same root queue rather than run in
+    # parallel and fail on the state lock. Not cancelled in progress, so a running plan
+    # always finishes and releases its lock.
+    concurrency:
+      group: opentofu-plan-envs-github
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
