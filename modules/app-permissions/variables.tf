@@ -100,11 +100,23 @@ variable "db_username" {
   default     = "wordpress"
 }
 
+variable "db_setup_secret_arns" {
+  description = "The secrets the db-setup Job reads (`modules/rds-mariadb`): `master_user_secret_arn`, and `app_secret_arn` on the spike's fallback (step 1.6 decision 2), all under `secrets_kms_key_arn`."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.db_setup_secret_arns) > 0 && alltrue([for arn in var.db_setup_secret_arns : can(regex("^arn:aws:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@!-]+$", arn))])
+    error_message = "db_setup_secret_arns is one or more Secrets Manager secret ARNs, never a wildcard."
+  }
+}
+
 variable "service_accounts" {
   description = "The namespace and service account of each workload, as `russetleaf-gitops` names them (steps 3.1 and 3.2)."
   type = object({
     wordpress = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "wordpress" })
     seed_job  = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "seed-job" })
+    # Pending the operator (I1-205): the db-setup role's service account
+    db_setup = optional(object({ namespace = string, name = string }), { namespace = "wordpress", name = "db-setup" })
   })
   default = {}
 }
