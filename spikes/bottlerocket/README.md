@@ -21,7 +21,7 @@ Pending the operator, in the step 1.4 spec's [pending decisions on the spike's s
 - **Decision 2, the Secrets key:** EKS's default AWS owned key, no customer-managed key.
 - **Decision 3, the VPC Block Public Access exclusion:** egress only, on the whole spike VPC, in russetleaf-aws (option B would put it on the NAT gateway's public subnet only).
 
-The SSM policy on the node role is pending: whether step 1.5 decision 3's answer (A) also covers the managed node group is an open question to the operator. Step 1.5 decision 3, answered A 2026-12-29 (record pending the operator's PR, docs branch `agent/p3-1.5-d3-ssm-decided`), keeps the SSM policy off Karpenter's node role and states the spike's SSM policy as a spike-only exception for the AVML check.
+The SSM policy on the node role is a spike-only exception under step 1.5 decision 3 (answered A, record pending the operator's PR), recorded on docs branch `agent/p3-1.5-d3-ssm-decided`: that decision keeps the SSM policy off Karpenter's node role, and its record says that "the step 1.4 spike's node role (`russetleaf-infra` pull request #140) keeps the SSM policy as a spike-only exception for its AVML check, destroyed with the spike."
 
 ## State
 
