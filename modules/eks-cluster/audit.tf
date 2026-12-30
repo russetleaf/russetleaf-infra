@@ -95,6 +95,12 @@ resource "aws_iam_role" "firehose" {
   tags               = var.tags
 }
 
+# PENDING the operator: which S3 actions this policy, and the Log Archive bucket's
+# policy in envs/security (k8s-audit.tf), grant for Firehose's cross-account delivery
+# is the pending decision "the Firehose role's S3 actions" of the Phase 3 step 1.4 spec
+# (russetleaf-docs #807; a credential's permissions, and a departure from AWS's list of
+# actions the delivery requires). The actions below stay as built until it is
+# answered, and change with the answer in both places.
 data "aws_iam_policy_document" "firehose" {
   statement {
     sid       = "BucketLocation"
@@ -116,10 +122,10 @@ resource "aws_iam_role_policy" "firehose" {
 }
 
 resource "aws_kinesis_firehose_delivery_stream" "audit" {
-  # checkov:skip=CKV_AWS_241:Pending the operator, decision 8 of the step 1.4 spec (cryptography), var.audit_log_encryption: its default, the recommendation A, encrypts the stream at rest with an AWS-owned key, which holds records at most minutes before the Log Archive bucket's encryption and Object Lock take over
-  # Pending the operator: decision 8 of the step 1.4 spec (customer-managed keys for
+  # checkov:skip=CKV_AWS_241:Decision 8 of the step 1.4 spec (cryptography), decided 2026-12-29: A; var.audit_log_encryption's only accepted value, aws-managed, encrypts the stream at rest with an AWS-owned key, which holds records at most minutes before the Log Archive bucket's encryption and Object Lock take over
+  # Decision 8 of the step 1.4 spec, decided 2026-12-29: A (customer-managed keys for
   # the audit log's Firehose stream and log group; cryptography). The AWS-owned key is
-  # var.audit_log_encryption's only accepted value, aws-managed, the recommendation (A)
+  # var.audit_log_encryption's only accepted value, aws-managed (A)
   name        = local.audit_stream_name
   destination = "extended_s3"
 
