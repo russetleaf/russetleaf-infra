@@ -311,13 +311,13 @@ run "pod_identity_trust_session_tags" {
   }
 }
 
-# Step 1.4 decision 7, pending: the default is the recommendation, A
+# Step 1.4 decision 7, decided C: the default stays A until #156 builds C
 run "ebs_csi_policy_v2_by_default" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, pending; recommendation A)."
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7 is decided C, built by #156; the default stays A until then)."
   }
 }
 
