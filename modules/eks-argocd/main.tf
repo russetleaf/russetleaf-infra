@@ -18,6 +18,9 @@ resource "kubernetes_namespace_v1" "argocd" {
 # during each plan and apply only, and data_wo is write-only ("All arguments including
 # the secret data will be stored in the raw state as plain-text" otherwise: the
 # Kubernetes provider's kubernetes_secret_v1 page).
+# The entry's name, rl/aws/argocd/slack-bot-token (var.slack_token_secret_name), is the
+# step 1.8 spec's (Approach 3). The spec's one pending decision, decision 1 (TLS for
+# Argo CD's server on AWS), does not change it.
 ephemeral "aws_secretsmanager_secret_version" "slack_token" {
   secret_id = var.slack_token_secret_name
 }
@@ -59,6 +62,9 @@ resource "helm_release" "argocd" {
   depends_on = [kubernetes_secret_v1.notifications]
 }
 
+# The root Application as this Helm release is the step 1.8 spec's (Approach 4). The
+# spec's one pending decision, decision 1 (TLS for Argo CD's server on AWS), does not
+# change it.
 # The root Application comes from a local chart rather than kubernetes_manifest, which
 # "requires API access during planning time" and so "cannot be created in the same
 # apply operation" as the cluster (the Kubernetes provider's kubernetes_manifest page),
