@@ -18,9 +18,9 @@
 #   CreateCluster, is the cluster's creator; modules/eks-cluster gives it
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
-# - step 1.5 decision 3 (A, pending; record on an unmerged docs branch):
-#   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
-#   node role.
+# - AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
+#   node role; pending: whether step 1.5 decision 3's answer (A) also covers the
+#   managed node group is an open question to the operator.
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
 # - decision 4 (GuardDuty Runtime Monitoring, B: off) and decision 3 (EKS Protection,
@@ -63,8 +63,9 @@ locals {
   # (step 1.4 decision 5, B)
   eks_cluster_creator_arns = [local.demo_apply_role_arn]
 
-  # Step 1.5 decision 3 (A, pending; record on an unmerged docs branch), applied to the
-  # managed node group's role as well
+  # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
+  # pending: whether step 1.5 decision 3's answer (A) also covers the managed node
+  # group is an open question to the operator
   eks_node_role_ssm_managed_instance_core = false
 }
 

@@ -6,8 +6,9 @@
 #
 # Decisions the module's defaults carry: step 1.5 decision 2 (A, decided), the
 # interruption rules for Karpenter's documented events with no rebalance rule, and
-# decision 3 (A, pending; record on an unmerged docs branch), AmazonSSMManagedInstanceCore
-# off the node role, and step 1.4 decision 6 (A, decided 2026-12-29),
+# step 1.5 decision 3, answered A 2026-12-29 (record pending the operator's PR, docs
+# branch agent/p3-1.5-d3-ssm-decided), AmazonSSMManagedInstanceCore off the node role,
+# and step 1.4 decision 6 (A, decided 2026-12-29),
 # pod_identity_trust_session_tags on. Pending the operator, a module input defaulting
 # to the recommendation: step 1.5 decision 4 (controller_instance_profile_write, off,
 # A). Step 1.5 decision 1
