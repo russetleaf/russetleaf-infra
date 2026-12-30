@@ -159,7 +159,7 @@ run "node_role" {
 
   assert {
     condition     = toset(keys(aws_iam_role_policy_attachment.node)) == toset(["worker", "ecr_pull"])
-    error_message = "The node role has the worker and ECR pull policies by default: no CNI policy, and no SSM (step 1.5 decision 3, answered 2026-12-29, recording pending)."
+    error_message = "The node role has the worker and ECR pull policies by default: no CNI policy, and no SSM (step 1.5 decision 3, pending; record on an unmerged docs branch)."
   }
 
   assert {
