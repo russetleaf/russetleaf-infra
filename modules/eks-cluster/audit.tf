@@ -95,6 +95,12 @@ resource "aws_iam_role" "firehose" {
   tags               = var.tags
 }
 
+# PENDING the operator: which S3 actions this policy, and the Log Archive bucket's
+# policy in envs/security (k8s-audit.tf), grant for Firehose's cross-account delivery
+# is the pending decision "the Firehose role's S3 actions" of the Phase 3 step 1.4 spec
+# (russetleaf-docs #807; a credential's permissions, and a departure from AWS's list of
+# actions the delivery requires). The actions below stay as built until it is
+# answered, and change with the answer in both places.
 data "aws_iam_policy_document" "firehose" {
   statement {
     sid       = "BucketLocation"
