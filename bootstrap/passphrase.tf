@@ -77,7 +77,7 @@ resource "aws_kms_key" "passphrase" {
   deletion_window_in_days = 30
   policy                  = data.aws_iam_policy_document.passphrase_key.json
 
-  depends_on = [module.roles_shared]
+  depends_on = [module.roles_shared, module.roles_aws]
 
   lifecycle {
     prevent_destroy = true
@@ -153,7 +153,7 @@ resource "aws_secretsmanager_secret_policy" "passphrase" {
   policy              = data.aws_iam_policy_document.passphrase_secret.json
   block_public_policy = true
 
-  depends_on = [module.roles_shared]
+  depends_on = [module.roles_shared, module.roles_aws]
 }
 
 # --- The previous passphrase, only during a rotation ---
@@ -182,5 +182,5 @@ resource "aws_secretsmanager_secret_policy" "passphrase_previous" {
   policy              = data.aws_iam_policy_document.passphrase_secret.json
   block_public_policy = true
 
-  depends_on = [module.roles_shared]
+  depends_on = [module.roles_shared, module.roles_aws]
 }
