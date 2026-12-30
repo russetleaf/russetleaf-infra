@@ -106,8 +106,12 @@ resource "github_repository_ruleset" "main" {
 # restrictive version of a rule across rulesets, so `merge-gate` adds to `main`'s
 # required checks.
 #
-# In all five working repositories, russetleaf-llm-summarizer included, which has no
-# ruleset `main` yet (not managed here before this change). New resources without
+# In the four repositories with a ruleset `main`. russetleaf-llm-summarizer stays in the
+# list but behind var.merge_gate_include_summarizer, false by default, so nothing changes
+# there until the operator answers: PENDING agent-merge-gate brief: whether the
+# summarizer gets the full main ruleset (signatures, no deletion or force push, PR
+# required) as well as merge-gate. Its `main` has no other ruleset, so the gate alone
+# would be a control and a scope change made without that answer. New resources without
 # `import` blocks. The check's workflow must be on each repository's `main` before this
 # is applied, or every merge there waits on a check that never reports.
 #
@@ -118,7 +122,12 @@ resource "github_repository_ruleset" "main" {
 # (var.merge_gate_approver_id).
 
 locals {
-  merge_gate_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-llm-summarizer"]))
+  # PENDING agent-merge-gate brief: whether the summarizer gets the full main ruleset
+  # (signatures, no deletion or force push, PR required) as well as merge-gate
+  merge_gate_repos = toset(concat(
+    keys(local.ruleset_ids),
+    var.merge_gate_include_summarizer ? ["russetleaf-llm-summarizer"] : []
+  ))
 }
 
 resource "github_repository_ruleset" "merge_gate" {
@@ -157,14 +166,21 @@ resource "github_repository_ruleset" "merge_gate" {
     }
   }
 
-  # The agents' App holds no bypass here (option D)
+  # Exactly one bypass actor, the approver (User, by ID, mode `pull_request`), and no
+  # Integration, so the agents' App holds no bypass here (option D)
   lifecycle {
     postcondition {
-      condition = !contains(
-        [for actor in self.bypass_actors : actor.actor_id if actor.actor_type == "Integration"],
-        var.merge_gate_agent_app_id
+      condition = (
+        length(self.bypass_actors) == 1 &&
+        alltrue([for actor in self.bypass_actors :
+          actor.actor_type == "User" &&
+          actor.actor_id == var.merge_gate_approver_id &&
+          actor.bypass_mode == "pull_request"
+        ]) &&
+        length([for actor in self.bypass_actors : actor if actor.actor_type == "Integration"]) == 0 &&
+        !contains([for actor in self.bypass_actors : actor.actor_id], var.merge_gate_agent_app_id)
       )
-      error_message = "The agents' App must hold no bypass on the ruleset merge-gate (brief 259, option D)."
+      error_message = "The ruleset merge-gate keeps exactly one bypass actor, the approver (User, var.merge_gate_approver_id, mode pull_request), and no Integration, so the agents' App holds no bypass (brief 259, option D)."
     }
   }
 }

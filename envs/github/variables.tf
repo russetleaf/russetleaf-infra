@@ -46,6 +46,13 @@ variable "merge_gate_agent_app_id" {
   }
 }
 
+variable "merge_gate_include_summarizer" {
+  description = "PENDING agent-merge-gate brief: whether the summarizer gets the full main ruleset (signatures, no deletion or force push, PR required) as well as merge-gate. While false (the default), russetleaf-llm-summarizer gets no `merge-gate` ruleset and nothing changes there; set to true only once the operator has answered that brief."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "merge_gate_approver_id" {
   description = "PENDING brief 259 sub-decisions (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change, and the bypass actor of the ruleset `merge-gate` (the bypass design is pending). Not a secret. No default."
   type        = number
