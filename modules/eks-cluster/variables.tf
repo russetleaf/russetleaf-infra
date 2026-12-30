@@ -91,13 +91,13 @@ variable "cluster_creator_arns" {
 }
 
 variable "audit_log_encryption" {
-  description = "PENDING the operator, decision 8 of the step 1.4 spec (cryptography); the default is the recommendation, A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused until the operator chooses it."
+  description = "Decision 8 of the step 1.4 spec (cryptography), decided 2026-12-29: A, the default. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused, since the operator chose A."
   type        = string
   default     = "aws-managed"
 
   validation {
     condition     = var.audit_log_encryption == "aws-managed"
-    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is built only once the operator chooses it."
+    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is not built, since the operator chose A."
   }
 }
 
@@ -124,7 +124,7 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role), answered 2026-12-29, recording pending; the root module sets it."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default; pending: whether step 1.5 decision 3's answer (A) also covers the managed node group is an open question to the operator; the root module sets it."
   type        = bool
 }
 

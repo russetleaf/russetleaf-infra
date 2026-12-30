@@ -4,41 +4,40 @@
 # managed node group rl-use1-sys of two Bottlerocket t3.medium nodes, the add-ons with
 # Pod Identity, and Cilium in chaining mode with the VPC CNI.
 #
-# Answered decisions this root follows:
+# Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2 (C, answered 2026-12-29, recording pending): a dedicated node
-#   pool for WordPress (host pinning, NIST
-#   SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only WordPress
-#   tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing is built for
-#   it here, and there are no isolated (Nitro Sandbox) pods;
+# - step 1.4 decision 2, answered C 2026-12-29, record pending (docs branch
+#   agent/p3-1.4-d2-record): a dedicated node pool for WordPress (host pinning,
+#   NIST SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only
+#   WordPress tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing
+#   is built for it here, and there are no isolated (Nitro Sandbox) pods;
 # - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
 #   the spike at the start of step 1.4 (AL2023 the fallback);
 # - step 1.4 decision 5 (B, decided 2026-12-29): the CI apply role, which calls
 #   CreateCluster, is the cluster's creator; modules/eks-cluster gives it
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
-# - step 1.5 decision 3 (A, answered 2026-12-29, recording pending):
-#   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
-#   node role.
+# - AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
+#   node role; pending: whether step 1.5 decision 3's answer (A) also covers the
+#   managed node group is an open question to the operator.
 #
-# Step 1.4 decisions decided 2026-12-29:
-# - decisions 3 (GuardDuty EKS Protection, A) and 4 (GuardDuty Runtime Monitoring, B:
-#   left off, Falco the runtime control) are organization settings in envs/security
+# Decided on 2026-12-29 (step 1.4 spec, Decisions):
+# - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
+#   Protection, A) are organization settings in envs/security
 #   (GuardDutyProtectionPlans), nothing in this root;
-# - decision 5 (B): the CI apply role's grant on the Secrets key, through EKS only,
-#   built into modules/eks-cluster with no input;
-# - decision 6 (A): session-tag conditions in the Pod Identity roles' trust, built into
-#   modules/eks-cluster and modules/eks-karpenter with no input;
-# - decision 7 (C): the EBS CSI driver's role gets
-#   AmazonEBSCSIDriverEKSClusterScopedPolicy, built into modules/eks-cluster with no
-#   input;
-# - decision 8 (A): the audit log's Firehose stream and log group keep AWS-managed
-#   encryption, modules/eks-cluster's audit_log_encryption, aws-managed (its input is
-#   removed on the branch agent/p3-1.4-d8-audit-encryption-fix).
+# - decision 6 (session-tag conditions in the Pod Identity roles' trust, A): built
+#   into modules/eks-cluster and modules/eks-karpenter with no input;
+# - decision 7 (the EBS CSI driver's managed policy, C): modules/eks-cluster attaches
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy only, with no input, and needs the add-on
+#   at v1.58.0 or later (var.eks_addon_versions.ebs_csi_driver);
+# - decision 8 (keys for the audit log's Firehose stream and log group, A):
+#   built into modules/eks-cluster with no input to choose a customer-managed key;
+#   the stream and the log group keep AWS-managed encryption (the input is removed on
+#   the branch agent/p3-1.4-d8-audit-encryption-fix).
 #
-# Pending the operator (step 1.4 spec, Decisions); each default is the spec's
-# recommendation, labelled pending where it is set:
+# Pending the operator (step 1.4 spec, Decisions), each default the spec's
+# recommendation, labeled pending where it is set:
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
@@ -66,8 +65,9 @@ locals {
   # (step 1.4 decision 5, B)
   eks_cluster_creator_arns = [local.demo_apply_role_arn]
 
-  # Step 1.5 decision 3 (A, answered 2026-12-29, recording pending), applied to the
-  # managed node group's role as well
+  # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
+  # pending: whether step 1.5 decision 3's answer (A) also covers the managed node
+  # group is an open question to the operator
   eks_node_role_ssm_managed_instance_core = false
 }
 
