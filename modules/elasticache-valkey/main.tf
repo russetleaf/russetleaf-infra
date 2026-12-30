@@ -20,7 +20,7 @@ ephemeral "random_password" "token" {
 resource "aws_secretsmanager_secret" "token" {
   # The demo stack's secrets key, alias/rl-aws-secrets (step 1.6 decision 7: B):
   # its policy lets only External Secrets' role decrypt, through Secrets Manager
-  # checkov:skip=CKV2_AWS_57:The token is new with every demo stack (Phase 3 plan step 1.6), which replaces a rotation function
+  # checkov:skip=CKV2_AWS_57:Requirement: Phase 3 plan step 1.6 and ADR 3007 set an AUTH token generated fresh on every demo-up in place of a rotation job. Scope: the token of this replication group only, read only by the External Secrets role through alias/rl-aws-secrets (step 1.6 decision 7: B). Controls: an ephemeral 64-character value never in state, written write-only, destroyed with the demo stack at every demo-down
   name        = local.token_secret_name
   description = "The AUTH token of the Valkey replication group ${var.name}, new with every demo"
   kms_key_id  = var.secrets_kms_key_arn
@@ -61,7 +61,7 @@ resource "aws_vpc_security_group_ingress_rule" "from_clients" {
 }
 
 resource "aws_elasticache_replication_group" "this" {
-  # checkov:skip=CKV_AWS_31:TLS is required in transit and the AUTH token is set through the write-only auth_token_wo, which the check does not read
+  # checkov:skip=CKV_AWS_31:Not a deviation: the check reads only auth_token, not the write-only auth_token_wo this group uses. Requirement: Phase 3 plan step 1.6 sets TLS in transit and an AUTH token; both are set (transit_encryption_mode required, auth_token_wo from an ephemeral value), with Valkey reached only from the EKS pods security groups
   replication_group_id = var.name
   description          = "aws.russetleaf.dev object cache"
   engine               = "valkey"
