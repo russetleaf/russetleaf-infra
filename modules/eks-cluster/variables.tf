@@ -91,7 +91,7 @@ variable "cluster_creator_arns" {
 }
 
 variable "cluster_creator_grant" {
-  description = "Decision 5 of the step 1.4 spec, decided 2026-12-29: B, the default; A is the fallback if the first apply shows the grant does not come through EKS. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
+  description = "Decision 5 of the step 1.4 spec, decided 2026-12-29: B, the default; A is the fallback if the first apply shows the grant does not come through EKS. The spec's module builds only this form, as russetleaf-infra #123 does; this input stays until this branch is rebased on #123's form. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
   type        = string
   default     = "via-eks"
 
