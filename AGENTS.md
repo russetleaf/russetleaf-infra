@@ -2,18 +2,23 @@
 
 This repo holds the project's OpenTofu code: one root module per environment, with shared modules. These instructions apply to anyone working here, people and coding agents alike; `CLAUDE.md` imports this file so Claude Code reads it at the start of every session.
 
-**The shared rules come first:** every rule for the project as a whole (working in the repos, the operator's decisions, hand-offs, security, the bash script standard, the documentation style guide, the license) lives once, in the [`AGENTS.md` of russetleaf-docs](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), and the agent setup is described in its [agents README](https://github.com/russetleaf/russetleaf-docs/blob/main/docs/agents/README.md); read both before working here. This file holds only the rules specific to this repo.
+**The shared rules come first:** every rule for the project as a whole (working in the repos, the operator's decisions, hand-offs, security, the bash script standard, the documentation style guide, the license) lives once, in the [`AGENTS.md` of russetleaf-docs](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), and the agent setup is described in its `docs/agents/README.md`; read both before working here. This file holds only the rules specific to this repo.
+
+## Working in the repo
+
+- **Document at once, never later.** When a decision, procedure or fact that the documentation needs comes up, update the documents in the same session: this repo's `docs/` for what belongs with this repo's code, and `russetleaf-docs` for the plans, ADRs and setup guides.
+- **A blocked step is stopped and handed to the operator, never rerouted.** The guard hook (under "Copies of shared files") refuses commands that send Git around the security keys (the GitHub CLI's token, an HTTPS address, a changed credential helper) or read credential caches; when it refuses a command, the step stops there and goes to the operator.
 
 ## Layout
 
 - **Root modules:** `bootstrap/` (the state bucket, the state passphrase and the GitHub OIDC roles; [its README](bootstrap/README.md)), `envs/github`, `envs/onprem`, `envs/org` and `envs/security`, each with its own README.
 - **Shared modules** in `modules/`, each with `tofu test` tests in `modules/<name>/tests/` and a README whose inputs and outputs section `terraform-docs` writes (the pre-commit hook fails when it is out of date).
-- **Tools are pinned in `.mise.toml`** (OpenTofu, the AWS CLI, Checkov, `gitleaks`, `terraform-docs`, `talosctl`, `kubectl`); install them with `mise install`, and change a version there only, since CI installs the same versions from it.
+- **Tools are pinned in `.mise.toml`** (OpenTofu, the AWS CLI, Checkov, `gitleaks`, `terraform-docs`, `talosctl`, `kubectl`); install them with `mise install`, and change a version there only, since CI installs the same versions from it (as the file's header states).
 
 ## State and variable values
 
 - **State is in the S3 backend,** encrypted by OpenTofu, as saved plans are ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)). Each root module on the backend needs, once per clone, its `backend.hcl` and an allowed `.envrc`, as the [bootstrap README](bootstrap/README.md#state) sets out; run OpenTofu there as `direnv exec <folder> tofu <command>`.
-- **Never committed:** state, `.terraform/`, `backend.hcl` (the key's ARN holds an account ID), `*.tfvars` (account IDs and names) and saved plans (`*.tfplan`); `.gitignore` refuses them. Each root module keeps a `*.tfvars.example` with placeholders instead, updated in the same change as a new variable.
+- **Never committed:** state, `.terraform/`, `backend.hcl` (the key's ARN holds an account ID), `*.tfvars` (account IDs and names) and saved plans (`*.tfplan`); `.gitignore` refuses them. Each root module keeps a `*.tfvars.example` with placeholders instead, as its README describes.
 
 ## Plans and applies
 
@@ -25,12 +30,12 @@ This repo holds the project's OpenTofu code: one root module per environment, wi
 ## Checkov
 
 - **What is scanned:** `.checkov.yaml` sets the frameworks (`terraform`, `github_actions`) and the repo's own policies in `.checkov/`.
-- **A skip names its check ID and gives its reason,** inline on the resource, `# checkov:skip=<check ID>:<reason>`, or in `.checkov.yaml`, never without a reason ([Phase 1 design](https://docs.russetleaf.dev/phase-1-russetleaf-dev/design/)). The reason meets the shared rule for accepted deviations: the requirement that makes the setting necessary, and the controls that limit it.
+- **A skip names its check ID and gives its reason,** inline on the resource, `# checkov:skip=<check ID>:<reason>`, or in `.checkov.yaml`, never without a reason ([Phase 1 design](https://docs.russetleaf.dev/phase-1-russetleaf-dev/design/)). The reason meets the shared rule "Accepted deviations are recorded as controlled" in russetleaf-docs' `AGENTS.md`: the requirement that makes the setting necessary, and the controls that limit it.
 
 ## Copies of shared files
 
 - **Identical copies of russetleaf-docs:** `scripts/lib/common.sh`, `scripts/lib/bats-helpers.bash`, `tools/check_bash_style.py`, `tools/claude_bash_hook.py`, `tools/check_doc_style.py`, `tools/check_doc_links.py`, `.vale.ini`, `.markdownlint-cli2.yaml` and the Vale vocabulary are changed only in russetleaf-docs, then copied here; CI fails when a copy differs.
-- **The Claude Code guard hook,** `tools/claude_guard_hook.py`, is a required copy of the one in russetleaf-docs, wired as a `PreToolUse` hook on Bash in `.claude/settings.json`. A step it blocks is stopped and handed to the operator, never rerouted. CI fails if the hook is missing, differs or is not wired ([risk register](https://docs.russetleaf.dev/security/risk-register/), R18).
+- **The Claude Code guard hook,** `tools/claude_guard_hook.py`, is a required copy of the one in russetleaf-docs, wired as a `PreToolUse` hook on Bash in `.claude/settings.json`: it refuses commands that send Git around the security keys (the GitHub CLI's token, an HTTPS address, a changed credential helper) or read credential caches. CI fails if the hook is missing, differs or is not wired ([risk register](https://docs.russetleaf.dev/security/risk-register/), R18).
 
 ## References in this repo's documents
 
