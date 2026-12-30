@@ -19,7 +19,7 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
-  # checkov:skip=CKV_AWS_144:PENDING the operator: not justified by the records; the bucket is in neither Phase 1 step 2.5's scope nor the disaster recovery plan, the same question as the step 2.5 spec's pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list. As built: no copy; used only for the demo VPC's flow and Resolver query logs; limited by Log Archive's separation from russetleaf-aws, versioning, Object Lock in governance mode and prevent_destroy (whether the ProtectLogArchiveBuckets SCP covers it is also pending, the Phase 3 step 1.3 spec's decision 3 of 9)
+  # checkov:skip=CKV_AWS_144:PENDING the operator: not justified by the records; the bucket is in neither Phase 1 step 2.5's scope nor the disaster recovery plan, and the step 2.5 spec's pending decision 7 names five other buckets, not this one (PENDING P3 1.3 decision 10, the network logs' bucket's copy outside its Region (recommended: B, a copy in the Backup account in us-west-2, or the same answer as step 2.5's decision 7)). As built: no copy; used only for the demo VPC's flow and Resolver query logs; limited by Log Archive's separation from russetleaf-aws, versioning, Object Lock in governance mode and prevent_destroy (whether the ProtectLogArchiveBuckets SCP covers it is also pending, the Phase 3 step 1.3 spec's decision 3 of 10)
   # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without event notifications or states the requirement, scope and controls (PENDING P3 1.3 decision 8 (recommended: A, no event notifications, a controlled deviation)). As built: none; used only for the demo VPC's flow and Resolver query logs; limited by the bucket policy admitting the delivery service for russetleaf-aws only, Block Public Access, Object Lock and server access logging
   # checkov:skip=CKV_AWS_145:PENDING the operator: no decision records SSE-S3 for this bucket (the Phase 1 step 4.6 spec's decision 4 covers only the Kubernetes audit bucket; PENDING P3 1.3 decision 9). As built: SSE-S3 (AES-256), so the log delivery service writes with no KMS permission; used only for the demo VPC's flow and Resolver query logs; limited by the bucket policy admitting the delivery service for russetleaf-aws only, Block Public Access and Object Lock
   bucket              = var.bucket_name
@@ -203,7 +203,7 @@ data "aws_iam_policy_document" "this" {
   # Resolver checks when the query logging configuration is created. It lists object
   # names only, and only where an IAM policy in russetleaf-aws also allows it.
   # PENDING the operator: whether to keep it (a cross-account grant), or to try the
-  # first apply without it, is the Phase 3 step 1.3 spec's pending decision 2 of 9
+  # first apply without it, is the Phase 3 step 1.3 spec's pending decision 2 of 10
   statement {
     sid       = "QueryLogsCallerListBucket"
     actions   = ["s3:ListBucket"]

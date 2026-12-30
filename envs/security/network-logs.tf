@@ -3,7 +3,7 @@
 # Log Archive, rl-org-network-logs-<suffix>, with each kind of log under its own
 # prefix, matching modules/vpc-network's single log_archive_bucket_arn. PENDING the
 # operator: one bucket or one per kind of log is the step 1.3 spec's pending
-# decision 7 of 9 (the network logs' bucket layout), built as its option A. The log
+# decision 7 of 10 (the network logs' bucket layout), built as its option A. The log
 # configurations themselves are in envs/aws, created and destroyed with the demo
 # stack; the bucket stays.
 #
@@ -12,7 +12,7 @@
 # added to them (step 1.3 spec). Whether the ProtectLogArchiveBuckets SCP (envs/org)
 # covers rl-org-network-logs-* as it covers the other Log Archive buckets is PENDING
 # the operator, since it changes a control: the step 1.3 spec's pending decision 3
-# of 9.
+# of 10.
 
 module "network_logs" {
   source    = "./modules/network-logs"
