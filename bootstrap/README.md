@@ -30,10 +30,10 @@ aws kms describe-key --profile rl-shared-admin \
   --key-id alias/rl-org-opentofu-state --query KeyMetadata.Arn \
   --output text | sed 's/.*/kms_key_id = "&"/' > backend.hcl
 direnv allow .
-tofu init
+direnv exec . tofu init
 ```
 
-Expected: direnv prints `export +TF_CLI_ARGS_init +TF_VAR_state_passphrase`, and `tofu init` ends `OpenTofu has been successfully initialized!`. CI reaches the bucket with its own OIDC roles instead (step 2.4).
+`direnv exec .` loads the folder's `.envrc` for that one command ("Executes a command after loading the first .envrc or .env found in DIR", [direnv(1)](https://direnv.net/man/direnv.1.html)), since direnv itself loads it only when the prompt returns, after every pasted line has run. Expected: `tofu init` ends `OpenTofu has been successfully initialized!`; when the prompt returns, direnv prints `export +TF_CLI_ARGS_init +TF_VAR_state_passphrase`, so later commands in this terminal have both. CI reaches the bucket with its own OIDC roles instead (step 2.4).
 
 ## Running it
 

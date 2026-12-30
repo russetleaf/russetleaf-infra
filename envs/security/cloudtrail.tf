@@ -425,7 +425,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
 }
 
 # The logging service principal writes, for the trail, Config, Kubernetes audit and
-# network-logs buckets only; TLS only
+# network-logs buckets only; TLS only. Pending the operator: adding the Kubernetes
+# audit and network-logs buckets widens this policy, a control, and is the step 1.3
+# spec's pending decision on the access-log bucket's policy (built as its option A)
 data "aws_iam_policy_document" "access_logs" {
   provider = aws.logs
 
