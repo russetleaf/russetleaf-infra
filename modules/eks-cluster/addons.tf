@@ -30,7 +30,8 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # Pending the operator: decision 7 of the step 1.4 spec (see the header)
+      # Decision 7 of the step 1.4 spec, decided 2026-12-29: C (see the header); the
+      # input stays at A until #156 builds C
       policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
     }
   }

@@ -120,7 +120,7 @@ resource "aws_iam_role_policy" "firehose" {
 }
 
 resource "aws_kinesis_firehose_delivery_stream" "audit" {
-  # checkov:skip=CKV_AWS_241:Decision 8 of the step 1.4 spec (cryptography), decided 2026-12-29: A, var.audit_log_encryption's default, encrypts the stream at rest with an AWS-owned key, which holds records at most minutes before the Log Archive bucket's encryption and Object Lock take over
+  # checkov:skip=CKV_AWS_241:Accepted deviation, step 1.4 spec decision 8 (decided 2026-12-29: A). Requirement: the stream holds records at most minutes (5 MiB or 300 s buffer) before delivery, and the record is the year-long copy in Log Archive under that bucket's SSE-S3 encryption (AES256) and Object Lock; used only for this transit copy. Limits: Firehose encrypts interim storage at rest with an AWS-owned KMS key and delivers over TLS, its role may write only under its own prefix of the Log Archive bucket, and the stream is destroyed with the stack
   # Decision 8 of the step 1.4 spec (customer-managed keys for the audit log's Firehose
   # stream and log group; cryptography), decided 2026-12-29: A. The AWS-owned key is
   # var.audit_log_encryption's only accepted value, aws-managed
