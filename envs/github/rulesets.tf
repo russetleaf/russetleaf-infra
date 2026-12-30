@@ -140,20 +140,24 @@ resource "github_repository_ruleset" "merge_gate" {
   target      = "branch"
   enforcement = "active"
 
-  # PENDING merge-gate decision 8 (agent-merge-gate spec): written as option B, the
-  # operator as `OrganizationAdmin` (as `main-updates` names the operator, agent push
-  # credential decision 7) in mode `pull_request`: the operator must open a pull request
-  # and chooses the bypass at its merge, which GitHub records in the audit log. The
-  # spec recommends option A, under which this ruleset keeps no bypass actor and the
-  # check itself passes the operator's own pull requests; this block is removed then.
-  # The provider's docs (integrations/github 6.13.0, repository_ruleset) list
+  # PENDING merge-gate decision 8 (agent-merge-gate spec): written as the spec's
+  # recommended option A, under which this ruleset keeps no bypass actor and the check
+  # itself passes the operator's own pull requests (authored by the operator's ID, from
+  # a branch outside `agent/`). Option B is kept behind var.merge_gate_operator_bypass,
+  # false by default: the operator as `OrganizationAdmin` (as `main-updates` names the
+  # operator, agent push credential decision 7) in mode `pull_request`, so the operator
+  # opens a pull request and chooses the bypass at its merge, which GitHub records in
+  # the audit log. The provider's docs (integrations/github 6.13.0, repository_ruleset) list
   # `actor_type` as "Can be one of: `RepositoryRole`, `Team`, `Integration`,
   # `OrganizationAdmin`, `DeployKey`, `EnterpriseOwner`, `User`.", with "If `actor_type`
   # is `User`, `actor_id` is the numeric GitHub user ID.", so `User` (an earlier draft)
   # is valid too; `OrganizationAdmin` takes no `actor_id`
-  bypass_actors {
-    actor_type  = "OrganizationAdmin"
-    bypass_mode = "pull_request"
+  dynamic "bypass_actors" {
+    for_each = var.merge_gate_operator_bypass ? ["OrganizationAdmin"] : []
+    content {
+      actor_type  = bypass_actors.value
+      bypass_mode = "pull_request"
+    }
   }
 
   conditions {
@@ -175,13 +179,13 @@ resource "github_repository_ruleset" "merge_gate" {
     }
   }
 
-  # Exactly one bypass actor, the operator (OrganizationAdmin, mode `pull_request`;
-  # PENDING merge-gate decision 8), and no Integration, so the agents' App holds no
-  # bypass here (option D)
+  # No bypass actor (decision 8, option A), or, only with var.merge_gate_operator_bypass
+  # (option B), exactly one, the operator (OrganizationAdmin, mode `pull_request`); in
+  # both, no Integration, so the agents' App holds no bypass here (option D)
   lifecycle {
     postcondition {
       condition = (
-        length(self.bypass_actors) == 1 &&
+        length(self.bypass_actors) == (var.merge_gate_operator_bypass ? 1 : 0) &&
         alltrue([for actor in self.bypass_actors :
           actor.actor_type == "OrganizationAdmin" &&
           actor.bypass_mode == "pull_request"
@@ -189,7 +193,7 @@ resource "github_repository_ruleset" "merge_gate" {
         length([for actor in self.bypass_actors : actor if actor.actor_type == "Integration"]) == 0 &&
         !contains([for actor in self.bypass_actors : actor.actor_id], var.merge_gate_agent_app_id)
       )
-      error_message = "The ruleset merge-gate keeps exactly one bypass actor, the operator (OrganizationAdmin, mode pull_request; pending merge-gate decision 8), and no Integration, so the agents' App holds no bypass (brief 259, option D)."
+      error_message = "The ruleset merge-gate keeps no bypass actor (merge-gate decision 8, option A, pending), or, with var.merge_gate_operator_bypass (option B), exactly one, the operator (OrganizationAdmin, mode pull_request); and no Integration, so the agents' App holds no bypass (brief 259, option D)."
     }
   }
 }

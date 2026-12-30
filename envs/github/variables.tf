@@ -60,8 +60,15 @@ variable "merge_gate_agent_app_merges" {
   nullable    = false
 }
 
+variable "merge_gate_operator_bypass" {
+  description = "PENDING merge-gate decision 8 (agent-merge-gate spec): when true (option B), the operator (`OrganizationAdmin`, mode `pull_request`) is the one bypass actor of the ruleset `merge-gate`. False (the default) is the spec's recommended option A: the ruleset keeps no bypass actor, and the check itself passes the operator's own pull requests."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "merge_gate_approver_id" {
-  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. The ruleset `merge-gate` names the operator as `OrganizationAdmin`, not by this ID (PENDING merge-gate decision 8). Not a secret. No default."
+  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
   type        = number
   nullable    = false
 
