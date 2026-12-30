@@ -78,6 +78,95 @@ resource "github_repository_ruleset" "main" {
       }
     }
   }
+
+  # The merge gate (brief 259, option D): this ruleset keeps no bypass, and the agents'
+  # App never gains one
+  lifecycle {
+    postcondition {
+      condition     = length(self.bypass_actors) == 0
+      error_message = "The ruleset main keeps no bypass actors (ADR 1063; brief 259, option D)."
+    }
+  }
+}
+
+# The merge gate (russetleaf-docs brief 259, option D, chosen by the operator on
+# 2026-12-30): agents open and merge pull requests as a GitHub App, never through the
+# operator's sign-in, and the required check `merge-gate`, run on every pull request
+# and on edits to its body, fails while the pull request's Change section is filled
+# (a production change, ADR 1063) and no approving review by the operator covers the
+# last push. The App holds no bypass, so GitHub refuses an agent's merge of a
+# production change however it is attempted.
+#
+# The check is required here, in a ruleset of its own, and not in the ruleset `main`:
+# the operator cannot approve their own pull request ("Pull request authors cannot
+# approve their own pull requests"), so the operator's own production changes merge
+# through a bypass, and a bypass covers the whole ruleset it is granted in. Kept apart,
+# it covers only `merge-gate`; `main`'s checks, signatures, squash merges and its
+# protection from deletion and force pushes keep no bypass. GitHub applies the most
+# restrictive version of a rule across rulesets, so `merge-gate` adds to `main`'s
+# required checks.
+#
+# In all five working repositories, russetleaf-llm-summarizer included, which has no
+# ruleset `main` yet (not managed here before this change). New resources without
+# `import` blocks. The check's workflow must be on each repository's `main` before this
+# is applied, or every merge there waits on a check that never reports.
+#
+# PENDING brief 259 sub-decisions (agent-merge-gate spec): the App's identity and its
+# ID (var.merge_gate_agent_app_id), the bypass design (here: the approver alone, by
+# user ID, mode `pull_request`; decision 7 of the agent push credential spec named the
+# operator by `OrganizationAdmin` instead), and the approver's ID
+# (var.merge_gate_approver_id).
+
+locals {
+  merge_gate_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-llm-summarizer"]))
+}
+
+resource "github_repository_ruleset" "merge_gate" {
+  for_each = local.merge_gate_repos
+
+  repository  = each.key
+  name        = "merge-gate"
+  target      = "branch"
+  enforcement = "active"
+
+  # PENDING brief 259 sub-decisions (agent-merge-gate spec): the bypass design and the
+  # approver ID. `pull_request`: the approver must open a pull request and chooses the
+  # bypass at its merge, which GitHub records in the audit log
+  bypass_actors {
+    actor_id    = var.merge_gate_approver_id
+    actor_type  = "User"
+    bypass_mode = "pull_request"
+  }
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    required_status_checks {
+      strict_required_status_checks_policy = lookup(local.ruleset_strict, each.key, false)
+      do_not_enforce_on_create             = false
+
+      required_check {
+        context        = "merge-gate"
+        integration_id = local.actions_app_id
+      }
+    }
+  }
+
+  # The agents' App holds no bypass here (option D)
+  lifecycle {
+    postcondition {
+      condition = !contains(
+        [for actor in self.bypass_actors : actor.actor_id if actor.actor_type == "Integration"],
+        var.merge_gate_agent_app_id
+      )
+      error_message = "The agents' App must hold no bypass on the ruleset merge-gate (brief 259, option D)."
+    }
+  }
 }
 
 # The agent push credential (russetleaf-docs, the agent push credential spec, decisions 1

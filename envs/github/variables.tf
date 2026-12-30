@@ -28,3 +28,31 @@ variable "agent_push_app_id" {
     error_message = "agent_push_app_id must be the App's numeric App ID."
   }
 }
+
+# The merge gate (brief 259, option D, chosen by the operator on 2026-12-30): agents act
+# as a GitHub App, and a required check `merge-gate` refuses a production change's merge
+# without the operator's approval. PENDING brief 259 sub-decisions (agent-merge-gate
+# spec): both IDs below, which have no default, so no plan of envs/github runs until the
+# operator has answered them and CI sets them.
+
+variable "merge_gate_agent_app_id" {
+  description = "PENDING brief 259 sub-decisions (agent-merge-gate spec): the App ID of the GitHub App the agents open and merge pull requests as (the App's identity is pending: russetleaf-agent-push, or a second App). Not a secret. The App holds no bypass on the `main` or `merge-gate` rulesets, which their postconditions check. No default."
+  type        = number
+  nullable    = false
+
+  validation {
+    condition     = var.merge_gate_agent_app_id > 0
+    error_message = "merge_gate_agent_app_id must be the App's numeric App ID."
+  }
+}
+
+variable "merge_gate_approver_id" {
+  description = "PENDING brief 259 sub-decisions (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change, and the bypass actor of the ruleset `merge-gate` (the bypass design is pending). Not a secret. No default."
+  type        = number
+  nullable    = false
+
+  validation {
+    condition     = var.merge_gate_approver_id > 0
+    error_message = "merge_gate_approver_id must be a numeric GitHub user ID."
+  }
+}
