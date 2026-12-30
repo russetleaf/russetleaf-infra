@@ -53,8 +53,15 @@ variable "merge_gate_include_summarizer" {
   nullable    = false
 }
 
+variable "merge_gate_agent_app_merges" {
+  description = "PENDING merge-gate decision 5 (agent-merge-gate spec): when true, the agents' App (var.merge_gate_agent_app_id) is an `exempt` bypass actor of the ruleset `main-updates` in the four repositories with a ruleset `main`, so it can merge non-production pull requests; the ruleset `main` and the check `merge-gate` still apply to it. False (the default) until the operator answers."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "merge_gate_approver_id" {
-  description = "PENDING brief 259 sub-decisions (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change, and the bypass actor of the ruleset `merge-gate` (the bypass design is pending). Not a secret. No default."
+  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. The ruleset `merge-gate` names the operator as `OrganizationAdmin`, not by this ID (PENDING merge-gate decision 8). Not a secret. No default."
   type        = number
   nullable    = false
 

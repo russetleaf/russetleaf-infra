@@ -100,8 +100,11 @@ resource "github_repository_ruleset" "main" {
 # The check is required here, in a ruleset of its own, and not in the ruleset `main`:
 # the operator cannot approve their own pull request ("Pull request authors cannot
 # approve their own pull requests"), so the operator's own production changes merge
-# through a bypass, and a bypass covers the whole ruleset it is granted in. Kept apart,
-# it covers only `merge-gate`; `main`'s checks, signatures, squash merges and its
+# through a bypass. GitHub's documentation says only that a bypass list lets actors
+# "bypass the rules in the ruleset" and does not say a bypass can be limited to one
+# rule; that a bypass covers the whole ruleset it is granted in is the agent merge gate
+# spec's inference (decision 1), not a GitHub statement. On that reading, kept apart, a
+# bypass covers only `merge-gate`; `main`'s checks, signatures, squash merges and its
 # protection from deletion and force pushes keep no bypass. GitHub applies the most
 # restrictive version of a rule across rulesets, so `merge-gate` adds to `main`'s
 # required checks.
@@ -116,10 +119,9 @@ resource "github_repository_ruleset" "main" {
 # is applied, or every merge there waits on a check that never reports.
 #
 # PENDING brief 259 sub-decisions (agent-merge-gate spec): the App's identity and its
-# ID (var.merge_gate_agent_app_id), the bypass design (here: the approver alone, by
-# user ID, mode `pull_request`; decision 7 of the agent push credential spec named the
-# operator by `OrganizationAdmin` instead), and the approver's ID
-# (var.merge_gate_approver_id).
+# ID (var.merge_gate_agent_app_id, decision 3), the App's merges past `main-updates`
+# (var.merge_gate_agent_app_merges, decision 5), the approver's ID
+# (var.merge_gate_approver_id, decision 7), and the bypass design (decision 8, below).
 
 locals {
   # PENDING agent-merge-gate brief: whether the summarizer gets the full main ruleset
@@ -138,12 +140,19 @@ resource "github_repository_ruleset" "merge_gate" {
   target      = "branch"
   enforcement = "active"
 
-  # PENDING brief 259 sub-decisions (agent-merge-gate spec): the bypass design and the
-  # approver ID. `pull_request`: the approver must open a pull request and chooses the
-  # bypass at its merge, which GitHub records in the audit log
+  # PENDING merge-gate decision 8 (agent-merge-gate spec): written as option B, the
+  # operator as `OrganizationAdmin` (as `main-updates` names the operator, agent push
+  # credential decision 7) in mode `pull_request`: the operator must open a pull request
+  # and chooses the bypass at its merge, which GitHub records in the audit log. The
+  # spec recommends option A, under which this ruleset keeps no bypass actor and the
+  # check itself passes the operator's own pull requests; this block is removed then.
+  # The provider's docs (integrations/github 6.13.0, repository_ruleset) list
+  # `actor_type` as "Can be one of: `RepositoryRole`, `Team`, `Integration`,
+  # `OrganizationAdmin`, `DeployKey`, `EnterpriseOwner`, `User`.", with "If `actor_type`
+  # is `User`, `actor_id` is the numeric GitHub user ID.", so `User` (an earlier draft)
+  # is valid too; `OrganizationAdmin` takes no `actor_id`
   bypass_actors {
-    actor_id    = var.merge_gate_approver_id
-    actor_type  = "User"
+    actor_type  = "OrganizationAdmin"
     bypass_mode = "pull_request"
   }
 
@@ -166,21 +175,21 @@ resource "github_repository_ruleset" "merge_gate" {
     }
   }
 
-  # Exactly one bypass actor, the approver (User, by ID, mode `pull_request`), and no
-  # Integration, so the agents' App holds no bypass here (option D)
+  # Exactly one bypass actor, the operator (OrganizationAdmin, mode `pull_request`;
+  # PENDING merge-gate decision 8), and no Integration, so the agents' App holds no
+  # bypass here (option D)
   lifecycle {
     postcondition {
       condition = (
         length(self.bypass_actors) == 1 &&
         alltrue([for actor in self.bypass_actors :
-          actor.actor_type == "User" &&
-          actor.actor_id == var.merge_gate_approver_id &&
+          actor.actor_type == "OrganizationAdmin" &&
           actor.bypass_mode == "pull_request"
         ]) &&
         length([for actor in self.bypass_actors : actor if actor.actor_type == "Integration"]) == 0 &&
         !contains([for actor in self.bypass_actors : actor.actor_id], var.merge_gate_agent_app_id)
       )
-      error_message = "The ruleset merge-gate keeps exactly one bypass actor, the approver (User, var.merge_gate_approver_id, mode pull_request), and no Integration, so the agents' App holds no bypass (brief 259, option D)."
+      error_message = "The ruleset merge-gate keeps exactly one bypass actor, the operator (OrganizationAdmin, mode pull_request; pending merge-gate decision 8), and no Integration, so the agents' App holds no bypass (brief 259, option D)."
     }
   }
 }
@@ -292,6 +301,13 @@ resource "github_repository_ruleset" "agent_branch_rules" {
 # and its checks of everyone. The App is on no list here, so it still cannot update
 # `main`. In russetleaf-agent-state, where `main` takes direct pushes, only the
 # operator and the App update it, both `always` (decision 7, answer A).
+#
+# PENDING merge-gate decision 5 (agent-merge-gate spec; its recommended option A): the
+# agents' App `exempt` here, in the four repositories with a ruleset `main` only, so it
+# can merge non-production pull requests, while the ruleset `main` and the required
+# check `merge-gate`, which hold no bypass for it, still refuse its merge of a
+# production change. Off until the operator answers: var.merge_gate_agent_app_merges is
+# false by default.
 resource "github_repository_ruleset" "main_updates" {
   for_each = local.agent_push_repos
 
@@ -309,6 +325,17 @@ resource "github_repository_ruleset" "main_updates" {
     actor_id    = each.key == "russetleaf-agent-state" ? var.agent_push_app_id : local.renovate_app_id
     actor_type  = "Integration"
     bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
+  }
+
+  # PENDING merge-gate decision 5: the agents' App, `exempt`, outside
+  # russetleaf-agent-state, only once var.merge_gate_agent_app_merges is set
+  dynamic "bypass_actors" {
+    for_each = var.merge_gate_agent_app_merges && each.key != "russetleaf-agent-state" ? [var.merge_gate_agent_app_id] : []
+    content {
+      actor_id    = bypass_actors.value
+      actor_type  = "Integration"
+      bypass_mode = "exempt"
+    }
   }
 
   conditions {
