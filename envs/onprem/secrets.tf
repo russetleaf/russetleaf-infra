@@ -14,7 +14,10 @@ locals {
     # Monitoring's Secrets (step 4.4), set by hand, synced into the monitoring namespace
     # by External Secrets (improvement I1-106): Alertmanager's copy of the bot token, the
     # heartbeat's ping URL, and Grafana's admin account as JSON with the fields
-    # admin-user and admin-password
+    # admin-user and admin-password. PENDING the operator: the step 4.4 spec's pending
+    # decision of 2026-12-29 on the store's scope (how far each namespace that uses
+    # the ClusterSecretStore external-secrets-aws may read) gates the gitops change
+    # these entries serve
     "rl/onprem/monitoring/slack-bot-token" = "Slack russetleaf-bot's token for Alertmanager (set by hand)"
     "rl/onprem/monitoring/heartbeat-url"   = "The healthchecks.io check rl-onprem alertmanager's ping URL (set by hand)"
     "rl/onprem/monitoring/grafana-admin"   = "Grafana's admin account until Dex, JSON admin-user and admin-password (set by hand)"
