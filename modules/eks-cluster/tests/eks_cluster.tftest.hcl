@@ -281,8 +281,10 @@ run "refuses_non_role_cluster_creator" {
   expect_failures = [var.cluster_creator_arns]
 }
 
-# Step 1.4 decision 6, pending: the default is the recommendation, A
-run "pod_identity_trust_session_tags_by_default" {
+# Step 1.4 decision 6, decided 2026-12-29: A. Every Pod Identity role's trust requires
+# the session tags of its own cluster, namespace and service account, with no input to
+# turn them off
+run "pod_identity_trust_session_tags" {
   command = plan
 
   assert {
@@ -291,25 +293,21 @@ run "pod_identity_trust_session_tags_by_default" {
       "aws:RequestTag/kubernetes-namespace"       = "kube-system"
       "aws:RequestTag/kubernetes-service-account" = "ebs-csi-controller-sa"
     })
-    error_message = "By default each Pod Identity role is limited to its cluster, namespace and service account (step 1.4 decision 6, pending; recommendation A)."
+    error_message = "The EBS CSI role is limited to rl-use1, kube-system and ebs-csi-controller-sa (step 1.4 decision 6, decided A)."
   }
 
   assert {
-    condition     = local.pod_identity_trust_tags["vpc-cni"]["aws:RequestTag/kubernetes-service-account"] == "aws-node"
-    error_message = "aws-node's role is limited to aws-node."
-  }
-}
-
-run "pod_identity_trust_org_only" {
-  command = plan
-
-  variables {
-    pod_identity_trust_session_tags = false
+    condition = local.pod_identity_trust_tags["vpc-cni"] == tomap({
+      "aws:RequestTag/eks-cluster-name"           = "rl-use1"
+      "aws:RequestTag/kubernetes-namespace"       = "kube-system"
+      "aws:RequestTag/kubernetes-service-account" = "aws-node"
+    })
+    error_message = "The VPC CNI role is limited to rl-use1, kube-system and aws-node (step 1.4 decision 6, decided A)."
   }
 
   assert {
-    condition     = alltrue([for t in local.pod_identity_trust_tags : length(t) == 0])
-    error_message = "Option B trusts by aws:SourceOrgId only."
+    condition     = alltrue([for k, t in local.pod_identity_trust_tags : length(t) == 3 && contains(keys(local.pod_identity_addons), k)]) && length(local.pod_identity_trust_tags) == length(local.pod_identity_addons)
+    error_message = "Every Pod Identity role, and only those, carries the three session-tag conditions."
   }
 }
 
@@ -346,7 +344,7 @@ run "refuses_unknown_ebs_csi_policy" {
   expect_failures = [var.ebs_csi_driver_policy]
 }
 
-# Step 1.4 decision 8, decided A: AWS-managed encryption; B is not built
+# Step 1.4 decision 8, decided 2026-12-29: A, the default; B is not built
 run "audit_log_encryption_aws_managed_by_default" {
   command = plan
 

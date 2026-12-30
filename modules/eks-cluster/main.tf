@@ -10,8 +10,8 @@
 #   the operator's PR): no isolated or dedicated node pool here; any node pool for
 #   WordPress is GitOps-side;
 # - decision 3 (GuardDuty EKS Protection, decided 2026-12-29: A) and decision 4
-#   (Runtime Monitoring, decided B): nothing here, since GuardDuty's plans are set in
-#   envs/security's GuardDuty policy.
+#   (Runtime Monitoring, decided 2026-12-29: B): nothing here, since GuardDuty's plans
+#   are set in envs/security's GuardDuty policy.
 
 data "aws_caller_identity" "current" {}
 
@@ -54,10 +54,10 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 
 resource "aws_cloudwatch_log_group" "cluster" {
   # checkov:skip=CKV_AWS_338:The log group keeps the audit log 1 day only (step 1.4 spec, "Audit logs"); the subscription filter copies every event to the Log Archive account's Object Lock bucket, which keeps it 1 year
-  # checkov:skip=CKV_AWS_158:Decision 8 of the step 1.4 spec (cryptography), decided A, var.audit_log_encryption aws-managed: CloudWatch Logs encrypts the 1-day copy at rest with its own keys, and the year-long copy is in the Log Archive bucket under that bucket's encryption
-  # Decision 8 of the step 1.4 spec (customer-managed keys for the audit log's
-  # Firehose stream and log group; cryptography), decided A: CloudWatch Logs' own
-  # keys are var.audit_log_encryption's only accepted value, aws-managed
+  # checkov:skip=CKV_AWS_158:Decision 8 of the step 1.4 spec (cryptography), decided 2026-12-29: A, var.audit_log_encryption's default, has CloudWatch Logs encrypt the 1-day copy at rest with its own keys, and the year-long copy is in the Log Archive bucket under that bucket's encryption
+  # Decision 8 of the step 1.4 spec (customer-managed keys for the audit log's Firehose
+  # stream and log group; cryptography), decided 2026-12-29: A. CloudWatch Logs' own
+  # keys are var.audit_log_encryption's only accepted value, aws-managed (A)
   name              = local.cluster_log_group
   retention_in_days = 1
   tags              = var.tags
