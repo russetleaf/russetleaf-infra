@@ -9,7 +9,7 @@
 #   secrets key's policy lets that name decrypt (envs/aws-edge,
 #   secrets_key_reader_role_names); the spike and the demo stack never run together.
 #   PENDING the operator: reusing the production name is a grant of the secrets key,
-#   the step 1.6 spec's pending decision 1 of 2 on the RDS IAM spike's access to the
+#   the step 1.6 spec's pending decision 1 of 3 on the RDS IAM spike's access to the
 #   secrets key (recommendation B: a role of its own, rl-aws-db-setup-test, a reader
 #   of the key for the sitting only). The name stays until the operator answers.
 
@@ -22,6 +22,13 @@ locals {
   rds_iam_test_dbuser_arn = "arn:aws:rds-db:us-east-1:${local.account_id}:dbuser:${module.db.proxy_resource_id}/wordpress"
 }
 
+# PENDING the operator: the step 1.6 spec's pending decision 3 of 3 on the RDS IAM
+# spike's access to the secrets key, whether this trust also requires the Pod Identity
+# session tags (eks-cluster-name, kubernetes-namespace, kubernetes-service-account), as
+# step 1.4's decision 6 chose for the cluster's own roles. Built without them until the
+# operator answers. Also pending with it: the condition is aws:SourceAccount, where
+# step 0.2's decision 2 (A, decided) gives the cluster's Pod Identity roles
+# aws:SourceOrgId; the spike's trust is changed once decision 3 is answered.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
