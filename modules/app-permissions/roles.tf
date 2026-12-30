@@ -1,13 +1,13 @@
-# The S3 Pod Identity roles of aws.russetleaf.dev (Phase 3 step 1.7 spec, approach
-# 3): one role per service account, each trusted by pods.eks.amazonaws.com with
-# aws:SourceOrgId against the confused deputy (step 0.2 decision 2, A). Both
+# The Pod Identity roles of aws.russetleaf.dev's workloads (Phase 3 step 1.7 spec,
+# approach 3): one role per service account, each trusted by pods.eks.amazonaws.com
+# with aws:SourceOrgId against the confused deputy (step 0.2 decision 2, A). The
 # workloads' AWS tools support Pod Identity: AWS's "Use pod identity with the AWS
 # SDK" page gives the minimums "PHP – 3.289.0" (WordPress) and "AWS CLI – 2.15.0"
-# (the seed Job), read on 2026-12-29.
+# (the seed Job and the db-setup Job), read on 2026-12-29.
 #
 # Not here: SES for WordPress (decision 1), the ExternalDNS role (decision 3), the
 # seed Job's read of russetleaf.dev's backup bucket and key (blocked by Phase 1
-# step 4.5), and the External Secrets, Load Balancer Controller and db-setup roles.
+# step 4.5), and the External Secrets and Load Balancer Controller roles.
 
 data "aws_region" "current" {}
 
@@ -30,14 +30,35 @@ locals {
       description = "The seed Job: copies russetleaf.dev's media and database into aws.russetleaf.dev (Phase 3 step 1.7)"
       account     = var.service_accounts.seed_job
     }
+    # Improvement I1-205. Pending the operator: which service account this role
+    # trusts. The step 1.7 spec names the role but not its service account, and
+    # which workload may assume a role is a credential's permission; as built,
+    # wordpress/db-setup, the name the step 3.1 overlay's build gave its PreSync Job
+    # (russetleaf-gitops, branch agent/p3-3.1-wordpress-aws), an input
+    db_setup = {
+      name        = "rl-${var.site}-db-setup-secrets"
+      description = "The db-setup Job: reads the database's master secret to create the wordpress user (Phase 3 step 1.7)"
+      account     = var.service_accounts.db_setup
+    }
+  }
+
+  policies = {
+    wordpress = data.aws_iam_policy_document.wordpress.json
+    seed_job  = data.aws_iam_policy_document.seed_job.json
+    db_setup  = data.aws_iam_policy_document.db_setup.json
   }
 }
 
-# Pending the operator: whether both roles' trust also requires the session tags
+# Pending the operator: whether the roles' trust also requires the session tags
 # aws:RequestTag/eks-cluster-name, kubernetes-namespace and kubernetes-service-account,
 # as step 1.4 decision 6 (decided A) set for the step 1.4 and 1.5 roles (step 1.7
-# spec, pending decision of 2026-12-29, recommendation A; russetleaf-docs #725).
-# As built: aws:SourceOrgId only.
+# spec, pending decision of 2026-12-29, recommendation A; russetleaf-docs #725). That
+# brief names the WordPress and seed-job roles. The db-setup role (I1-205) has its
+# own briefs in the step 1.7 spec, "Pending decisions 2026-12-29: the db-setup
+# role's service account and trust" (russetleaf-docs #776): decision 1 of 2, which
+# service account it trusts (built as option A, wordpress/db-setup), and decision 2
+# of 2, whether its trust requires the session tags (recommendation A). Until those
+# are answered it shares this pending trust. As built: aws:SourceOrgId only.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
@@ -155,12 +176,36 @@ data "aws_iam_policy_document" "seed_job" {
   }
 }
 
+# The db-setup Job (step 3.1's PreSync Job): reads the secrets it logs in with, the
+# RDS-managed master secret and, on the spike's fallback, the wordpress user's
+# secret (step 1.6 decision 2), and decrypts them under alias/rl-aws-secrets through
+# Secrets Manager only (step 1.6 decision 7, B). It reads no other secret and
+# writes none.
+data "aws_iam_policy_document" "db_setup" {
+  statement {
+    sid       = "ReadDatabaseSecrets"
+    actions   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+    resources = var.db_setup_secret_arns
+  }
+
+  statement {
+    sid       = "SecretsKey"
+    actions   = ["kms:Decrypt"]
+    resources = [var.secrets_kms_key_arn]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["secretsmanager.${local.region}.amazonaws.com"]
+    }
+  }
+}
+
 resource "aws_iam_role_policy" "this" {
   for_each = local.roles
 
   name   = each.value.name
   role   = aws_iam_role.this[each.key].id
-  policy = each.key == "wordpress" ? data.aws_iam_policy_document.wordpress.json : data.aws_iam_policy_document.seed_job.json
+  policy = local.policies[each.key]
 }
 
 resource "aws_eks_pod_identity_association" "this" {
