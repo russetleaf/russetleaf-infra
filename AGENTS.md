@@ -2,12 +2,11 @@
 
 This repo holds the project's OpenTofu code: one root module per environment, with shared modules. These instructions apply to anyone working here, people and coding agents alike; `CLAUDE.md` imports this file so Claude Code reads it at the start of every session.
 
-**The shared rules come first:** every rule for the project as a whole (working in the repos, the operator's decisions, hand-offs, security, the bash script standard, the documentation style guide, the license) lives once, in the [`AGENTS.md` of russetleaf-docs](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md), and the agent setup is described in its `docs/agents/README.md`; read both before working here. This file holds only the rules specific to this repo.
+The rules shared by every RussetLeaf repo are in [russetleaf-docs' AGENTS.md](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md); read them before working here.
 
 ## Working in the repo
 
-- **Document at once, never later.** When a decision, procedure or fact that the documentation needs comes up, update the documents in the same session: this repo's `docs/` for what belongs with this repo's code, and `russetleaf-docs` for the plans, ADRs and setup guides.
-- **A blocked step is stopped and handed to the operator, never rerouted.** The guard hook (under "Copies of shared files") refuses commands that send Git around the security keys (the GitHub CLI's token, an HTTPS address, a changed credential helper) or read credential caches; when it refuses a command, the step stops there and goes to the operator.
+- **Where documents go:** this repo's `docs/` holds what belongs with this repo's code, and `russetleaf-docs` the plans, ADRs and setup guides.
 
 ## Layout
 
@@ -30,7 +29,7 @@ This repo holds the project's OpenTofu code: one root module per environment, wi
 ## Checkov
 
 - **What is scanned:** `.checkov.yaml` sets the frameworks (`terraform`, `github_actions`) and the repo's own policies in `.checkov/`.
-- **A skip names its check ID and gives its reason,** inline on the resource, `# checkov:skip=<check ID>:<reason>`, or in `.checkov.yaml`, never without a reason ([Phase 1 design](https://docs.russetleaf.dev/phase-1-russetleaf-dev/design/)). The reason meets the shared rule "Accepted deviations are recorded as controlled" in russetleaf-docs' `AGENTS.md`: the requirement that makes the setting necessary, and the controls that limit it.
+- **A skip names its check ID and gives its reason,** inline on the resource, `# checkov:skip=<check ID>:<reason>`, or in `.checkov.yaml`, never without a reason ([Phase 1 design](https://docs.russetleaf.dev/phase-1-russetleaf-dev/design/)). The reason meets the shared rule "An accepted deviation is recorded as controlled" in [russetleaf-docs' AGENTS.md](https://github.com/russetleaf/russetleaf-docs/blob/main/AGENTS.md#ask-the-operator-first): the requirement that makes the setting necessary, and the controls that limit it.
 
 ## Copies of shared files
 
@@ -59,6 +58,4 @@ for module in modules/*/; do
 done
 ```
 
-CI also runs markdownlint; on the workstation it runs through Docker with `sudo docker run --rm -v "$PWD":/workdir davidanson/markdownlint-cli2:v0.14.0`, and a coding agent, which never runs `sudo`, relies on CI's job instead.
-
-Install the hooks once per clone with `pre-commit install`, and Vale's style package with `vale sync`.
+CI also runs markdownlint. Install the hooks once per clone with `pre-commit install`, and Vale's style package with `vale sync`.
