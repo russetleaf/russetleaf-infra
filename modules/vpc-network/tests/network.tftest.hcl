@@ -177,7 +177,7 @@ run "dns_firewall_alert_by_default" {
 
   assert {
     condition     = alltrue([for r in aws_route53_resolver_firewall_rule.managed : r.action == "ALERT" && r.block_response == null && r.firewall_rule_group_id == aws_route53_resolver_firewall_rule_group.this.id])
-    error_message = "The managed-list rules take the catch-all rule's mode, alerting in the first demo, in the VPC's rule group (option B, as built while the step 1.3 spec's pending decision of 2026-12-29 waits on the operator)."
+    error_message = "The managed-list rules take the catch-all rule's mode, alerting in the first demo, in the VPC's rule group (option B, as built while the step 1.3 spec's pending decision 1 of 10 of 2026-12-29 waits on the operator)."
   }
 
   assert {
