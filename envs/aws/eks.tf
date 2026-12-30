@@ -23,9 +23,9 @@
 #   managed node group is an open question to the operator.
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
-# - decision 4 (GuardDuty Runtime Monitoring, B: off) and decision 3 (EKS Protection,
-#   A) are organization settings in envs/security (GuardDutyProtectionPlans), nothing
-#   in this root;
+# - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
+#   Protection, A) are organization settings in envs/security
+#   (GuardDutyProtectionPlans), nothing in this root;
 # - decision 6 (session-tag conditions in the Pod Identity roles' trust, A): built
 #   into modules/eks-cluster and modules/eks-karpenter with no input;
 # - decision 7 (the EBS CSI driver's managed policy, C): built in russetleaf-infra
@@ -35,7 +35,7 @@
 #   modules/eks-cluster's audit_log_encryption, aws-managed.
 #
 # Pending the operator (step 1.4 spec, Decisions), each default the spec's
-# recommendation, labelled pending where it is set:
+# recommendation, labeled pending where it is set:
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
