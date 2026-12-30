@@ -42,7 +42,9 @@ jobs:
       - name: OpenTofu tests
         # Every folder with a tests/ folder of .tftest.hcl files, with mocked providers,
         # so no credentials: modules/*, bootstrap and bootstrap/modules/*, the roots'
-        # own modules (envs/*/modules/*), the roots and the spikes
+        # own modules (envs/*/modules/*), the roots and the spikes; shell: bash runs
+        # bash -eo pipefail, so a failing find in the pipeline fails the step
+        shell: bash
         run: |
           find . -path '*/.terraform' -prune -o -type f -path '*/tests/*.tftest.hcl' -print \
             | sed 's|/tests/[^/]*$||; s|^\./||' | sort -u > "${RUNNER_TEMP}/test-dirs"
