@@ -5,9 +5,15 @@ locals {
   # The GitHub Actions app: only checks from the repos' own workflows count
   actions_app_id = 15368
 
+  # russetleaf-gitops' promotion-paths limits the russetleaf-promotion App's pull
+  # requests to the WordPress image and chart digests (step 5.3, spec decision 1A); it is
+  # required only once its workflow and tools/promotion_paths.py are on that repo's main,
+  # since the check runs the tool from the pull request's base. The russetleaf-gitops line
+  # is also changed by prep-5.4-required-checks, prep-5.5-required-trigger-check and
+  # prep-5.7-required-check: whichever merges later keeps every check already on it.
   ruleset_checks = {
     "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
+    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "promotion-paths", "security / checkov", "security / gitleaks", "security / zizmor"]
     "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
     "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
   }
