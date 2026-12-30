@@ -97,12 +97,14 @@ resource "aws_iam_role" "firehose" {
 
 data "aws_iam_policy_document" "firehose" {
   statement {
+    # PENDING P3 1.4 decision on the Firehose role's S3 actions (recommendation C adds s3:PutObjectAcl).
     sid       = "BucketLocation"
     actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
     resources = [var.log_archive_bucket_arn]
   }
 
   statement {
+    # PENDING P3 1.4 decision on the Firehose role's S3 actions (recommendation C adds s3:PutObjectAcl).
     sid       = "WriteUnderSitePrefix"
     actions   = ["s3:AbortMultipartUpload", "s3:PutObject"]
     resources = ["${var.log_archive_bucket_arn}/${local.audit_prefix}*"]
