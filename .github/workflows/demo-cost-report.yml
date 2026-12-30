@@ -1,0 +1,58 @@
+name: demo-cost-report
+
+# DRAFT (Phase 3 step 4.2): the daily per-demo cost report. tools/demo_cost_report.py
+# reads Cost Explorer grouped by the Site and Stack tags and, once two whole days
+# after a demo show no cluster hours, writes "Last demo: $X for Y hours ($Z/hour)"
+# against the $0.70/hour estimate.
+# Cost Explorer's data lags about 24 hours, so the run is daily.
+#
+# Not yet wired: step 4.2 adds the OIDC role (ce:GetCostAndUsage only, its trust
+# limited to main and this workflow's name) and the #rl-costs webhook secret, and
+# then sets the repository variable DEMO_COST_REPORT_ENABLED to true. Until then the
+# job is skipped, so the schedule raises no failures. The places for both are marked
+# below; this draft holds no role and no secret.
+on:
+  schedule:
+    # Daily at 09:00 New York time (ADR 1062)
+    - cron: "0 9 * * *"
+      timezone: "America/New_York"
+  # A run by hand reports the latest demo whatever its date (--force); no inputs,
+  # since Checkov's CKV_GHA_7 requires workflow_dispatch inputs to be empty
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: vars.DEMO_COST_REPORT_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # id-token: write is added with the role, in step 4.2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          install_args: awscli
+      # Step 4.2: "Sign in to AWS with the cost-report role (OIDC)", as opentofu-drift.yml
+      # signs in, with the role's ARN from a secret.
+      - name: Write the report
+        id: report
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # FORCE is empty or a single flag
+          python3 tools/demo_cost_report.py --json ${FORCE} > "${RUNNER_TEMP}/report.json"
+          if [ -s "${RUNNER_TEMP}/report.json" ]; then
+            jq -r .text "${RUNNER_TEMP}/report.json" >> "${GITHUB_STEP_SUMMARY}"
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "No demo to report." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+      # Step 4.2: "Post to #rl-costs" when steps.report.outputs.found is true, sending
+      # report.json to the webhook from Python with the URL read from the environment,
+      # never on a command line, as opentofu-drift.yml posts to #rl-security.
