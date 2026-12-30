@@ -17,6 +17,10 @@ set -Eeuo pipefail
 # Built ahead of the step: the step 3.2 spec scopes the step's build to
 # russetleaf-gitops; this script only supports its acceptance check.
 #
+# PENDING the operator: decision 4 of the step 3.2 spec (the snapshot check in
+# russetleaf-infra; scope) decides whether this script is kept and named in the
+# spec's scope (A, the recommendation) or dropped with this pull request (B).
+#
 # The listing is read as JSON with jq, as prune-final-snapshots.sh reads it, so every
 # page of the AWS CLI's results is counted.
 #
