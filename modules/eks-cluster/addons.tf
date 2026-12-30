@@ -11,11 +11,12 @@
 # aws:SourceOrgId: the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the EBS CSI
 # controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
 #
-# Pending the operator, each an input whose default is the spec's recommendation:
+# Decided 2026-12-29, each still an input on this branch:
 # - decision 6 of the step 1.4 spec (session-tag conditions in the Pod Identity roles'
-#   trust): var.pod_identity_trust_session_tags, true (A);
-# - decision 7 (the EBS CSI driver's managed policy): var.ebs_csi_driver_policy,
-#   AmazonEBSCSIDriverPolicyV2 (A).
+#   trust), A: var.pod_identity_trust_session_tags, true; #151 removes the input;
+# - decision 7 (the EBS CSI driver's managed policy), C,
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy: #156 builds it and removes
+#   var.ebs_csi_driver_policy, whose default AmazonEBSCSIDriverPolicyV2 stays until then.
 
 locals {
   # Add-on name => the service account and the AWS managed policy of its Pod
@@ -29,7 +30,7 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # Pending the operator: decision 7 of the step 1.4 spec (see the header)
+      # Decision 7 of the step 1.4 spec, decided C (see the header)
       policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
     }
   }
@@ -41,7 +42,7 @@ locals {
     AmazonEBSCSIDriverPolicy   = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
   }
 
-  # Pending the operator: decision 6 of the step 1.4 spec (see the header). Add-on
+  # Decision 6 of the step 1.4 spec, decided A (see the header). Add-on
   # name => the session tags its role's trust requires: the cluster, kube-system and
   # its service account (A), or none (B, aws:SourceOrgId only)
   pod_identity_trust_tags = {
@@ -79,7 +80,7 @@ locals {
 }
 
 # Each role's trust: Pod Identity within the Organization, plus the session-tag
-# conditions of local.pod_identity_trust_tags (pending decision 6, see the header)
+# conditions of local.pod_identity_trust_tags (decision 6, decided A, see the header)
 data "aws_iam_policy_document" "pod_identity_trust" {
   for_each = local.pod_identity_addons
 

@@ -281,7 +281,7 @@ run "refuses_non_role_cluster_creator" {
   expect_failures = [var.cluster_creator_arns]
 }
 
-# Step 1.4 decision 6, pending: the default is the recommendation, A
+# Step 1.4 decision 6, decided 2026-12-29: A, the default
 run "pod_identity_trust_session_tags_by_default" {
   command = plan
 
@@ -291,7 +291,7 @@ run "pod_identity_trust_session_tags_by_default" {
       "aws:RequestTag/kubernetes-namespace"       = "kube-system"
       "aws:RequestTag/kubernetes-service-account" = "ebs-csi-controller-sa"
     })
-    error_message = "By default each Pod Identity role is limited to its cluster, namespace and service account (step 1.4 decision 6, pending; recommendation A)."
+    error_message = "By default each Pod Identity role is limited to its cluster, namespace and service account (step 1.4 decision 6, decided A)."
   }
 
   assert {
@@ -313,13 +313,13 @@ run "pod_identity_trust_org_only" {
   }
 }
 
-# Step 1.4 decision 7, pending: the default is the recommendation, A
+# Step 1.4 decision 7, decided 2026-12-29: C, which #156 builds; until then the default is A
 run "ebs_csi_policy_v2_by_default" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, pending; recommendation A)."
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7: A until #156 builds C)."
   }
 }
 
@@ -346,7 +346,7 @@ run "refuses_unknown_ebs_csi_policy" {
   expect_failures = [var.ebs_csi_driver_policy]
 }
 
-# Step 1.4 decision 8, decided A: AWS-managed encryption; B is not built
+# Step 1.4 decision 8, decided 2026-12-29: A, the default; B is not built
 run "audit_log_encryption_aws_managed_by_default" {
   command = plan
 

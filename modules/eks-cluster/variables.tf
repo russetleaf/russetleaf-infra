@@ -91,13 +91,13 @@ variable "cluster_creator_arns" {
 }
 
 variable "pod_identity_trust_session_tags" {
-  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether each Pod Identity role's trust also requires the session tags eks-cluster-name, kubernetes-namespace and kubernetes-service-account of the workload it is for (true, A), or trusts by aws:SourceOrgId only (false, B)."
+  description = "Decision 6 of the step 1.4 spec was decided 2026-12-29: A, the default; #151 builds the conditions with no input and removes this one. Whether each Pod Identity role's trust also requires the session tags eks-cluster-name, kubernetes-namespace and kubernetes-service-account of the workload it is for (true, A), or trusts by aws:SourceOrgId only (false, B)."
   type        = bool
   default     = true
 }
 
 variable "ebs_csi_driver_policy" {
-  description = "PENDING the operator, decision 7 of the step 1.4 spec; the default is the recommendation, A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
+  description = "Decision 7 of the step 1.4 spec was decided 2026-12-29: C (AmazonEBSCSIDriverEKSClusterScopedPolicy), which #156 builds and which removes this input; until then the default stays A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
   type        = string
   default     = "AmazonEBSCSIDriverPolicyV2"
 
@@ -108,13 +108,13 @@ variable "ebs_csi_driver_policy" {
 }
 
 variable "audit_log_encryption" {
-  description = "Decision 8 of the step 1.4 spec (cryptography), decided A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused."
+  description = "Decision 8 of the step 1.4 spec (cryptography) was decided 2026-12-29: A (aws-managed), the default. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, was not chosen and is not built."
   type        = string
   default     = "aws-managed"
 
   validation {
     condition     = var.audit_log_encryption == "aws-managed"
-    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is not built: decision 8 is decided A."
+    error_message = "audit_log_encryption is aws-managed: step 1.4 decision 8 was decided A; the customer-managed key of option B is not built."
   }
 }
 
