@@ -35,7 +35,7 @@ variable "dns_firewall_managed_threat_list_ids" {
 }
 
 variable "dns_firewall_mode" {
-  description = "What DNS Firewall does with a lookup outside the allow-list: ALERT for the first demo, while the Resolver query logs show whether dns-allowed-domains.txt is complete, then BLOCK (plan step 1.3). The switch is a pull request that changes this default. The managed malware and botnet list rules take this mode too, as built; whether they block from the first demo instead is pending the operator (the step 1.3 spec's pending decision on the managed-list rules in the first demo, built as its option B)."
+  description = "What DNS Firewall does with a lookup outside the allow-list: ALERT for the first demo, while the Resolver query logs show whether dns-allowed-domains.txt is complete, then BLOCK (plan step 1.3). The switch is a pull request that changes this default. The managed malware and botnet list rules take this mode too, as built; whether they block from the first demo instead is pending the operator (the step 1.3 spec's pending decision 1 of 9, on the managed-list rules in the first demo, built as its option B)."
   type        = string
   default     = "ALERT"
 
