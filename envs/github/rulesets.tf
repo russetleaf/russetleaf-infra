@@ -122,9 +122,13 @@ resource "github_repository_ruleset" "main" {
 # `.github/`, `renovate/`, `scripts/lib/`, `scripts/templates/`, `scripts/workstation/`,
 # `tools/`, `/.claude/settings.json` and `/.claude/agents/` (the last two by merge-gate
 # decision 12, answered A on 2026-12-30); in russetleaf-infra and russetleaf-gitops
-# every path except `docs/` and Markdown files; in russetleaf-wordpress its image, chart
-# and workflow paths (what more it holds is merge-gate decision 15, PENDING the
-# operator); each list is on its own list. A filled Change section also makes it one: the body can add
+# every path except `docs/` and Markdown files; in russetleaf-wordpress, as built in its
+# pull request #48 (merge-gate decision 15, answered A on 2026-12-30), the image
+# (`/Dockerfile`, `/.dockerignore`, `/composer.json`, `/composer.lock`, `/config/`,
+# `/wp-content/`, `/www/`, `/brand/`), the accepted vulnerabilities and Trivy exceptions
+# (`/.vex/`, `/.trivyignore`, `/.trivyignore.yaml`), `/chart/`, `/.github/` and the
+# gate's own code (`/tools/check_merge_gate.py`, `/tools/claude_guard_hook.py`), every
+# pattern anchored to the root; each list is on its own list. A filled Change section also makes it one: the body can add
 # production, never remove it. The App holds no bypass of `main` or `merge-gate` (its
 # `exempt` on `main-updates`, decision 5, lifts only that ruleset's update rule), so
 # GitHub refuses an agent's merge of a production change the check classifies as one,
