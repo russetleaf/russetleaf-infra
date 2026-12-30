@@ -21,14 +21,16 @@ locals {
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
     # The access key Firehose rl-org-security-events sends to Alloy in logging-aws, the
     # same value as rl/org/security-events/firehose-access-key in Security Tooling
-    # (envs/security; step 7.15), set by hand
+    # (envs/security; step 7.15), set by hand. PENDING the operator (decision 9): its
+    # rotation is Phase 1 step 7.15 spec decision 9 (rotation of the Firehose forwarding
+    # secret), so the CKV2_AWS_57 skip below is not accepted for this entry until then.
     "rl/onprem/logging-aws/firehose-access-key" = "The access key Alloy in logging-aws accepts from Firehose rl-org-security-events (step 7.15; set by hand)"
   }
 }
 
 resource "aws_secretsmanager_secret" "cluster" {
   # checkov:skip=CKV_AWS_149:Encrypted with KMS (ADR 1050) by the AWS managed key aws/secretsmanager; reads are limited by IAM to the External Secrets user
-  # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value, not by a rotation Lambda
+  # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value, not by a rotation Lambda; for rl/onprem/logging-aws/firehose-access-key, PENDING the operator (decision 9), Phase 1 step 7.15 spec decision 9 (rotation of the Firehose forwarding secret), as for its Security Tooling copy
   for_each = local.cluster_secrets
 
   name        = each.key
