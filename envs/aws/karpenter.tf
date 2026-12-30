@@ -6,8 +6,9 @@
 #
 # Decisions the module's defaults carry: step 1.5 decision 2 (A, decided), the
 # interruption rules for Karpenter's documented events with no rebalance rule, and
-# decision 3 (A, answered 2026-12-29, recording pending), AmazonSSMManagedInstanceCore
-# off the node role; step 1.4 decision 6 (A, decided 2026-12-29), the session-tag
+# step 1.5 decision 3, answered A 2026-12-29 (record pending the operator's PR, docs
+# branch agent/p3-1.5-d3-ssm-decided), AmazonSSMManagedInstanceCore off the node role;
+# step 1.4 decision 6 (A, decided 2026-12-29), the session-tag
 # conditions in the controller role's trust, with no input. Pending the operator, a
 # module input defaulting to the recommendation: step 1.5 decision 4
 # (controller_instance_profile_write, off, A). Step 1.5 decision 1
