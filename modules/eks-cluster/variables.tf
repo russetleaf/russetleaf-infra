@@ -91,7 +91,7 @@ variable "cluster_creator_arns" {
 }
 
 variable "cluster_creator_grant" {
-  description = "PENDING the operator, decision 5 of the step 1.4 spec; the default is the recommendation, B. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
+  description = "Decision 5 of the step 1.4 spec, decided 2026-12-29: B, the default; A is the fallback if the first apply shows the grant does not come through EKS. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
   type        = string
   default     = "via-eks"
 
@@ -124,7 +124,7 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role), answered 2026-12-29, recording pending; the root module sets it."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role), pending (record on an unmerged docs branch); the root module sets it."
   type        = bool
 }
 
