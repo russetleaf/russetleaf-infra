@@ -34,7 +34,7 @@ locals {
 
 resource "aws_wafv2_web_acl" "this" {
   # checkov:skip=CKV_AWS_192:Checkov cannot see into the dynamic rule blocks; the known bad inputs group, which blocks the Log4j lookups, is on by default (rules.known_bad_inputs) and tested
-  # checkov:skip=CKV2_AWS_31:PENDING the operator (no brief yet): no decision accepts WAF logging off (step 5.2 decision 7A covers only CloudFront.4, .5 and .17, and ADR 3009 does not accept it). As built: optional (var.logging), off on the CloudFront web ACL, whose flat-rate Free plan has no WAF logs, and on for the ALB's web ACL from envs/aws
+  # checkov:skip=CKV2_AWS_31:PENDING the operator: Phase 3 step 1.7 spec, decision 9 (WAF logging for the ALB's web ACL, and the edge web ACL's logging left off). As built: optional (var.logging), off on the CloudFront web ACL, whose flat-rate Free plan has no WAF logs, and on for the ALB's web ACL from envs/aws
   region      = local.region
   name        = var.name
   description = var.description

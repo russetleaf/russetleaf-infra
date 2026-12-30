@@ -14,7 +14,7 @@ An AWS WAF web ACL for aws.russetleaf.dev ([ADR 3009](https://docs.russetleaf.de
 | `php` | AWS managed PHP application | Off |
 | `wordpress` | AWS managed WordPress application | Off |
 
-The defaults are the edge's five rules. The ALB's web ACL (Phase 3 step 1.7) turns on the other four, with `anonymous_ip` in `count_rules`. Any rule named in `count_rules` counts instead of blocking, which the edge load test (Phase 3 step 5.4) uses to keep within the Free plan's five rules; `managed_rule_count_overrides` sets single rules inside a managed group to count (whether the edge counts the core rule set's `SizeRestrictions_BODY` is pending the operator, spec 1.2 decision 3, russetleaf-docs #502). With `max_rules = 5`, a plan that would add a sixth rule fails before any change. Logging is off unless `logging` is true, since the Free plan has no WAF logs.
+The defaults are the edge's five rules. The ALB's web ACL (Phase 3 step 1.7) turns on the other four, with `anonymous_ip` in `count_rules`. Any rule named in `count_rules` counts instead of blocking, which the edge load test (Phase 3 step 5.4) uses to keep within the Free plan's five rules; `managed_rule_count_overrides` sets single rules inside a managed group to count (the edge's caller counts the core rule set's `SizeRestrictions_BODY`: spec 1.2 decision 3, decided A). With `max_rules = 5`, a plan that would add a sixth rule fails before any change. Logging is off unless `logging` is true, since the Free plan has no WAF logs.
 
 Its tests (`tests/`) run with a mocked provider in CI's `static` job.
 
