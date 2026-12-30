@@ -51,12 +51,18 @@ Bash check when a command runs, which sees every command whole. That check refus
 that runs a Markdown file (an interpreter given it as a file, on standard input or through a
 pipe; its own path as the command; `make -f`, `pre-commit -c`; sed given it with a script
 file). Only one form is exempt, whatever words its pattern or program holds: a single simple
-command (no pipe, list, subshell, substitution, glob, variable, assignment prefix or
-redirection but one `>>` append to a Markdown document outside code folders) from a fixed
-allowlist with fixed options (`markdown_read()`): cat; head or tail with `-n N`; grep or rg
-with listed short flags; `sed -n` with line-number addresses and `p`; `git show
-<rev>:<path>.md`. awk is not on the list: its programs cannot be checked safely.
-Any other command is checked as before, so a form not listed fails closed.
+command (no list, subshell, substitution, glob, variable, assignment prefix or redirection but
+one `>>` append to a Markdown document outside code folders), or a pipe of such commands with
+the append, if any, on the last, each from a fixed allowlist with fixed options
+(`markdown_read()`): cat; head or tail with `-n N`; grep or rg with listed short flags
+(`-c` among them); `sed -n` with addresses (line numbers, `$`, or regular expressions between
+slashes with no slash, backslash or bracket inside) and `p` only; `git show <rev>:<path>.md`;
+and the filters wc, sort and uniq with listed short flags (no `sort -o`, no second operand to
+uniq). The pipe, the filters and the regular-expression addresses come from brief 286
+(answered E, 2026-12-30): they widen reads only, of files the Read and Grep tools already
+reach. awk and
+every interpreter are not on the list: their programs cannot be checked safely. Any other
+command is checked as before, so a form not listed fails closed.
 
 The Bash check is origin/main's check, unchanged (`main_refusal()`), followed by checks that
 only refuse more (`extra_refusal()`), so it is never weaker than origin/main: a command
@@ -268,7 +274,21 @@ READ_FLAGS = {
     'rg': ('nicHlvwxoFsq', 'mABCe'),
 }
 NUMERIC_OPTIONS = set('mABC')
-SED_LINES = re.compile(r'(?:\d+|\$)(?:,(?:\d+|\$))?p(?:;(?:\d+|\$)(?:,(?:\d+|\$))?p)*')
+# Brief 286 (answered E, the wider read allowlist): filters that may stand at any stage
+# of a pipe of readers, with only these flags (no option that takes a value, no long option:
+# sort -o, sort -T and uniq's second operand write files, so they are off the list).
+FILTER_FLAGS = {
+    'wc': 'lwcm',
+    'sort': 'nrufb',
+    'uniq': 'cdui',
+}
+# A sed address: a line number, `$`, or (brief 286) a regular expression between
+# slashes holding no slash, backslash, bracket or new line, so that sed and this pattern end
+# it at the same slash (an escaped `\/` or a `[/]` could hide a w or e command from the
+# pattern). Each address or range is followed by p alone; no w, e, s, r or ! is ever matched.
+SED_ADDRESS = r'(?:\d+|\$|/[^/\\\[\]\n]+/)'
+SED_PRINT = re.compile(
+    SED_ADDRESS + r'(?:,' + SED_ADDRESS + r')?p(?:;' + SED_ADDRESS + r'(?:,' + SED_ADDRESS + r')?p)*')
 # awk is not on the list: no pattern for its programs can be both useful and safe, since awk
 # reads `p /x/ p` as a division, so `p /system("...")/ p` passes a regular-expression check
 # and still calls system() (the re-review of 2026-12-29). grep, sed -n, head, tail and cat read.
@@ -407,17 +427,59 @@ def options_allowed(words, flags, takes_value):
     return True
 
 
+def pipe_stages(command):
+    """Return the command split at each `|` outside quotes, or None when a stage is empty
+    (`||`, a leading or trailing `|`) or a quote is not closed. Brief 286."""
+    stages, current, quote = [], [], None
+    for c in command:
+        if quote:
+            quote = None if c == quote else quote
+            current.append(c)
+        elif c in '\'"':
+            quote = c
+            current.append(c)
+        elif c == '|':
+            stages.append(''.join(current))
+            current = []
+        else:
+            current.append(c)
+    stages.append(''.join(current))
+    if quote or any(not stage.strip() for stage in stages):
+        return None
+    return stages
+
+
 def markdown_read(command):
-    """Return True if the command is one simple command that only reads a file from the
-    allowlist (READ_FLAGS, SED_LINES, GIT_BLOB), optionally appending its output
-    to a Markdown document outside code folders; such a command does not run a Markdown file."""
-    parsed = simple_command(command)
-    if parsed is None:
+    """Return True if the command is one simple command, or (brief 286) a pipe of
+    simple commands, each of which only reads or filters from the allowlist (READ_FLAGS,
+    SED_PRINT, GIT_BLOB, FILTER_FLAGS), the last optionally appending its output to a
+    Markdown document outside code folders; such a command does not run a Markdown file."""
+    stages = pipe_stages(command)
+    if stages is None:
         return False
-    words, target = parsed
-    if target is not None and not documentation_file(target):
-        return False
+    for i, stage in enumerate(stages):
+        parsed = simple_command(stage)
+        if parsed is None:
+            return False
+        words, target = parsed
+        if target is not None and (i < len(stages) - 1 or not documentation_file(target)):
+            return False
+        if not stage_reads(words):
+            return False
+    return True
+
+
+def stage_reads(words):
+    """Return True if one simple command's words are a reader or a filter from the allowlist,
+    with only its listed options."""
     name, args = words[0], words[1:]
+    if name in FILTER_FLAGS:
+        if '--' in args:
+            return False  # operands after `--` could look like options; never needed here
+        operands = [a for a in args if not a.startswith('-') or a == '-']
+        if name == 'uniq' and len(operands) > 1:
+            return False  # uniq's second operand is a file it writes
+        return options_allowed(args, FILTER_FLAGS[name], '')
     if name == 'cat':
         return all(not a.startswith('-') for a in args)
     if name in ('head', 'tail'):
@@ -429,7 +491,7 @@ def markdown_read(command):
     if name in READ_FLAGS:
         return options_allowed(args, *READ_FLAGS[name])
     if name == 'sed':
-        return len(args) >= 2 and args[0] == '-n' and bool(SED_LINES.fullmatch(args[1])) \
+        return len(args) >= 2 and args[0] == '-n' and bool(SED_PRINT.fullmatch(args[1])) \
             and all(not a.startswith('-') for a in args[2:])
     if name == 'git':
         return len(args) == 2 and args[0] == 'show' and bool(GIT_BLOB.fullmatch(args[1]))

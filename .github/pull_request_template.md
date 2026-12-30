@@ -9,7 +9,7 @@
 
 ## Change
 
-For a production change ([ADR 1063](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1063-change-management/)); otherwise write "Not a production change" and delete the list.
+For a production change ([ADR 1063](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1063-change-management/)); for any other change, replace this paragraph and the list with only the one line "Not a production change", with nothing else in the section, and give the reasons in **Summary**; any other text here counts as a production change, which only the operator merges.
 
 - **Type:** <!-- standard (name the catalog entry), normal or emergency (link the incident thread) -->
 - **Risk:** <!-- low, medium or high, and why; high: can take the site down or lose data, changes a security control, touches Talos, etcd, Cilium, Argo CD, storage or the databases, or cannot be undone -->
