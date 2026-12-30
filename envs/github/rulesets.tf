@@ -96,26 +96,21 @@ resource "github_repository_ruleset" "main" {
 # (a production change, ADR 1063) and no approving review by the operator covers the
 # last push. The App holds no bypass, so GitHub refuses an agent's merge of a
 # production change the check classifies as one, within the spec's known gaps: while
-# agents can use the operator's `gh` sign-in they can approve as the operator (PENDING
-# merge-gate decision 2); the check reads the Change section the agent writes (PENDING
-# merge-gate decision 6); and on `pull_request` GitHub runs the workflow from the pull
+# agents can use the operator's `gh` sign-in they can approve as the operator (closed
+# by merge-gate decision 2, answered A, once built); the check reads the Change section
+# the agent writes (closed by decision 6, answered A, the path lists read from the base
+# branch, once built); and on `pull_request` GitHub runs the workflow from the pull
 # request's own merge ref, so a pull request that edits the check's workflow or tool
 # can weaken the check that judges it.
 #
 # The check is required here, in a ruleset of its own, and not in the ruleset `main`.
 # The operator cannot approve their own pull request ("Pull request authors cannot
-# approve their own pull requests"). By default (merge-gate decision 8, option A, the
-# spec's recommendation, pending), this ruleset keeps no bypass actor, and the check
-# itself passes the operator's own pull requests. The alternative, option B behind
-# var.merge_gate_operator_bypass, gives the operator a bypass here. GitHub's
-# documentation says only that a bypass list lets actors "bypass the rules in the
-# ruleset" and does not say a bypass can be limited to one rule; that a bypass covers
-# the whole ruleset it is granted in is the agent merge gate spec's inference
-# (decision 1), not a GitHub statement. On that reading, a separate ruleset limits a
-# bypass under option B to `merge-gate`, and in either option `main`'s checks,
-# signatures, squash merges and its protection from deletion and force pushes keep no
-# bypass. GitHub applies the most restrictive version of a rule across rulesets, so
-# `merge-gate` adds to `main`'s required checks.
+# approve their own pull requests"). Under merge-gate decision 8, answered A by the
+# operator on 2026-12-30, this ruleset keeps no bypass actor, and the check itself
+# passes the operator's own pull requests. `main`'s checks, signatures, squash merges
+# and its protection from deletion and force pushes keep no bypass either. GitHub
+# applies the most restrictive version of a rule across rulesets, so `merge-gate` adds
+# to `main`'s required checks.
 #
 # In the four repositories with a ruleset `main`. russetleaf-llm-summarizer stays in the
 # list but behind var.merge_gate_include_summarizer, false by default, so nothing changes
@@ -126,11 +121,11 @@ resource "github_repository_ruleset" "main" {
 # `import` blocks. The check's workflow must be on each repository's `main` before this
 # is applied, or every merge there waits on a check that never reports.
 #
-# PENDING brief 259 sub-decisions (agent-merge-gate spec): the App's identity and its
-# ID (var.merge_gate_agent_app_id, decision 3), the App's merges past `main-updates`
-# (var.merge_gate_agent_app_merges, decision 5), the approver's ID
-# (var.merge_gate_approver_id, reserved for decision 7), and the bypass design
-# (decision 8, below).
+# The App is russetleaf-agent-push (merge-gate decision 3, answered A on 2026-12-30);
+# its ID is var.merge_gate_agent_app_id. PENDING merge-gate decision 5: the App's
+# merges past `main-updates` (var.merge_gate_agent_app_merges). The approver's ID is
+# the organization Actions variable MERGE_GATE_APPROVER, set in actions.tf (decision
+# 7, answered A on 2026-12-30).
 
 locals {
   # PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset
@@ -149,25 +144,9 @@ resource "github_repository_ruleset" "merge_gate" {
   target      = "branch"
   enforcement = "active"
 
-  # PENDING merge-gate decision 8 (agent-merge-gate spec): written as the spec's
-  # recommended option A, under which this ruleset keeps no bypass actor and the check
+  # No bypass actors (merge-gate decision 8, answered A on 2026-12-30): the check
   # itself passes the operator's own pull requests (authored by the operator's ID, from
-  # a branch outside `agent/`). Option B is kept behind var.merge_gate_operator_bypass,
-  # false by default: the operator as `OrganizationAdmin` (as `main-updates` names the
-  # operator, agent push credential decision 7) in mode `pull_request`, so the operator
-  # opens a pull request and chooses the bypass at its merge, which GitHub records in
-  # the audit log. The provider's docs (integrations/github 6.13.0, repository_ruleset) list
-  # `actor_type` as "Can be one of: `RepositoryRole`, `Team`, `Integration`,
-  # `OrganizationAdmin`, `DeployKey`, `EnterpriseOwner`, `User`.", with "If `actor_type`
-  # is `User`, `actor_id` is the numeric GitHub user ID.", so `User` (an earlier draft)
-  # is valid too; `OrganizationAdmin` takes no `actor_id`
-  dynamic "bypass_actors" {
-    for_each = var.merge_gate_operator_bypass ? ["OrganizationAdmin"] : []
-    content {
-      actor_type  = bypass_actors.value
-      bypass_mode = "pull_request"
-    }
-  }
+  # a branch outside `agent/`)
 
   conditions {
     ref_name {
@@ -188,21 +167,12 @@ resource "github_repository_ruleset" "merge_gate" {
     }
   }
 
-  # No bypass actor (decision 8, option A), or, only with var.merge_gate_operator_bypass
-  # (option B), exactly one, the operator (OrganizationAdmin, mode `pull_request`); in
-  # both, no Integration, so the agents' App holds no bypass here (option D)
+  # No bypass actor at all (decision 8, answer A), so neither the operator nor the
+  # agents' App holds a bypass here (brief 259, option D)
   lifecycle {
     postcondition {
-      condition = (
-        length(self.bypass_actors) == (var.merge_gate_operator_bypass ? 1 : 0) &&
-        alltrue([for actor in self.bypass_actors :
-          actor.actor_type == "OrganizationAdmin" &&
-          actor.bypass_mode == "pull_request"
-        ]) &&
-        length([for actor in self.bypass_actors : actor if actor.actor_type == "Integration"]) == 0 &&
-        !contains([for actor in self.bypass_actors : actor.actor_id], var.merge_gate_agent_app_id)
-      )
-      error_message = "The ruleset merge-gate keeps no bypass actor (merge-gate decision 8, option A, pending), or, with var.merge_gate_operator_bypass (option B), exactly one, the operator (OrganizationAdmin, mode pull_request); and no Integration, so the agents' App holds no bypass (brief 259, option D)."
+      condition     = length(self.bypass_actors) == 0
+      error_message = "The ruleset merge-gate keeps no bypass actor (merge-gate decision 8, answer A), so the agents' App holds no bypass (brief 259, option D)."
     }
   }
 }

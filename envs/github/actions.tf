@@ -44,3 +44,15 @@ resource "github_actions_organization_workflow_permissions" "this" {
   default_workflow_permissions     = "read"
   can_approve_pull_request_reviews = false
 }
+
+# The merge gate's approver (russetleaf-docs, the agent merge gate spec, decision 7,
+# answered A by the operator on 2026-12-30): the `merge-gate` check accepts a
+# production change only with an approving review by this numeric user ID that covers
+# the head commit. The same ID as the environments' required reviewer, never a second
+# copy; only an organization owner can change an organization variable. Not a secret.
+# A new resource without an `import` block.
+resource "github_actions_organization_variable" "merge_gate_approver" {
+  variable_name = "MERGE_GATE_APPROVER"
+  visibility    = "all"
+  value         = tostring(local.operator_github_id)
+}

@@ -31,12 +31,11 @@ variable "agent_push_app_id" {
 
 # The merge gate (brief 259, option D, chosen by the operator on 2026-12-30): agents act
 # as a GitHub App, and a required check `merge-gate` refuses a production change's merge
-# without the operator's approval. PENDING brief 259 sub-decisions (agent-merge-gate
-# spec): both IDs below, which have no default, so no plan of envs/github runs until the
-# operator has answered them and CI sets them.
+# without the operator's approval. The App's ID below has no default, so no plan of
+# envs/github runs until CI sets it.
 
 variable "merge_gate_agent_app_id" {
-  description = "PENDING brief 259 sub-decisions (agent-merge-gate spec): the App ID of the GitHub App the agents open and merge pull requests as (the App's identity is pending: russetleaf-agent-push, or a second App). Not a secret. The App holds no bypass on the `main` or `merge-gate` rulesets, which their postconditions check. No default."
+  description = "The App ID of the GitHub App the agents open and merge pull requests as: russetleaf-agent-push (agent-merge-gate spec, decision 3, answered A on 2026-12-30). Not a secret. The App holds no bypass on the `main` or `merge-gate` rulesets, which their postconditions check. No default."
   type        = number
   nullable    = false
 
@@ -58,26 +57,4 @@ variable "merge_gate_agent_app_merges" {
   type        = bool
   default     = false
   nullable    = false
-}
-
-variable "merge_gate_operator_bypass" {
-  description = "PENDING merge-gate decision 8 (agent-merge-gate spec): when true (option B), the operator (`OrganizationAdmin`, mode `pull_request`) is the one bypass actor of the ruleset `merge-gate`. False (the default) is the spec's recommended option A: the ruleset keeps no bypass actor, and the check itself passes the operator's own pull requests."
-  type        = bool
-  default     = false
-  nullable    = false
-}
-
-# Reserved, not yet used by any resource (PENDING merge-gate decision 7): the spec's
-# recommended option A sets the organization Actions variable MERGE_GATE_APPROVER
-# from this root, which the `merge-gate` check reads; the resource is added once the
-# operator answers. If decision 7 is answered otherwise, this variable is removed.
-variable "merge_gate_approver_id" {
-  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): reserved for option A's organization Actions variable MERGE_GATE_APPROVER, the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. Unused until then. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
-  type        = number
-  nullable    = false
-
-  validation {
-    condition     = var.merge_gate_approver_id > 0
-    error_message = "merge_gate_approver_id must be a numeric GitHub user ID."
-  }
 }
