@@ -180,6 +180,17 @@ locals {
       kind       = "KubeProxyConfig"
       enabled    = false
     }),
+    # CoreDNS from Argo CD (russetleaf-gitops platform/coredns; step 4.5 finding,
+    # decision dns A): Talos deploys its own only for a fresh bootstrap, when Argo CD's
+    # repo server needs DNS to reach GitHub, and stops with the hand-over of Cilium and
+    # Argo CD (README). Turning it off deletes nothing: Talos's manifest controller only
+    # creates missing objects, and the hand-over removes CoreDNS's objects from Talos's
+    # inventory before an upgrade-k8s could prune them.
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "KubeCoreDNSConfig"
+      enabled    = var.bootstrap_inline_manifests
+    }),
     yamlencode({
       apiVersion  = "v1alpha1"
       kind        = "ResolverConfig"

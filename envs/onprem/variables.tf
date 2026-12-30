@@ -16,7 +16,7 @@ variable "firewall_default_action" {
 }
 
 variable "bootstrap_inline_manifests" {
-  description = "Whether Talos applies Cilium, Argo CD and the root Application as inline manifests (ADR 1039): true only for a fresh bootstrap (a rebuild, the disaster drill), set with -var; false once Argo CD manages them (step 3.1, from 2026-12-16), after Talos's hand-over procedure (envs/onprem README)."
+  description = "Whether Talos applies Cilium, Argo CD and the root Application as inline manifests (ADR 1039) and deploys its own CoreDNS: true only for a fresh bootstrap (a rebuild, the disaster drill), set with -var; false once Argo CD manages them (step 3.1, from 2026-12-16; CoreDNS from step 4.5), after Talos's hand-over procedure (envs/onprem README)."
   type        = bool
   default     = false
 }

@@ -203,11 +203,11 @@ bw lock
 unset BW_SESSION TF_VAR_state_passphrase CLOUDFLARE_API_TOKEN TF_VAR_cloudflare_account_id TF_VAR_cloudflare_zone_id TF_VAR_operator_email TF_VAR_google_oauth_client_id TF_VAR_google_oauth_client_secret TF_VAR_slack_onprem_alerts_webhook_url
 ```
 
-## Handing Cilium and Argo CD over to Argo CD
+## Handing Cilium, Argo CD and CoreDNS over to Argo CD
 
-A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_inline_manifests=true`, so Talos installs Cilium, Argo CD and the root Application. Once Argo CD manages them (`russetleaf-gitops`, step 3.1), they are handed over by Talos's documented procedure, since `talosctl upgrade-k8s` would otherwise delete every object that has left the inline manifests:
+A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_inline_manifests=true`, so Talos installs Cilium, Argo CD and the root Application, and deploys its own CoreDNS, which Argo CD's repo server needs to reach GitHub. Once Argo CD manages them (`russetleaf-gitops`, step 3.1; CoreDNS, `platform/coredns`, from step 4.5), they are handed over by Talos's documented procedure, since `talosctl upgrade-k8s` would otherwise delete every object that has left the inline manifests or belongs to a component turned off:
 
-1. Plan and apply with the default, `bootstrap_inline_manifests = false`, which removes the three inline manifests from the machine configs (it deletes nothing).
+1. Sync the `coredns` Application in Argo CD, which syncs only by hand; Argo CD's server-side apply takes over the running CoreDNS objects. Then plan and apply with the default, `bootstrap_inline_manifests = false`, which removes the three inline manifests from the machine configs and sets `KubeCoreDNSConfig` to `enabled: false` (it deletes nothing: Talos's manifest controller only creates objects that are missing).
 2. Save a dry run's output in memory; it holds the full content of the objects it would prune, Secrets included, so it is never printed:
 
     ```bash
@@ -222,8 +222,8 @@ A fresh bootstrap (a rebuild, the disaster drill) applies with `-var bootstrap_i
     python3 ~/GitHub/russetleaf-gitops/tools/talos_handover.py /dev/shm/upgrade-k8s-dry-run.txt --apply
     ```
 
-4. Sync the `argocd`, `cilium` and `root` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. If it lists a hook Job Argo CD recreated (such as `argocd-redis-secret-init`), run step 3 again on the new output. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
-5. Verify that Talos leaves the handed-over objects alone: note the UIDs of Cilium's DaemonSets and Argo CD's Deployments (`kubectl -n kube-system get ds -o custom-columns=NAME:.metadata.name,UID:.metadata.uid` and the same for `-n argocd get deploy`), run a real `talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8`, which reports no object `Pruned`, then restart one node (`talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait`); the UIDs are unchanged, every Application is `Synced`, `talosctl -n 10.10.0.13 etcd members` lists three members, and a last dry run prunes nothing. Carried out on `rl-onprem` on 2026-12-16 (step 3.1 spec).
+4. Sync the `argocd`, `cilium`, `coredns` and `root` Applications, then run the dry run again: `grep -c '< Pruned'` prints `0`. If it lists a hook Job Argo CD recreated (such as `argocd-redis-secret-init`), run step 3 again on the new output. Then delete the output: `shred -u /dev/shm/upgrade-k8s-dry-run.txt`.
+5. Verify that Talos leaves the handed-over objects alone: note the UIDs of Cilium's DaemonSets, CoreDNS's Deployment and Argo CD's Deployments (`kubectl -n kube-system get ds,deploy -o custom-columns=NAME:.metadata.name,UID:.metadata.uid` and the same for `-n argocd get deploy`), run a real `talosctl -n 10.10.0.13 -e 10.10.0.13 upgrade-k8s --to 1.36.8`, which reports no object `Pruned`, then restart one node (`talosctl -n 10.10.0.11 -e 10.10.0.11 reboot --wait`); the UIDs are unchanged, every Application is `Synced`, `talosctl -n 10.10.0.13 etcd members` lists three members, and a last dry run prunes nothing. Carried out on `rl-onprem` on 2026-12-16 (step 3.1 spec).
 
 ## The host firewall
 
