@@ -14,6 +14,10 @@
 #   it here, and there are no isolated (Nitro Sandbox) pods;
 # - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
 #   the spike at the start of step 1.4 (AL2023 the fallback);
+# - step 1.4 decision 5 (B, decided 2026-12-29): the CI apply role, which calls
+#   CreateCluster, is the cluster's creator; modules/eks-cluster gives it
+#   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
+#   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
 # - step 1.5 decision 3 (A, answered 2026-12-29, recording pending):
 #   AmazonSSMManagedInstanceCore off the node role, the same answer as for Karpenter's
 #   node role.
@@ -22,8 +26,8 @@
 # - decisions 3 (GuardDuty EKS Protection, A) and 4 (GuardDuty Runtime Monitoring, B:
 #   left off, Falco the runtime control) are organization settings in envs/security
 #   (GuardDutyProtectionPlans), nothing in this root;
-# - decision 5 (B): the CI apply role's grant on the Secrets key, through EKS only
-#   (var.eks_cluster_creator_grant, via-eks);
+# - decision 5 (B): the CI apply role's grant on the Secrets key, through EKS only,
+#   built into modules/eks-cluster with no input;
 # - decision 6 (A): session-tag conditions in the Pod Identity roles' trust, built into
 #   modules/eks-cluster and modules/eks-karpenter with no input;
 # - decision 7 (C): the EBS CSI driver's role gets
@@ -58,6 +62,10 @@ locals {
   # expected to create workloads and webhooks (the persistence alarms, audit.tf)
   eks_audit_expected_users = ["arn:aws:sts::*:assumed-role/rl-aws-github-demo-apply/*"]
 
+  # The cluster's creator, given the grant on the Secrets key that CreateCluster needs
+  # (step 1.4 decision 5, B)
+  eks_cluster_creator_arns = [local.demo_apply_role_arn]
+
   # Step 1.5 decision 3 (A, answered 2026-12-29, recording pending), applied to the
   # managed node group's role as well
   eks_node_role_ssm_managed_instance_core = false
@@ -72,9 +80,8 @@ module "eks" {
 
   # PENDING step 1.4 decision 10
   key_administrator_arns = local.eks_key_administrator_arns
-  # Step 1.4 decision 5, decided 2026-12-29: B
-  cluster_creator_arns  = [local.demo_apply_role_arn]
-  cluster_creator_grant = var.eks_cluster_creator_grant
+  # Step 1.4 decision 5 (B)
+  cluster_creator_arns = local.eks_cluster_creator_arns
 
   node_role_ssm_managed_instance_core = local.eks_node_role_ssm_managed_instance_core
 

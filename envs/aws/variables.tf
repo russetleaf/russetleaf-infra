@@ -35,7 +35,7 @@ variable "dns_firewall_managed_threat_list_ids" {
 }
 
 variable "dns_firewall_mode" {
-  description = "What DNS Firewall does with a lookup outside the allow-list: ALERT for the first demo, while the Resolver query logs show whether dns-allowed-domains.txt is complete, then BLOCK (plan step 1.3). The switch is a pull request that changes this default."
+  description = "What DNS Firewall does with a lookup outside the allow-list: ALERT for the first demo, while the Resolver query logs show whether dns-allowed-domains.txt is complete, then BLOCK (plan step 1.3). The switch is a pull request that changes this default. The managed malware and botnet list rules take this mode too, as built; whether they block from the first demo instead is pending the operator (the step 1.3 spec's pending decision on the managed-list rules in the first demo, built as its option B)."
   type        = string
   default     = "ALERT"
 
@@ -134,14 +134,6 @@ variable "eks_key_administrator_arns" {
     condition     = length(var.eks_key_administrator_arns) > 0
     error_message = "eks_key_administrator_arns names at least one custodian of the Secrets key."
   }
-}
-
-# Decision 5 of the step 1.4 spec (the cluster creator's grant on the Secrets key),
-# decided 2026-12-29: B; the creator is the CI apply role, which calls CreateCluster.
-variable "eks_cluster_creator_grant" {
-  description = "Step 1.4 decision 5, decided 2026-12-29: B. The CI apply role's grant on the Secrets key for CreateCluster: via-eks (B), caller-account (A) or none (C), as modules/eks-cluster's cluster_creator_grant."
-  type        = string
-  default     = "via-eks"
 }
 
 # Pending the operator: decision 9 of the step 1.4 spec (WireGuard between the EKS nodes

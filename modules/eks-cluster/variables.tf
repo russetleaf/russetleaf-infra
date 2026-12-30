@@ -77,7 +77,7 @@ variable "key_administrator_arns" {
 }
 
 variable "cluster_creator_arns" {
-  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key as AWS requires, in the form cluster_creator_grant sets (kms.tf)."
+  description = "The principals that call CreateCluster (the CI apply role), given kms:CreateGrant and kms:DescribeKey on the Secrets key as AWS requires, limited by kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com (decision 5 of the step 1.4 spec, decided 2026-12-29: B; kms.tf)."
   type        = list(string)
   nullable    = false
 
@@ -87,17 +87,6 @@ variable "cluster_creator_arns" {
       can(regex("^arn:aws:iam::[0-9]{12}:role/", a))
     ])
     error_message = "cluster_creator_arns names at least one IAM role ARN."
-  }
-}
-
-variable "cluster_creator_grant" {
-  description = "PENDING the operator, decision 5 of the step 1.4 spec; the default is the recommendation, B. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
-  type        = string
-  default     = "via-eks"
-
-  validation {
-    condition     = contains(["via-eks", "caller-account", "none"], var.cluster_creator_grant)
-    error_message = "cluster_creator_grant is via-eks, caller-account or none."
   }
 }
 
