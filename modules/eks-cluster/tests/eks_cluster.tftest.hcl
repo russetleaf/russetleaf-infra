@@ -250,13 +250,13 @@ run "node_role_with_ssm" {
   }
 }
 
-# Step 1.4 decision 5, pending: the default is the recommendation, B
+# Step 1.4 decision 5, decided 2026-12-29: B, the default
 run "creator_grant_via_eks_by_default" {
   command = plan
 
   assert {
     condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111", "kms:ViaService" = "eks.us-east-1.amazonaws.com" })
-    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, pending; recommendation B)."
+    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, decided B)."
   }
 
   assert {
@@ -364,13 +364,13 @@ run "refuses_unknown_ebs_csi_policy" {
   expect_failures = [var.ebs_csi_driver_policy]
 }
 
-# Step 1.4 decision 8, pending: the default is the recommendation, A; B is not built
+# Step 1.4 decision 8, decided 2026-12-29: A, the default; B is not built
 run "audit_log_encryption_aws_managed_by_default" {
   command = plan
 
   assert {
     condition     = aws_kinesis_firehose_delivery_stream.audit.server_side_encryption[0].key_type == "AWS_OWNED_CMK" && aws_cloudwatch_log_group.cluster.kms_key_id == null
-    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, pending; recommendation A)."
+    error_message = "The audit log's copies use AWS-managed encryption by default (step 1.4 decision 8, decided A)."
   }
 }
 

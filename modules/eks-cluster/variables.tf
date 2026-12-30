@@ -91,7 +91,7 @@ variable "cluster_creator_arns" {
 }
 
 variable "cluster_creator_grant" {
-  description = "PENDING the operator, decision 5 of the step 1.4 spec; the default is the recommendation, B. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
+  description = "Decision 5 of the step 1.4 spec was decided 2026-12-29: B (via-eks), the default. The creator's grant on the Secrets key: via-eks (B: kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), caller-account (A: kms:CallerAccount only) or none (C: no CreatorGrants statement)."
   type        = string
   default     = "via-eks"
 
@@ -113,13 +113,13 @@ variable "ebs_csi_driver_policy" {
 }
 
 variable "audit_log_encryption" {
-  description = "PENDING the operator, decision 8 of the step 1.4 spec (cryptography); the default is the recommendation, A. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, is not built and is refused until the operator chooses it."
+  description = "Decision 8 of the step 1.4 spec (cryptography) was decided 2026-12-29: A (aws-managed), the default. The encryption of the audit log's CloudWatch log group and Firehose stream: aws-managed (A: CloudWatch Logs' own keys and a Firehose AWS-owned key). Option B, a customer-managed key alias/rl-<site>-eks-audit, was not chosen and is not built."
   type        = string
   default     = "aws-managed"
 
   validation {
     condition     = var.audit_log_encryption == "aws-managed"
-    error_message = "audit_log_encryption is aws-managed: the customer-managed key (step 1.4 decision 8, option B) is built only once the operator chooses it."
+    error_message = "audit_log_encryption is aws-managed: step 1.4 decision 8 was decided A; the customer-managed key of option B is not built."
   }
 }
 

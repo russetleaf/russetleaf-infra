@@ -3,13 +3,13 @@
 # minimum waiting period, when the demo stack is destroyed (step 1.4 spec, "Secrets
 # key"). The custodians administer it and never use it; the cluster role uses it.
 #
-# Pending the operator, decision 5 of the step 1.4 spec: AWS's "Encrypt Kubernetes
+# Decision 5 of the step 1.4 spec, decided 2026-12-29: B. AWS's "Encrypt Kubernetes
 # secrets with KMS" page says "make sure that the kms:DescribeKey and kms:CreateGrant
 # actions are permitted on the policy for the principal that calls the create-cluster
 # API", which the spec's "use only to the cluster role" does not include. The
 # CreatorGrants statement below gives that grant to var.cluster_creator_arns (the CI
 # apply role) in the form var.cluster_creator_grant sets; its default, via-eks, is the
-# spec's recommendation (B), labelled pending until the operator answers.
+# operator's answer (B).
 #
 # Whether the CI apply role is one of var.key_administrator_arns is also pending the
 # operator: decision 10 of the step 1.4 spec.
@@ -84,8 +84,8 @@ data "aws_iam_policy_document" "secrets_key" {
     }
   }
 
-  # Pending the operator (see the header): the creator's grant for CreateCluster,
-  # decision 5 of the step 1.4 spec; left out when var.cluster_creator_grant is none
+  # The creator's grant for CreateCluster (see the header), decision 5 of the step
+  # 1.4 spec, decided B; left out when var.cluster_creator_grant is none
   dynamic "statement" {
     for_each = local.creator_grant_statements
     content {
