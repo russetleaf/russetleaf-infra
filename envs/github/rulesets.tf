@@ -1,33 +1,44 @@
 # Each repo's ruleset `main`, imported as step 1.1 and the GitHub organization guide
 # (Part 8) set it by hand (step 2.4); a change is made here, never in the settings page.
+# russetleaf-llm-summarizer had no ruleset `main`; its ruleset is a new resource, without
+# an `import` block (merge-gate decision 9, answered A by the operator on 2026-12-30).
 
 locals {
   # The GitHub Actions app: only checks from the repos' own workflows count
   actions_app_id = 15368
 
+  # The summarizer's checks are the check runs GitHub Actions reported on its `main`
+  # on 2026-12-30, less `analysis` (OpenSSF Scorecard), which runs on pushes to `main`
+  # and on a schedule, never on a pull request, so requiring it would stop every merge
   ruleset_checks = {
-    "russetleaf-docs"      = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
-    "russetleaf-gitops"    = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
-    "russetleaf-infra"     = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
-    "russetleaf-wordpress" = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
+    "russetleaf-docs"           = ["build", "checks / bash", "checks / docs", "security / checkov", "security / gitleaks", "security / zizmor", "python-tools"]
+    "russetleaf-gitops"         = ["bash / bash", "docs / docs", "manifests", "security / checkov", "security / gitleaks", "security / zizmor"]
+    "russetleaf-infra"          = ["bash / bash", "docs / docs", "plan-github", "security / checkov", "security / gitleaks", "security / zizmor", "static"]
+    "russetleaf-llm-summarizer" = ["bash / bash", "docs / docs", "python-audit", "python-lint", "python-test", "security / checkov", "security / gitleaks", "security / zizmor"]
+    "russetleaf-wordpress"      = ["bash / bash", "docs / docs", "security / checkov", "security / gitleaks", "security / zizmor", "dependency-review"]
   }
 
   # russetleaf-infra requires a branch to be up to date with main before merging, so
   # the saved plan its apply uses was made from the code that merged (step 2.4 spec,
   # decision 7)
   ruleset_strict = {
-    "russetleaf-docs"      = false
-    "russetleaf-gitops"    = false
-    "russetleaf-infra"     = true
-    "russetleaf-wordpress" = false
+    "russetleaf-docs"           = false
+    "russetleaf-gitops"         = false
+    "russetleaf-infra"          = true
+    "russetleaf-llm-summarizer" = false
+    "russetleaf-wordpress"      = false
   }
 
+  # The rulesets `main` set by hand, imported
   ruleset_ids = {
     "russetleaf-docs"      = 28369460
     "russetleaf-gitops"    = 28369462
     "russetleaf-infra"     = 28369464
     "russetleaf-wordpress" = 28369465
   }
+
+  # The five repositories with a ruleset `main`
+  main_ruleset_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-llm-summarizer"]))
 }
 
 import {
@@ -37,7 +48,7 @@ import {
 }
 
 resource "github_repository_ruleset" "main" {
-  for_each = local.ruleset_ids
+  for_each = local.main_ruleset_repos
 
   repository  = each.key
   name        = "main"
@@ -125,30 +136,18 @@ resource "github_repository_ruleset" "main" {
 # applies the most restrictive version of a rule across rulesets, so `merge-gate` adds
 # to `main`'s required checks.
 #
-# In the four repositories with a ruleset `main`. russetleaf-llm-summarizer stays in the
-# list but behind var.merge_gate_include_summarizer, false by default, so nothing changes
-# there until the operator answers: PENDING merge-gate decision 9: whether the
-# summarizer gets the full main ruleset (signatures, no deletion or force push, PR
-# required) as well as merge-gate. Its `main` has no other ruleset, so the gate alone
-# would be a control and a scope change made without that answer. New resources without
-# `import` blocks. The check's workflow must be on each repository's `main` before this
-# is applied, or every merge there waits on a check that never reports.
+# In the five repositories with a ruleset `main`, russetleaf-llm-summarizer included
+# (merge-gate decision 9, answered A by the operator on 2026-12-30: the full ruleset
+# `main` and `merge-gate`). New resources without `import` blocks. The check's workflow
+# must be on each repository's `main` before this is applied, or every merge there waits
+# on a check that never reports.
 #
 # The App is russetleaf-agent-push (merge-gate decision 3, answered A on 2026-12-30);
-# its ID is var.agent_push_app_id. The App is `exempt` on `main-updates` in the four
+# its ID is var.agent_push_app_id. The App is `exempt` on `main-updates` in the five
 # repositories with a ruleset `main` (merge-gate decision 5, answered A on 2026-12-30),
 # from the same apply that creates this ruleset, never before it. The approver's ID is
 # the organization Actions variable MERGE_GATE_APPROVER, set in actions.tf (decision
 # 7, answered A on 2026-12-30).
-
-locals {
-  # PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset
-  # (signatures, no deletion or force push, PR required) as well as merge-gate
-  merge_gate_repos = toset(concat(
-    keys(local.ruleset_ids),
-    var.merge_gate_include_summarizer ? ["russetleaf-llm-summarizer"] : []
-  ))
-}
 
 resource "github_repository_ruleset" "merge_gate" {
   # Created only once both prerequisites of decision 8 A's pass are in force: the
@@ -158,7 +157,7 @@ resource "github_repository_ruleset" "merge_gate" {
   # operator opens would be blocked, so while var.merge_gate_operator_path_ready is
   # false the set is empty and no merge-gate ruleset exists; the rest of the root plans
   # and applies as before.
-  for_each = var.merge_gate_operator_path_ready ? local.merge_gate_repos : toset([])
+  for_each = var.merge_gate_operator_path_ready ? local.main_ruleset_repos : toset([])
 
   repository  = each.key
   name        = "merge-gate"
@@ -217,8 +216,12 @@ locals {
   # The App russetleaf-renovate (GET /apps/russetleaf-renovate)
   renovate_app_id = 5997615
 
-  # The repositories the App russetleaf-agent-push is installed on (decision 2)
-  agent_push_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-agent-state"]))
+  # The repositories russetleaf-renovate is installed on: the four public ones
+  renovate_repos = toset(keys(local.ruleset_ids))
+
+  # The repositories the App russetleaf-agent-push is installed on (decision 2, with
+  # russetleaf-llm-summarizer added by merge-gate decision 9, answered A on 2026-12-30)
+  agent_push_repos = toset(concat(tolist(local.main_ruleset_repos), ["russetleaf-agent-state"]))
 
   # fnmatch: `**/*` matches any number of slashes, so `agent/wip/<name>` too
   agent_branch_pattern = "refs/heads/agent/**/*"
@@ -246,7 +249,7 @@ resource "github_repository_ruleset" "agent_branches" {
   }
 
   dynamic "bypass_actors" {
-    for_each = each.key == "russetleaf-agent-state" ? [] : [local.renovate_app_id]
+    for_each = contains(local.renovate_repos, each.key) ? [local.renovate_app_id] : []
     content {
       actor_id    = bypass_actors.value
       actor_type  = "Integration"
@@ -308,8 +311,9 @@ resource "github_repository_ruleset" "agent_branch_rules" {
 # pushes, only the operator and the App update it, both `always` (decision 7, answer A).
 #
 # Merge-gate decision 5, answered A by the operator on 2026-12-30: the agents' App is
-# `exempt` here too, in the four repositories with a ruleset `main` only (not
-# russetleaf-llm-summarizer, which is merge-gate decision 9, pending), so it can merge
+# `exempt` here too, in the five repositories with a ruleset `main` only
+# (russetleaf-llm-summarizer included by merge-gate decision 9, answered A on
+# 2026-12-30), so it can merge
 # non-production pull requests, while the ruleset `main` and the ruleset `merge-gate`,
 # which hold no bypass for it (their postconditions check this), still refuse its merge
 # of a production change without the operator's approval. That answer rests on the
@@ -330,10 +334,16 @@ resource "github_repository_ruleset" "main_updates" {
     bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
   }
 
-  bypass_actors {
-    actor_id    = each.key == "russetleaf-agent-state" ? var.agent_push_app_id : local.renovate_app_id
-    actor_type  = "Integration"
-    bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
+  # In russetleaf-agent-state the agents' App, `always`; in the four public repositories
+  # Renovate, `exempt`; in russetleaf-llm-summarizer, where Renovate is not installed,
+  # neither
+  dynamic "bypass_actors" {
+    for_each = each.key == "russetleaf-agent-state" ? [var.agent_push_app_id] : contains(local.renovate_repos, each.key) ? [local.renovate_app_id] : []
+    content {
+      actor_id    = bypass_actors.value
+      actor_type  = "Integration"
+      bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
+    }
   }
 
   # Merge-gate decision 5, answer A: the agents' App, `exempt`, outside
@@ -374,7 +384,7 @@ resource "github_repository_ruleset" "main_updates" {
           : actor.bypass_mode == "exempt" && var.merge_gate_operator_path_ready
         )
       ])
-      error_message = "The agents' App is exempt on main-updates only in the four repositories with a ruleset main, and only while the ruleset merge-gate is in force (merge-gate decision 5, answer A)."
+      error_message = "The agents' App is exempt on main-updates only in the five repositories with a ruleset main, and only while the ruleset merge-gate is in force (merge-gate decision 5, answer A)."
     }
   }
 }

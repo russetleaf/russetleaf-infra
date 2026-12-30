@@ -34,13 +34,6 @@ variable "agent_push_app_id" {
 # without the operator's approval. The App is russetleaf-agent-push (agent-merge-gate
 # spec, decision 3, answered A on 2026-12-30), so its ID is var.agent_push_app_id above.
 
-variable "merge_gate_include_summarizer" {
-  description = "PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset (signatures, no deletion or force push, PR required) as well as merge-gate. While false (the default), russetleaf-llm-summarizer gets no `merge-gate` ruleset and nothing changes there; set to true only once the operator has answered that brief."
-  type        = bool
-  default     = false
-  nullable    = false
-}
-
 # Merge-gate decision 8, answered A on 2026-12-30: the check's pass for the operator's own
 # pull requests stays off until its two prerequisites are in force, and without that pass
 # the ruleset `merge-gate` blocks every production pull request the operator opens.
