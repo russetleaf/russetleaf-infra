@@ -73,7 +73,7 @@ run "controller_through_pod_identity" {
       jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-namespace"] == "kube-system" &&
       jsondecode(data.aws_iam_policy_document.controller_trust.json).Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-service-account"] == "karpenter"
     )
-    error_message = "By default the trust requires kube-system/karpenter on rl-use1 (step 1.4 decision 6, pending; recommendation A)."
+    error_message = "By default the trust requires kube-system/karpenter on rl-use1 (step 1.4 decision 6, decided A)."
   }
 
   assert {

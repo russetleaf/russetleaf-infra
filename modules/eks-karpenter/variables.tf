@@ -37,7 +37,7 @@ variable "node_role_ssm_managed_instance_core" {
 }
 
 variable "pod_identity_trust_session_tags" {
-  description = "PENDING the operator, decision 6 of the step 1.4 spec; the default is the recommendation, A. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
+  description = "Decision 6 of the step 1.4 spec, decided A; the default is A. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A, decided), or trusts by aws:SourceOrgId only (false, B, not chosen)."
   type        = bool
   default     = true
 }
