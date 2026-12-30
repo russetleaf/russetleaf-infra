@@ -76,7 +76,7 @@ resource "aws_db_parameter_group" "this" {
 # Under B they take alias/rl-aws-rds through a kms_key_arn input, and the skip goes.
 resource "aws_cloudwatch_log_group" "db" {
   # checkov:skip=CKV_AWS_158:PENDING the operator, step 1.6 spec pending decision 2026-12-29 on the RDS log groups' key (cryptography), built as option A, CloudWatch Logs' own AES-GCM encryption. Requirement: the instance's error and slow query logs for the demo session and its load tests; used only for that. Controls: IAM in russetleaf-aws, 7-day retention, destroyed with the demo stack
-  # checkov:skip=CKV_AWS_338:Kept 7 days on purpose: the error and slow query logs serve the demo session and its load tests only
+  # checkov:skip=CKV_AWS_338:PENDING the operator: no decision in the Phase 3 step 1.6 spec or the decision log records the 7-day retention (the check asks for at least 1 year). As built: the error and slow query logs serve the demo session and its load tests only; controls: IAM in russetleaf-aws, destroyed with the demo stack
   for_each = toset(["error", "slowquery"])
 
   name              = "/aws/rds/instance/${var.name}/${each.key}"
@@ -85,7 +85,7 @@ resource "aws_cloudwatch_log_group" "db" {
 }
 
 resource "aws_db_instance" "this" {
-  # checkov:skip=CKV_AWS_293:Deletion protection is off because the demo stack is destroyed after every demo (ADR 3006); the final snapshot keeps the content and the key outlives the stack
+  # checkov:skip=CKV_AWS_293:PENDING the operator: no decision in the Phase 3 step 1.6 spec or the statement of applicability records RDS deletion protection off (ADR 3006 sets only that the demo stack is destroyed after every demo). As built: off, so demo-down can delete the instance; controls: skip_final_snapshot false, the final snapshot restored at the next demo-up, the key in envs/aws-edge with prevent_destroy
   # checkov:skip=CKV_AWS_118:Enhanced Monitoring is not used: CloudWatch Database Insights in Standard mode gives database load and the top SQL statements (Phase 3 design), and the CloudWatch metrics feed the step 1.7 alarms
   # checkov:skip=CKV_AWS_161:IAM database authentication on the instance follows step 1.6 decision 2 (var.proxy_auth_scheme), on under IAM_AUTH and off only under the SECRETS fallback; the security group admits the proxy, whose clients log in with IAM tokens over TLS, and, by step 1.6 decision 8 (B), the db-setup Job from the EKS pods, which logs in straight to the instance as the RDS-managed master user over TLS (require_secure_transport)
   identifier     = var.name

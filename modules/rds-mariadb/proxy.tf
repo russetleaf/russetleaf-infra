@@ -29,7 +29,7 @@ resource "aws_secretsmanager_secret" "app" {
   # The demo stack's secrets key, alias/rl-aws-secrets (step 1.6 decision 7: B):
   # its policy lets only the proxy's and db-setup's roles decrypt, through Secrets
   # Manager
-  # checkov:skip=CKV2_AWS_57:Rotation is built when var.wordpress_secret_rotation_lambda_arn is set (the plan's fallback, alternating users); the secret is created anew with every demo stack
+  # checkov:skip=CKV2_AWS_57:Requirement: the SECRETS fallback only (step 1.6 decision 2: A drops this secret once the spike shows IAM from the proxy to MariaDB works), for the proxy to log in as wordpress. Scope: read only by the proxy and db-setup roles through alias/rl-aws-secrets (decision 7: B), created anew with every demo stack. Rotation, the plan fallback of alternating users every 30 days, is built when var.wordpress_secret_rotation_lambda_arn is set; with it null there is none, PENDING step 1.6 decision 2 spike result
   count = local.iam_auth ? 0 : 1
 
   name        = local.app_secret_name
