@@ -22,8 +22,12 @@ jobs:
   destroy:
     name: Destroy envs/aws
     if: github.ref == 'refs/heads/main'
-    # The on-premises ARC runners (Phase 1 step 5.5), so the later steps reach the EKS
-    # API endpoint, restricted to the main network's address (ADR 3004)
+    # PENDING Phase 3 step 1.1 decision 3 (which runners the demo workflows use;
+    # recommendation A, dispatch to the private russetleaf-onprem-jobs). rl-onprem, as
+    # ADR 3006 wrote it, is a placeholder: step 5.5 decision 3 bars the self-hosted
+    # label in public repositories, so a job here would queue and never run. The
+    # on-premises runners are needed because the EKS API endpoint accepts only the main
+    # network's address (ADR 3004)
     runs-on: rl-onprem
     # Inside the role's one-hour session, which is not renewed during the run
     timeout-minutes: 55
@@ -50,14 +54,36 @@ jobs:
           echo "::add-mask::${ROLE}"
           { echo "AWS_ROLE_ARN=${ROLE}"; echo "AWS_WEB_IDENTITY_TOKEN_FILE=${RUNNER_TEMP}/oidc-token"; } >> "${GITHUB_ENV}"
       - name: Read the state passphrase
+        # The secrets are in rl-shared, another account, so they are read by their full
+        # ARNs (a name finds only the caller's own account's secrets); the ARNs hold the
+        # account ID, so they are apply environment secrets, masked, like the role's ARN
+        env:
+          PASS_ARN: ${{ secrets.STATE_PASSPHRASE_SECRET_ARN }}
+          PREV_ARN: ${{ secrets.STATE_PASSPHRASE_PREVIOUS_SECRET_ARN }}
         run: |
-          pass="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase --query SecretString --output text)"
+          echo "::add-mask::${PASS_ARN}"
+          echo "::add-mask::${PREV_ARN}"
+          pass="$(aws secretsmanager get-secret-value --secret-id "${PASS_ARN}" --query SecretString --output text)"
           echo "::add-mask::${pass}"
-          # During a passphrase rotation only: the old passphrase, for the fallback
-          prev="$(aws secretsmanager get-secret-value --secret-id rl/org/opentofu/state-passphrase-previous --query SecretString --output text 2>/dev/null || true)"
+          # During a passphrase rotation only: the old passphrase, for the fallback. The
+          # secret has no value until the first rotation (bootstrap/passphrase.tf creates
+          # it with no version; the state runbook expects ResourceNotFoundException), so a
+          # failed read is not an error, as in opentofu-apply.yml
+          prev="$(aws secretsmanager get-secret-value --secret-id "${PREV_ARN}" --query SecretString --output text 2>/dev/null || true)"
           if [ -n "${prev}" ] && [ "${prev}" != "-" ]; then echo "::add-mask::${prev}"; echo "TF_VAR_state_passphrase_previous=${prev}" >> "${GITHUB_ENV}"; fi
           echo "TF_VAR_state_passphrase=${pass}" >> "${GITHUB_ENV}"
+      - name: Check the root's files kept out of Git
+        # PENDING Phase 3 step 1.1 decision 4 (russetleaf-docs pull request #729; the
+        # step 1.1 spec, "Decisions"; recommendation A, apply environment secrets, one
+        # value each): envs/aws needs backend.hcl (the state key's ARN) and
+        # aws.auto.tfvars (account IDs, the Log Archive bucket, the managed domain
+        # lists, the main network's address), both ignored by Git; until it is
+        # answered, the run stops here
+        run: |
+          missing=""
+          for f in backend.hcl aws.auto.tfvars; do [ -f "${ROOT}/${f}" ] || missing="${missing} ${f}"; done
+          if [ -n "${missing}" ]; then echo "::error::${ROOT} lacks${missing}: where the workflow gets them is pending Phase 3 step 1.1 decision 4 (the envs/github README)"; exit 1; fi
       - name: Destroy envs/aws
         run: |
-          tofu -chdir="${ROOT}" init -input=false -no-color
+          tofu -chdir="${ROOT}" init -input=false -no-color -backend-config=backend.hcl
           tofu -chdir="${ROOT}" destroy -input=false -no-color -auto-approve
