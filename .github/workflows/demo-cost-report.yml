@@ -6,11 +6,15 @@ name: demo-cost-report
 # against the $0.70/hour estimate.
 # Cost Explorer's data lags about 24 hours, so the run is daily.
 #
-# Not yet wired: step 4.2 adds the OIDC role (ce:GetCostAndUsage only, its trust
-# limited to main and this workflow's name) and the #rl-costs webhook secret, and
-# then sets the repository variable DEMO_COST_REPORT_ENABLED to true. Until then the
-# job is skipped, so the schedule raises no failures. The places for both are marked
-# below; this draft holds no role and no secret.
+# Wired for step 4.2: the job runs in the cost-report environment (envs/github), whose
+# two secrets are the role's ARN (AWS_ROLE_COST_REPORT) and the #rl-costs incoming
+# webhook's URL (SLACK_WEBHOOK_RL_COSTS). It signs in with rl-aws-github-cost-report
+# (bootstrap/cost-report-role.tf: ce:GetCostAndUsage only, trusted for this workflow's
+# name in that environment on main; the step 4.2 spec's decision 2 is PENDING the
+# operator, drafted at option A, a role in russetleaf-aws). The job stays skipped
+# until step 4.2's hand-off has applied the role, set both secrets and set the
+# repository variable DEMO_COST_REPORT_ENABLED to true, so the schedule raises no
+# failures before then.
 on:
   schedule:
     # Daily at 09:00 New York time (ADR 1062)
@@ -28,9 +32,14 @@ jobs:
     if: vars.DEMO_COST_REPORT_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Only this environment's jobs, on main, may assume the role, and only they read
+    # its secrets
+    environment: cost-report
     permissions:
       contents: read
-      # id-token: write is added with the role, in step 4.2
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -38,8 +47,14 @@ jobs:
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           install_args: awscli
-      # Step 4.2: "Sign in to AWS with the cost-report role (OIDC)", as opentofu-drift.yml
-      # signs in, with the role's ARN from a secret.
+      - name: Sign in to AWS with the cost report role (OIDC)
+        env:
+          ROLE: ${{ secrets.AWS_ROLE_COST_REPORT }}
+        run: |
+          curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r .value > "${RUNNER_TEMP}/oidc-token"
+          echo "::add-mask::${ROLE}"
+          { echo "AWS_ROLE_ARN=${ROLE}"; echo "AWS_WEB_IDENTITY_TOKEN_FILE=${RUNNER_TEMP}/oidc-token"; } >> "${GITHUB_ENV}"
       - name: Write the report
         id: report
         env:
@@ -53,6 +68,18 @@ jobs:
           else
             echo "No demo to report." >> "${GITHUB_STEP_SUMMARY}"
           fi
-      # Step 4.2: "Post to #rl-costs" when steps.report.outputs.found is true, sending
-      # report.json to the webhook from Python with the URL read from the environment,
-      # never on a command line, as opentofu-drift.yml posts to #rl-security.
+      - name: Post to #rl-costs
+        if: steps.report.outputs.found == 'true'
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK_RL_COSTS }}
+        run: |
+          # The webhook URL is a secret: read by Python from the environment, never put on
+          # a command line; report.json is already the body of a Slack message
+          python3 - <<'PY'
+          import os, pathlib, urllib.request
+          body = pathlib.Path(os.environ["RUNNER_TEMP"], "report.json").read_bytes()
+          req = urllib.request.Request(os.environ["SLACK_WEBHOOK"], method="POST", data=body,
+                                       headers={"Content-type": "application/json"})
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print("Slack:", resp.status)
+          PY

@@ -28,3 +28,8 @@ output "audit_roles" {
     aws        = module.roles_aws.audit_role_arn
   }
 }
+
+output "cost_report_role_arn" {
+  description = "The demo cost report's role in russetleaf-aws (Phase 3 step 4.2, decision 2 pending at option A), for the cost-report environment's AWS_ROLE_COST_REPORT secret."
+  value       = aws_iam_role.cost_report.arn
+}
