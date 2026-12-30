@@ -43,7 +43,7 @@ variable "web_acl_arn" {
 }
 
 variable "security_headers" {
-  description = "Whether AWS's managed SecurityHeadersPolicy adds HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and X-XSS-Protection to every response; the Free plan allows AWS's managed response headers policies. On by default, pending the operator (step 5.2 spec, decision 14, proposed in russetleaf-docs #527, pending)."
+  description = "Whether AWS's managed SecurityHeadersPolicy adds HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and X-XSS-Protection to every response; the Free plan allows AWS's managed response headers policies. On by default, pending the operator (step 5.2 spec, decision 15, proposed in russetleaf-docs #527, pending)."
   type        = bool
   default     = true
 }

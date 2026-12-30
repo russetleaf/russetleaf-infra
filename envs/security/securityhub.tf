@@ -129,7 +129,7 @@ resource "aws_securityhub_automation_rule" "iam_28_member_accounts" {
 # policy above), so one rule in us-east-1 covers it. The distribution's ID is known only
 # after envs/onprem's apply creates it (its output media_distribution_id), so the rule
 # is created once var.onprem_media_distribution_id is set. Its name follows the two
-# rules above, pending the operator (step 5.2 spec, decision 18, proposed in
+# rules above, pending the operator (step 5.2 spec, decision 19, proposed in
 # russetleaf-docs #527, pending).
 resource "aws_securityhub_automation_rule" "cloudfront_media" {
   count    = var.onprem_media_distribution_id == null ? 0 : 1
