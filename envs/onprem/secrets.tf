@@ -19,6 +19,11 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # CrowdSec's Slack incoming webhook for #rl-security, a plain URL synced into the
+    # crowdsec namespace by External Secrets (step 7.9, improvement I1-201); set by hand.
+    # PENDING step 7.9 decisions 1, 3 and 5: merged and applied only once the operator
+    # has answered them.
+    "rl/onprem/crowdsec/slack-webhook" = "CrowdSec's Slack incoming webhook for #rl-security (set by hand)"
   }
 }
 
