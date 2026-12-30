@@ -10,7 +10,7 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `onprem.auto.tfvars.example`: russetleaf-onprem's account ID, kept out of Git. Copy it to `onprem.auto.tfvars`, which Git ignores and OpenTofu loads by itself, and fill it in.
 - `locals.tf`: the versions, the addresses and each node's interface and system disk.
 - `image.tf`: the Image Factory schematic and the Secure Boot installer image.
-- `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, the kubelet serving-certificate approver and metrics-server.
+- `manifests.tf`: the inline manifests, rendered from the charts, with Cilium's and Argo CD's values read from `russetleaf-gitops` at the commit `gitops_values_ref` in `locals.tf` names, the same files Argo CD applies (Renovate moves the commit forward): Cilium, Argo CD (with its ApplicationSet CRD replaced by one without a schema, since the chart's is about 1.5 MB, until step 3.1), the root Application, and the pod-to-node policy `deny-pods-to-node-control-ports` until step 6.3. The kubelet serving-certificate approver and metrics-server are not inline manifests: Argo CD installs them from `russetleaf-gitops`, also on a rebuild.
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
@@ -142,8 +142,6 @@ Expected, in full (the import also reads the data sources into the state, which 
 ```text
 data.helm_template.argocd
 data.helm_template.cilium
-data.helm_template.metrics_server
-data.http.cert_approver
 data.talos_client_configuration.this
 talos_machine_secrets.this
 ```
