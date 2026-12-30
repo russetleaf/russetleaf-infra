@@ -101,8 +101,10 @@ resource "github_repository_ruleset" "main" {
 # and `tools/`; in russetleaf-infra and russetleaf-gitops every path except `docs/` and
 # Markdown files; in russetleaf-wordpress its image, chart and workflow paths; each list
 # is on its own list. A filled Change section also makes it one: the body can add
-# production, never remove it. The App holds no bypass, so GitHub refuses an agent's
-# merge of a production change the check classifies as one, within the spec's known
+# production, never remove it. The App holds no bypass of `main` or `merge-gate` (its
+# `exempt` on `main-updates`, decision 5, lifts only that ruleset's update rule), so
+# GitHub refuses an agent's merge of a production change the check classifies as one,
+# within the spec's known
 # gaps: while agents can use the operator's `gh` sign-in they can approve as the
 # operator (closed by merge-gate decision 2, answered A, once built); a production
 # change in a path a list misses passes on the body's word; and on `pull_request`
@@ -133,8 +135,9 @@ resource "github_repository_ruleset" "main" {
 # is applied, or every merge there waits on a check that never reports.
 #
 # The App is russetleaf-agent-push (merge-gate decision 3, answered A on 2026-12-30);
-# its ID is var.agent_push_app_id. PENDING merge-gate decision 5: the App's
-# merges past `main-updates` (var.merge_gate_agent_app_merges). The approver's ID is
+# its ID is var.agent_push_app_id. The App is `exempt` on `main-updates` in the four
+# repositories with a ruleset `main` (merge-gate decision 5, answered A on 2026-12-30),
+# from the same apply that creates this ruleset, never before it. The approver's ID is
 # the organization Actions variable MERGE_GATE_APPROVER, set in actions.tf (decision
 # 7, answered A on 2026-12-30).
 
@@ -301,16 +304,19 @@ resource "github_repository_ruleset" "agent_branch_rules" {
 # passes, where the mode `pull_request` refused every merge that did not choose the
 # bypass. An exempt update leaves no bypass audit entry; the merge is still recorded as
 # the pull request's, and the separate ruleset `main` still requires a pull request
-# and its checks of everyone. The App is on no list here, so it still cannot update
-# `main`. In russetleaf-agent-state, where `main` takes direct pushes, only the
-# operator and the App update it, both `always` (decision 7, answer A).
+# and its checks of everyone. In russetleaf-agent-state, where `main` takes direct
+# pushes, only the operator and the App update it, both `always` (decision 7, answer A).
 #
-# PENDING merge-gate decision 5 (agent-merge-gate spec; its recommended option A): the
-# agents' App `exempt` here, in the four repositories with a ruleset `main` only, so it
-# can merge non-production pull requests, while the ruleset `main` and the required
-# check `merge-gate`, which hold no bypass for it, still refuse its merge of a
-# production change. Off until the operator answers: var.merge_gate_agent_app_merges is
-# false by default.
+# Merge-gate decision 5, answered A by the operator on 2026-12-30: the agents' App is
+# `exempt` here too, in the four repositories with a ruleset `main` only (not
+# russetleaf-llm-summarizer, which is merge-gate decision 9, pending), so it can merge
+# non-production pull requests, while the ruleset `main` and the ruleset `merge-gate`,
+# which hold no bypass for it (their postconditions check this), still refuse its merge
+# of a production change without the operator's approval. That answer rests on the
+# ruleset `merge-gate` being in force, so the App's entry exists only once
+# var.merge_gate_operator_path_ready creates that ruleset, and `depends_on` applies the
+# ruleset first. This changes the intent of the agent push credential spec's decision 3,
+# that the App cannot merge a pull request (an Update there).
 resource "github_repository_ruleset" "main_updates" {
   for_each = local.agent_push_repos
 
@@ -330,10 +336,10 @@ resource "github_repository_ruleset" "main_updates" {
     bypass_mode = each.key == "russetleaf-agent-state" ? "always" : "exempt"
   }
 
-  # PENDING merge-gate decision 5: the agents' App, `exempt`, outside
-  # russetleaf-agent-state, only once var.merge_gate_agent_app_merges is set
+  # Merge-gate decision 5, answer A: the agents' App, `exempt`, outside
+  # russetleaf-agent-state, once the ruleset `merge-gate` exists
   dynamic "bypass_actors" {
-    for_each = var.merge_gate_agent_app_merges && each.key != "russetleaf-agent-state" ? [var.agent_push_app_id] : []
+    for_each = var.merge_gate_operator_path_ready && each.key != "russetleaf-agent-state" ? [var.agent_push_app_id] : []
     content {
       actor_id    = bypass_actors.value
       actor_type  = "Integration"
@@ -350,6 +356,26 @@ resource "github_repository_ruleset" "main_updates" {
 
   rules {
     update = true
+  }
+
+  # The ruleset `merge-gate` is applied before the App's exemption (merge-gate decision
+  # 5, answer A)
+  depends_on = [github_repository_ruleset.merge_gate]
+
+  # The App holds `always` only in russetleaf-agent-state, and elsewhere only `exempt`,
+  # only while the ruleset `merge-gate` is in force (merge-gate decision 5, answer A)
+  lifecycle {
+    postcondition {
+      condition = alltrue([
+        for actor in self.bypass_actors :
+        actor.actor_type != "Integration" || actor.actor_id != var.agent_push_app_id || (
+          each.key == "russetleaf-agent-state"
+          ? actor.bypass_mode == "always"
+          : actor.bypass_mode == "exempt" && var.merge_gate_operator_path_ready
+        )
+      ])
+      error_message = "The agents' App is exempt on main-updates only in the four repositories with a ruleset main, and only while the ruleset merge-gate is in force (merge-gate decision 5, answer A)."
+    }
   }
 }
 

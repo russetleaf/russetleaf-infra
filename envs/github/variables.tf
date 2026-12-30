@@ -41,18 +41,11 @@ variable "merge_gate_include_summarizer" {
   nullable    = false
 }
 
-variable "merge_gate_agent_app_merges" {
-  description = "PENDING merge-gate decision 5 (agent-merge-gate spec): when true, the agents' App (var.agent_push_app_id, merge-gate decision 3, answer A) is an `exempt` bypass actor of the ruleset `main-updates` in the four repositories with a ruleset `main`, so it can merge non-production pull requests; the ruleset `main` and the check `merge-gate` still apply to it. False (the default) until the operator answers."
-  type        = bool
-  default     = false
-  nullable    = false
-}
-
 # Merge-gate decision 8, answered A on 2026-12-30: the check's pass for the operator's own
 # pull requests stays off until its two prerequisites are in force, and without that pass
 # the ruleset `merge-gate` blocks every production pull request the operator opens.
 variable "merge_gate_operator_path_ready" {
-  description = "Merge-gate decision 8, answer A: true only once the `rl-operator` account (merge-gate decision 2, answer A) and the `agent-branches` ruleset are in force, so the check's pass for the operator's own pull requests can be turned on. While this is false (the default), the ruleset `merge-gate` (rulesets.tf) has an empty for_each, so it is not created and the rest of the root is unaffected."
+  description = "Merge-gate decision 8, answer A: true only once the `rl-operator` account (merge-gate decision 2, answer A) and the `agent-branches` ruleset are in force, so the check's pass for the operator's own pull requests can be turned on. While this is false (the default), the ruleset `merge-gate` (rulesets.tf) has an empty for_each, so it is not created, and the agents' App is not yet `exempt` on `main-updates` (merge-gate decision 5, answered A on 2026-12-30), since that exemption rests on the ruleset `merge-gate`; the rest of the root is unaffected."
   type        = bool
   default     = false
   nullable    = false
