@@ -3,7 +3,8 @@
 # also covers the management account, as SCPs and RCPs never do (decision log,
 # 2026-12-20). Every policy is attached to Policy Staging first and tested in the
 # policy test account (the AWS Organization policy tests setup guide). AWS's guide
-# "Organizing Your AWS Environment Using Multiple Accounts" (Policy Staging OU):
+# "Organizing Your AWS Environment Using Multiple Accounts" (Policy Staging OU,
+# https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/procedural-ous.html#policy-staging-ou):
 # "Once you have tested changes in the Policy Staging OU, we recommend that you
 # temporarily associate the policy changes to a single account in the intended OU.
 # If the changes are ultimately targeting an OU, apply the changes to the intended
@@ -25,13 +26,15 @@ locals {
 
   # SCPs still being tried on Policy Staging, kept off the real OUs until their rollout
   # (ProtectLogArchiveBuckets waited here for the trail bucket's Object Lock retention,
-  # step 2.1b)
-  scps_in_policy_staging_only = []
+  # step 2.1b). RestrictRegionsBedrockProfile waits here for its test and for the
+  # operator's decision on its rollout (Phase 2 step 1.2; scps.tf); the real OUs keep
+  # RestrictRegions meanwhile.
+  scps_in_policy_staging_only = ["restrict_regions_bedrock_profile"]
 
   rollout_ou_scps = {
-    for pair in setproduct(setsubtract(keys(local.policy_staging_scps), local.scps_in_policy_staging_only), keys(local.rollout_ous)) :
+    for pair in setproduct(setsubtract(keys(local.all_scps), local.scps_in_policy_staging_only), keys(local.rollout_ous)) :
     "${pair[0]}/${pair[1]}" => {
-      policy_id = local.policy_staging_scps[pair[0]]
+      policy_id = local.all_scps[pair[0]]
       target_id = local.rollout_ous[pair[1]]
     }
   }
