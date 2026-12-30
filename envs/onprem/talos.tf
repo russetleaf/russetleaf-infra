@@ -220,6 +220,12 @@ locals {
     # (Sidero Labs' user namespaces guide, which uses 11255). Tried by hand with
     # talosctl in try mode before OpenTofu applies it, since the Talos provider has no
     # try mode.
+    #
+    # PENDING (step 6.5 decision 3, the operator's): this common document raises the
+    # limit on all three nodes, a departure from the KSPP setting (0) on each. Option A
+    # keeps it here; option B, the recommendation, moves it to russetleaf-infra #157's
+    # per-node sysctls map on rl-onprem-cp01 and rl-onprem-cp03 and removes it from
+    # here; option C removes it and reopens step 5.2's decision 4.
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "SysctlConfig"
