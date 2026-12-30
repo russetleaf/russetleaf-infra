@@ -246,7 +246,7 @@ module "security_events_policytest" {
 # takes decision 5's key, alias/rl-org-security-events, and the skip below goes.
 resource "aws_secretsmanager_secret" "firehose_access_key" {
   # checkov:skip=CKV_AWS_149:PENDING the operator, step 7.15 spec decision 7 (cryptography), built as option A, the AWS managed key aws/secretsmanager. Requirement: Firehose reads its HTTP endpoint access key only from Secrets Manager; the secret holds only that key. Controls: IAM limits reads to Firehose's role and the account's administrators, the managed key is used only through Secrets Manager in this account, the resource control policies, CloudTrail
-  # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value in both copies, not by a rotation Lambda
+  # checkov:skip=CKV2_AWS_57:PENDING the operator, step 7.15 spec (no decision records it yet): no record accepts this secret without automatic rotation or sets its interval (ADR 1061's table does not list it; decision 1 leaves "rotating the access key with the other secrets" for later). Requirement as built: Alloy holds the same value through rl/onprem/logging-aws/firehose-access-key, so a rotation function changing only this copy would make Alloy refuse every delivery; used only for rl/org/security-events/firehose-access-key; limited by IAM reads only by Firehose's role and the account's administrators, and CloudTrail recording every read
   provider = aws.security
 
   name        = "rl/org/security-events/firehose-access-key"
