@@ -296,7 +296,20 @@ Each admin hostname's route sets the origin parameter `access` (`required`, the 
 
 ### The tunnel token in the cluster
 
-cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`. The apply writes the token to the Secrets Manager entry `rl/onprem/cloudflared/tunnel-token` (`secrets.tf`), and the `ExternalSecret` of the same name in `russetleaf-gitops` (`platform/cloudflared/base/externalsecret.yaml`) writes the Secret from it and refreshes it hourly (improvement I1-106), so nothing is copied by hand: a replaced tunnel reaches the cluster at the next refresh, or at once with the `force-sync` annotation, as the [credential leak runbook](https://docs.russetleaf.dev/runbooks/credential-leak/#the-tunnels-token) does. Once the `cloudflared` Application has synced, with the WireGuard tunnel up and the operator's kubeconfig:
+cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`. The apply also writes the token to the Secrets Manager entry `rl/onprem/cloudflared/tunnel-token` (`secrets.tf`), but nothing in the cluster reads that entry yet: the `ExternalSecret` that will ([`russetleaf-gitops` pull request #87](https://github.com/russetleaf/russetleaf-gitops/pull/87), improvement I1-106) is not merged. Until it is merged and synced, the operator writes the Secret by hand. After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
+
+```bash
+kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
+tofu output -raw tunnel_token \
+  | kubectl -n cloudflared create secret generic cloudflared-tunnel-token --from-file=token=/dev/stdin
+kubectl -n cloudflared get secret cloudflared-tunnel-token -o jsonpath='{.data.token}' | wc -c
+```
+
+Expected: `namespace/cloudflared created` (or `configured`), `secret/cloudflared-tunnel-token created`, and a number above 100, the encoded token's length.
+
+#### After `russetleaf-gitops` pull request #87 is applied
+
+Once pull request #87 is merged and the `cloudflared` Application has synced, the `ExternalSecret` of the same name (`platform/cloudflared/base/externalsecret.yaml`) writes the Secret from the entry and refreshes it hourly, and it replaces the steps above: nothing is copied by hand, and a replaced tunnel reaches the cluster at the next refresh, or at once with the `force-sync` annotation, as the [credential leak runbook](https://docs.russetleaf.dev/runbooks/credential-leak/#the-tunnels-token) does. Whether the `ExternalSecret` takes over a Secret made by hand is rehearsed before that merge, under that pull request's "Before the merge". Then, with the WireGuard tunnel up and the operator's kubeconfig:
 
 ```bash
 kubectl -n cloudflared get externalsecret cloudflared-tunnel-token
