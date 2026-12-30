@@ -250,13 +250,13 @@ run "node_role_with_ssm" {
   }
 }
 
-# Step 1.4 decision 5, pending: the default is the recommendation, B
+# Step 1.4 decision 5, decided 2026-12-29: B, the default
 run "creator_grant_via_eks_by_default" {
   command = plan
 
   assert {
     condition     = local.creator_grant_conditions == tomap({ "kms:CallerAccount" = "111111111111", "kms:ViaService" = "eks.us-east-1.amazonaws.com" })
-    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, pending; recommendation B)."
+    error_message = "By default the creator's grant is limited to this account and to EKS (step 1.4 decision 5, decided 2026-12-29: B)."
   }
 
   assert {
