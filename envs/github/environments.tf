@@ -1,7 +1,8 @@
 # Each repo's environments (step 2.4): `apply` (OpenTofu's applies, with the operator as
 # required reviewer), `gitlab-sync` (the mirror), and in russetleaf-docs `github-pages`,
 # `renovate` and `slack-security`; each deploys only from `main`. In russetleaf-infra
-# also `plan` (below), from any branch. Their secrets are set by hand (the setup
+# also `plan` (below), from any branch, and `cost-report` (at the end, Phase 3 step
+# 4.2), from main. Their secrets are set by hand (the setup
 # guides) and are not managed here.
 
 locals {
@@ -73,5 +74,31 @@ resource "github_repository_environment_deployment_policy" "main" {
 
   repository     = each.value.repository
   environment    = github_repository_environment.this[each.key].environment
+  branch_pattern = "main"
+}
+
+# russetleaf-infra's `cost-report` environment (Phase 3 step 4.2 spec, "The webhook"):
+# the daily demo-cost-report workflow's job runs in it, so only that job reads its two
+# secrets, the cost report role's ARN (AWS_ROLE_COST_REPORT) and the #rl-costs
+# incoming webhook's URL (SLACK_WEBHOOK_RL_COSTS), both set by hand in step 4.2's
+# hand-off; and only its jobs, on main, can assume rl-aws-github-cost-report
+# (bootstrap/cost-report-role.tf, decision 2 pending at option A). No required
+# reviewer, since the job runs on a schedule; deploys from main only. New, so it is
+# created rather than imported.
+resource "github_repository_environment" "cost_report" {
+  repository          = "russetleaf-infra"
+  environment         = "cost-report"
+  can_admins_bypass   = true
+  prevent_self_review = false
+
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "cost_report_main" {
+  repository     = "russetleaf-infra"
+  environment    = github_repository_environment.cost_report.environment
   branch_pattern = "main"
 }

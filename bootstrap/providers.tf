@@ -77,3 +77,14 @@ provider "aws" {
     tags = local.default_tags
   }
 }
+
+provider "aws" {
+  alias               = "aws"
+  region              = "us-east-1"
+  profile             = "rl-aws-admin"
+  allowed_account_ids = [var.account_ids["aws"]]
+
+  default_tags {
+    tags = local.default_tags
+  }
+}
