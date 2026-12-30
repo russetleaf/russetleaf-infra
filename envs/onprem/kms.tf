@@ -1,7 +1,8 @@
 # The database backups' key (ADR 1043; Phase 1 step 2.3 spec, decision 11): the
 # account may administer it but not use it, so the operator's admin session cannot
-# decrypt a backup; only the backup user (GenerateDataKey and Decrypt, which "a
-# multipart upload" needs) and the restore and staging users (Decrypt) use it, through
+# decrypt a backup; only the backup user and the replica recovery's user
+# (GenerateDataKey and Decrypt, which "a multipart upload" needs, and the recovery's
+# reads) and the restore and staging users (Decrypt) use it, through
 # S3 only. Step 2.5 adds replication. With an S3 Bucket Key, "S3 Bucket Keys use the
 # bucket ARN as encryption context".
 
@@ -60,6 +61,28 @@ data "aws_iam_policy_document" "db_backups_key" {
     principals {
       type        = "AWS"
       identifiers = [aws_iam_user.cluster["db-backup"].arn]
+    }
+    dynamic "condition" {
+      for_each = local.kms_via_s3
+      content {
+        test     = condition.value.test
+        variable = condition.value.variable
+        values   = condition.value.values
+      }
+    }
+  }
+
+  # The replica recovery's key writes and reads its physical backups, under the sibling
+  # prefix mariadb-physical/, which IAM keeps from the backup, restore and staging keys,
+  # scoped to mariadb/ (iam.tf); this key policy cannot tell prefixes apart, so IAM is
+  # the boundary
+  statement {
+    sid       = "PhysicalBackupReadWrite"
+    actions   = ["kms:GenerateDataKey", "kms:Decrypt"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = [aws_iam_user.cluster["db-physical-backup"].arn]
     }
     dynamic "condition" {
       for_each = local.kms_via_s3

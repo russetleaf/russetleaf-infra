@@ -15,6 +15,8 @@ locals {
     # wordpress namespace by External Secrets
     "rl/onprem/wordpress/db-backup-access-key"  = "MariaDB backups' scoped IAM access key (rl-onprem-db-backup)"
     "rl/onprem/wordpress/db-restore-access-key" = "MariaDB restores' scoped IAM access key (rl-onprem-db-restore)"
+    # MariaDB Operator's replica recovery's key (step 4.5)
+    "rl/onprem/wordpress/db-physical-backup-access-key" = "MariaDB replica recovery's scoped IAM access key (rl-onprem-db-physical-backup)"
     # Loki's key, and the audit archive's writer, synced into logging and logging-host
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
@@ -45,7 +47,7 @@ resource "aws_secretsmanager_secret_version" "external_secrets_key" {
 
 # The database jobs' keys, in the same form as External Secrets' own key (step 4.5)
 resource "aws_secretsmanager_secret_version" "db_keys" {
-  for_each = toset(["db-backup", "db-restore"])
+  for_each = toset(["db-backup", "db-restore", "db-physical-backup"])
 
   secret_id = aws_secretsmanager_secret.cluster["rl/onprem/wordpress/${each.key}-access-key"].id
   secret_string = jsonencode({
