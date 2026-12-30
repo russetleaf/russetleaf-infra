@@ -86,7 +86,7 @@ resource "aws_kms_alias" "state" {
 resource "aws_s3_bucket" "state" {
   # checkov:skip=CKV_AWS_144:Requirement: replication to the Backup account's Object Lock bucket in us-west-2 is step 2.5's work, not yet built (step 2.1 spec, Out of scope; disaster recovery plan); used only for the state bucket, until step 2.5's replication rule ends it; limited by versioning with old versions kept 90 days, prevent_destroy, and the state's own encryption by OpenTofu (ADR 1054)
   # checkov:skip=CKV_AWS_18:Requirement: a bucket's server access logs can go only to a bucket in its own account and Region, and the organization trail already records every object read and write of this bucket as S3 data events (step 2.1b spec, decision 12: S3.9 suppressed for the state bucket); used only for the state bucket; limited by those data events, delivered to Log Archive under Object Lock
-  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from the state bucket, since the organization trail's data events record every access (step 2.1b spec, decision 12); used only for the state bucket; limited by those data events and versioning
+  # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without S3 event notifications (see brief 290 for the trail bucket and step 4.6 decision 12). As built: none; used only for the state bucket; limited by those data events and versioning
   provider = aws.shared
 
   bucket = local.state_bucket_name

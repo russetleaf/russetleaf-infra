@@ -76,7 +76,7 @@ resource "aws_kms_alias" "config" {
 
 resource "aws_s3_bucket" "config" {
   # checkov:skip=CKV_AWS_144:Not justified by the records: the bucket is in neither step 2.5's scope nor the disaster recovery plan, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list); used only for rl-org-config-<suffix>; limited by Log Archive's separation from every workload account, versioning and the ProtectLogArchiveBuckets SCP, and SSE-KMS under alias/rl-org-config
-  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes Config's deliveries as they arrive: findings come from Config and Security Hub CSPM (step 2.1b spec), and step 7.15 forwards security events through EventBridge and Firehose, not bucket notifications (step 7.15 spec, decision 1); used only for rl-org-config-<suffix>; limited by its server access logs, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-config
+  # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without S3 event notifications (see brief 290 for the trail bucket and step 4.6 decision 12). As built: none; used only for rl-org-config-<suffix>; limited by its server access logs, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-config
   provider = aws.logs
 
   bucket = local.config_bucket_name
