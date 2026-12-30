@@ -79,13 +79,8 @@ run "defaults" {
   }
 
   assert {
-    condition     = toset(keys(aws_vpc_endpoint.interface)) == toset(["eks-auth", "secretsmanager", "sqs", "sts"]) && alltrue([for e in aws_vpc_endpoint.interface : e.vpc_endpoint_type == "Interface" && e.private_dns_enabled])
-    error_message = "EKS Auth, STS, SQS and Secrets Manager are reached through interface endpoints with private DNS."
-  }
-
-  assert {
-    condition     = aws_vpc_endpoint.interface["eks-auth"].service_name == "com.amazonaws.us-east-1.eks-auth" && aws_vpc_endpoint.interface["eks-auth"].tags["Name"] == "rl-use1-eks-auth"
-    error_message = "The EKS Auth endpoint, for EKS Pod Identity from the private subnets, is named rl-use1-eks-auth."
+    condition     = toset(keys(aws_vpc_endpoint.interface)) == toset(["secretsmanager", "sqs", "sts"]) && alltrue([for e in aws_vpc_endpoint.interface : e.vpc_endpoint_type == "Interface" && e.private_dns_enabled])
+    error_message = "STS, SQS and Secrets Manager are reached through interface endpoints with private DNS; EKS Auth is off until the step 1.3 spec's pending decision on it is answered."
   }
 
   assert {
@@ -96,6 +91,21 @@ run "defaults" {
   assert {
     condition     = aws_vpc_security_group_ingress_rule.endpoints_https.from_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.to_port == 443 && aws_vpc_security_group_ingress_rule.endpoints_https.cidr_ipv4 == "10.30.0.0/16"
     error_message = "The endpoints accept HTTPS from the VPC only."
+  }
+}
+
+run "eks_auth_endpoint_when_added" {
+  # The EKS Auth endpoint is pending the operator (step 1.3 spec, the pending decision
+  # on the eks-auth interface endpoint): off by default, built when added here
+  command = plan
+
+  variables {
+    interface_endpoint_services = ["eks-auth", "secretsmanager", "sqs", "sts"]
+  }
+
+  assert {
+    condition     = aws_vpc_endpoint.interface["eks-auth"].service_name == "com.amazonaws.us-east-1.eks-auth" && aws_vpc_endpoint.interface["eks-auth"].tags["Name"] == "rl-use1-eks-auth"
+    error_message = "The EKS Auth endpoint, for EKS Pod Identity from the private subnets, is named rl-use1-eks-auth."
   }
 }
 
@@ -167,7 +177,7 @@ run "dns_firewall_alert_by_default" {
 
   assert {
     condition     = alltrue([for r in aws_route53_resolver_firewall_rule.managed : r.action == "ALERT" && r.block_response == null && r.firewall_rule_group_id == aws_route53_resolver_firewall_rule_group.this.id])
-    error_message = "The managed-list rules alert in the first demo, in the VPC's rule group, as AWS advises for a new managed list."
+    error_message = "The managed-list rules take the catch-all rule's mode, alerting in the first demo, in the VPC's rule group (option B, as built while the step 1.3 spec's pending decision of 2026-12-29 waits on the operator)."
   }
 
   assert {
