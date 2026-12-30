@@ -10,8 +10,8 @@
 #   operator's PR): WordPress on a dedicated node pool, which is GitOps-side, so no
 #   isolated or dedicated node pool here;
 # - decision 3 (GuardDuty EKS Protection, decided 2026-12-29: A) and decision 4
-#   (Runtime Monitoring, pending the operator): nothing here, since GuardDuty's plans
-#   are set in envs/security's GuardDuty policy.
+#   (Runtime Monitoring, decided 2026-12-29: B, Falco only): nothing here, since
+#   GuardDuty's plans are set in envs/security's GuardDuty policy.
 
 data "aws_caller_identity" "current" {}
 

@@ -25,15 +25,19 @@
 # Decision 6 (session-tag conditions in the Pod Identity roles' trust) is decided
 # 2026-12-29: A, built into modules/eks-cluster and modules/eks-karpenter with no input.
 #
+# Decided 2026-12-29 (step 1.4 spec, Decisions):
+# - decision 4 (GuardDuty Runtime Monitoring), B: Falco only, Runtime Monitoring off;
+#   like decision 3 (EKS Protection, decided 2026-12-29: A), it is an organization
+#   setting in envs/security (GuardDutyProtectionPlans), nothing in this root;
+# - decision 7 (the EBS CSI driver's managed policy), C:
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy; not built yet: modules/eks-cluster's
+#   ebs_csi_driver_policy still defaults to AmazonEBSCSIDriverPolicyV2 (A) until C is
+#   built;
+# - decision 8 (keys for the audit log's Firehose stream and log group), A:
+#   AWS-managed encryption, modules/eks-cluster's audit_log_encryption, aws-managed.
+#
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
-# - decision 4 (GuardDuty Runtime Monitoring), like decision 3 (EKS Protection, decided
-#   2026-12-29: A), is an organization setting in envs/security
-#   (GuardDutyProtectionPlans), nothing in this root;
-# - decision 7 (the EBS CSI driver's managed policy): modules/eks-cluster's
-#   ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A);
-# - decision 8 (keys for the audit log's Firehose stream and log group):
-#   modules/eks-cluster's audit_log_encryption, aws-managed (A);
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
