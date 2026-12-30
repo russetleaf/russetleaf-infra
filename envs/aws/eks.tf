@@ -29,10 +29,16 @@
 # - decision 6 (A): session-tag conditions in the Pod Identity roles' trust, built into
 #   modules/eks-cluster and modules/eks-karpenter with no input;
 # - decision 7 (C): the EBS CSI driver's role gets
-#   AmazonEBSCSIDriverEKSClusterScopedPolicy, built into modules/eks-cluster with no
-#   input;
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy. On this branch's base, modules/eks-cluster
+#   still has the input ebs_csi_driver_policy, defaulting to AmazonEBSCSIDriverPolicyV2
+#   (option A) under a pending label, and this root does not set it; the module change
+#   that builds C with no input is on agent/p3-1.4-d7-ebs-csi-fix, and this root's plan
+#   attaches C only once that change is merged;
 # - decision 8 (A): the audit log's Firehose stream and log group keep AWS-managed
-#   encryption, built into modules/eks-cluster with no input.
+#   encryption. On this branch's base, modules/eks-cluster still has the input
+#   audit_log_encryption, whose only allowed value and default is aws-managed (A),
+#   under a pending label; this root does not set it, so its plan builds A. The module
+#   change that drops the input is on agent/p3-1.4-d8-audit-encryption-fix.
 #
 # Pending the operator (step 1.4 spec, Decisions); each default is the spec's
 # recommendation, labelled pending where it is set:
