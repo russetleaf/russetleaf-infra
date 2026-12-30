@@ -4,7 +4,8 @@
 # random providers, so the test needs no credentials, no state and no passphrase from
 # Secrets Manager. It checks the Kubernetes audit bucket's policy (k8s-audit.tf): each
 # writer is held to its own prefix, and the demo cluster's Firehose role in
-# russetleaf-aws is admitted by its ARN, whether or not it exists (improvement I1-185).
+# russetleaf-aws is admitted by aws:PrincipalArn under the account principal, whether or
+# not it exists (improvement I1-185; option A of the step 1.4 spec's pending decision).
 # The policy's statements are checked from the policy document's own inputs, which
 # mocking leaves as written. The IDs below are made up.
 
