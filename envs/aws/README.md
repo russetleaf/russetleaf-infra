@@ -22,7 +22,7 @@ The first demo runs DNS Firewall's catch-all rule in `ALERT` mode (`dns_firewall
 - NAT egress is blocked until the step 1.3 spec's [pending decision 4 of 10, on the VPC Block Public Access exclusions](https://docs.russetleaf.dev/specs/phase-3/1.3-network/#pending-decision-2026-12-29-the-vpc-block-public-access-exclusions) is answered and its exclusions are built: the organization's declarative policy sets VPC Block Public Access to `block_bidirectional`, and this root creates no exclusion, so the NAT gateways cannot reach the internet and the nodes' egress fails.
 - `envs/security` is applied first, so the Log Archive bucket `rl-org-network-logs-<suffix>` and its policy exist before the flow logs and query logging are created here.
 - The default VPCs of russetleaf-aws are removed once, in every enabled Region, with `scripts/aws/delete-default-vpcs.sh`, as for the other accounts; OpenTofu does not manage them in a stack destroyed after every demo.
-- `demo-up` and `demo-down` need the three variables of `aws.auto.tfvars.example` as `TF_VAR_aws_account_id`, `TF_VAR_log_archive_bucket_arn` and `TF_VAR_dns_firewall_managed_threat_list_ids`, from the `apply` environment's secrets, since the account ID stays out of the public repo; the minimal workflows do not pass them yet.
+- `demo-up` and `demo-down` need the three variables of `aws.auto.tfvars.example` as `TF_VAR_aws_account_id`, `TF_VAR_log_archive_bucket_arn` and `TF_VAR_dns_firewall_managed_threat_list_ids`, since the account ID stays out of the public repo. Where the workflows read them from is set by the step 1.1 spec's decision 4, which is pending the operator; the minimal workflows do not pass them yet.
 
 ## State
 
