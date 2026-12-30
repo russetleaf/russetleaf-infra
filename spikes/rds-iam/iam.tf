@@ -9,7 +9,7 @@
 #   secrets key's policy lets that name decrypt (envs/aws-edge,
 #   secrets_key_reader_role_names); the spike and the demo stack never run together.
 #   PENDING the operator: reusing the production name is a grant of the secrets key,
-#   the step 1.6 spec's pending decision 1 of 2 on the RDS IAM spike's access to the
+#   the step 1.6 spec's pending decision 1 of 3 on the RDS IAM spike's access to the
 #   secrets key (recommendation B: a role of its own, rl-aws-db-setup-test, a reader
 #   of the key for the sitting only). The name stays until the operator answers.
 
@@ -22,6 +22,15 @@ locals {
   rds_iam_test_dbuser_arn = "arn:aws:rds-db:us-east-1:${local.account_id}:dbuser:${module.db.proxy_resource_id}/wordpress"
 }
 
+# PENDING the operator: both roles' trust admits pods.eks.amazonaws.com with
+# aws:SourceAccount only, so any Pod Identity association in russetleaf-aws can give
+# either role, rl-aws-db-setup-secrets included, to another workload. Step 1.4
+# decision 6 (A, decided 2026-12-29) requires the session tags eks-cluster-name,
+# kubernetes-namespace and kubernetes-service-account in the trust of the cluster's own
+# Pod Identity roles; whether the spike's roles follow it is the step 1.6 spec's
+# pending decision 3 of 3 on the RDS IAM spike's access to the secrets key (the
+# spike roles' trust), raised with decision 1 of 3 there (the reuse of the production
+# name rl-aws-db-setup-secrets). Built as its option A until the operator answers.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
