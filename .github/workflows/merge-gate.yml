@@ -1,0 +1,27 @@
+name: merge-gate
+
+# The merge gate's required check (decision brief 259, option D; agent merge gate spec, Approach
+# part (b)): a production change (ADR 1063) cannot merge without the operator's approving review
+# of the head commit. This file only calls the reusable workflow in russetleaf-docs, with the
+# job id merge-gate, so the check run reports as "merge-gate / merge-gate", the context the
+# merge-gate ruleset requires (spec, part (c)). The triggers and permissions are the ones the
+# reusable workflow requires; it reads this repository's .github/merge-gate-paths.txt from the
+# base branch and checks out its tool from russetleaf-docs at the pinned commit.
+#
+# PENDING_MERGE_SHA is a placeholder: it becomes the merge commit of russetleaf-docs pull
+# request #1000, which adds the reusable workflow, before this file is pushed.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# Read only: the paths list from the base branch (contents), and the pull request, its files
+# and its reviews (pull-requests).
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  merge-gate:
+    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate.yml@PENDING_MERGE_SHA
