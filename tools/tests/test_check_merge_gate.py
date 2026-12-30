@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # This program is licensed under the terms of the GNU General Public License v3.0.
 """Tests for check_merge_gate.py. Nothing is run or written outside a temporary folder."""
+import base64
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -52,8 +54,53 @@ def review(state, commit=HEAD, login=APPROVER_LOGIN, user_id=int(APPROVER)):
     return {'user': {'login': login, 'id': user_id}, 'state': state, 'commit_id': commit}
 
 
-def pull(body, head=HEAD, changed_files=1, author_id=None, head_ref=None):
+REPO = 'example-org/example-repo'
+BASE_REF = 'main'
+BASE_LIST = """# production paths
+.github/
+renovate/
+scripts/lib/
+tools/
+"""
+DOCS_FILE = [{'filename': 'docs/overview.md'}]
+
+
+def contents_reply(text):
+    """The contents API's reply for a file."""
+    return json.dumps({'type': 'file', 'encoding': 'base64',
+                       'content': base64.encodebytes(text.encode('utf-8')).decode('ascii')})
+
+
+class FakeApi:
+    """Stands in for gh_api: serves the paths list per ref and the changed files; records calls."""
+
+    def __init__(self, lists=None, files_text=None, reviews_text='[]'):
+        self.lists = {BASE_REF: contents_reply(BASE_LIST)} if lists is None else lists
+        self.files_text = json.dumps(DOCS_FILE) if files_text is None else files_text
+        self.reviews_text = reviews_text
+        self.calls = []
+
+    def __call__(self, path, paginate=False):
+        self.calls.append((path, paginate))
+        prefix = f'repos/{REPO}/contents/{gate.PATHS_FILE}?ref='
+        if path.startswith(prefix):
+            ref = path[len(prefix):]
+            if ref not in self.lists:
+                raise gate.Unreadable(f'the API read of {path} failed (HTTP 404: Not Found)')
+            return self.lists[ref]
+        if path == f'repos/{REPO}/pulls/7/files?per_page=100':
+            return self.files_text
+        if path == f'repos/{REPO}/pulls/7/reviews?per_page=100':
+            if self.reviews_text is None:
+                raise gate.Unreadable(f'the API read of {path} failed (HTTP 502)')
+            return self.reviews_text
+        raise AssertionError(f'unexpected API read {path}')
+
+
+def pull(body, head=HEAD, changed_files=1, author_id=None, head_ref=None, base_ref=BASE_REF):
     value = {'number': 7, 'body': body, 'head': {'sha': head}}
+    if base_ref is not None:
+        value['base'] = {'ref': base_ref}
     if author_id is not None:
         value['user'] = {'login': 'author', 'id': author_id}
     if head_ref is not None:
@@ -134,8 +181,8 @@ class GateTest(unittest.TestCase):
 
 
 class OperatorPullRequestTest(unittest.TestCase):
-    """The default gates the operator's pull requests (fail closed); option A of PENDING
-    merge-gate decision 8 is behind --operator-prs pass."""
+    """The default gates the operator's pull requests (fail closed); option A of
+    merge-gate decision 8 (answered A) is behind --operator-prs pass."""
 
     def own(self, author_id=int(APPROVER), head_ref='fix/dns', operator_prs='pass', **kwargs):
         return gate.gate(PRODUCTION, HEAD, [], APPROVER, author_id=author_id,
@@ -197,7 +244,7 @@ class OperatorPullRequestTest(unittest.TestCase):
 
 
 class ProductionPathsTest(unittest.TestCase):
-    """PENDING merge-gate decision 6."""
+    """Merge-gate decision 6, option A: the pattern matching."""
 
     def test_a_matching_path_is_production_whatever_the_body_says(self):
         code, message = gate.gate(NOT_PRODUCTION, HEAD, [], APPROVER,
@@ -247,14 +294,88 @@ class ProductionPathsTest(unittest.TestCase):
         with self.assertRaises(gate.Unreadable):
             gate.read_files([[{'filename': 'docs/overview.md'}]], None)
 
+    def matches(self, text, path):
+        return gate.deciding_pattern(path, gate.read_patterns(text)) is not None
+
+    def test_a_pattern_without_a_slash_matches_at_any_depth(self):
+        for path in ('main.tf', 'modules/vpc/main.tf', 'a/b/c/main.tf'):
+            with self.subTest(path=path):
+                self.assertTrue(self.matches('main.tf\n', path))
+        self.assertTrue(self.matches('vpc\n', 'modules/vpc/main.tf'))  # a folder of that name
+        self.assertFalse(self.matches('main.tf\n', 'modules/main.tf.bak'))
+
+    def test_a_leading_slash_anchors_to_the_root(self):
+        self.assertTrue(self.matches('/tools/\n', 'tools/x.py'))
+        self.assertFalse(self.matches('/tools/\n', 'docs/tools/x.md'))
+        self.assertTrue(self.matches('/main.tf\n', 'main.tf'))
+        self.assertFalse(self.matches('/main.tf\n', 'modules/main.tf'))
+
+    def test_a_middle_slash_anchors_to_the_root(self):
+        self.assertTrue(self.matches('scripts/lib\n', 'scripts/lib/common.sh'))
+        self.assertFalse(self.matches('scripts/lib\n', 'old/scripts/lib/common.sh'))
+
+    def test_a_trailing_slash_matches_a_folder_only(self):
+        self.assertTrue(self.matches('docs/\n', 'docs/overview.md'))
+        self.assertTrue(self.matches('docs/\n', 'modules/docs/x.md'))  # no inner slash: any depth
+        self.assertFalse(self.matches('docs/\n', 'docs'))  # a file named docs
+        self.assertTrue(self.matches('docs\n', 'docs'))
+
+    def test_star_and_question_mark_stay_within_one_segment(self):
+        self.assertTrue(self.matches('/scripts/*.sh\n', 'scripts/a.sh'))
+        self.assertFalse(self.matches('/scripts/*.sh\n', 'scripts/lib/a.sh'))
+        self.assertTrue(self.matches('/v?.tf\n', 'v1.tf'))
+        self.assertFalse(self.matches('/v?.tf\n', 'v10.tf'))
+        self.assertFalse(self.matches('/a?b\n', 'a/b'))
+
+    def test_double_star_forms(self):
+        self.assertTrue(self.matches('**/main.tf\n', 'main.tf'))
+        self.assertTrue(self.matches('**/main.tf\n', 'a/b/main.tf'))
+        self.assertTrue(self.matches('renovate/**\n', 'renovate/a/b.json'))
+        self.assertFalse(self.matches('renovate/**\n', 'renovate'))
+        self.assertTrue(self.matches('a/**/b\n', 'a/b'))
+        self.assertTrue(self.matches('a/**/b\n', 'a/x/y/b'))
+        self.assertFalse(self.matches('a/**/b\n', 'c/a/x/b'))
+        self.assertFalse(self.matches('/a**b\n', 'a/x/b'))  # any other ** is a *
+
+    def test_negation_and_the_last_matching_pattern_wins(self):
+        self.assertFalse(self.matches('*.tf\n!main.tf\n', 'modules/main.tf'))
+        self.assertTrue(self.matches('!main.tf\n*.tf\n', 'modules/main.tf'))
+        self.assertTrue(self.matches('*.tf\n!main.tf\nmodules/\n', 'modules/main.tf'))
+        self.assertTrue(self.matches('*.tf\n!main.tf\n', 'modules/vars.tf'))
+
+    def test_escaped_hash_and_bang_are_literal(self):
+        self.assertTrue(self.matches('\\#notes\n', '#notes'))
+        self.assertTrue(self.matches('\\!x\n', '!x'))
+
+    def test_a_list_of_negations_only_is_unreadable(self):
+        with self.assertRaises(gate.Unreadable):
+            gate.read_patterns('!docs/\n!*.md\n')
+
+    def test_a_pattern_that_names_nothing_is_unreadable(self):
+        for text in ('/\n', '!\n', '!/\n'):
+            with self.subTest(text=text), self.assertRaises(gate.Unreadable):
+                gate.read_patterns(text)
+
+    def test_the_infra_style_list_every_path_but_docs_and_markdown(self):
+        # Merge-gate decision 6 A for russetleaf-infra and russetleaf-gitops.
+        patterns = gate.read_patterns('# every path but docs/ and Markdown\n*\n!docs/\n!*.md\n')
+        production = ['main.tf', 'modules/vpc/main.tf', '.github/workflows/ci.yml',
+                      'platform/kyverno/policy.yaml', 'docs.tf', 'README.mdx']
+        other = ['docs/overview.md', 'docs/diagram.png', 'docs/a/b/c.svg', 'README.md',
+                 'modules/vpc/README.md']
+        self.assertEqual([path for path, _ in gate.production_paths(production, patterns)],
+                         production)
+        self.assertEqual(gate.production_paths(other, patterns), [])
+        self.assertEqual(gate.production_paths(['main.tf'], patterns), [('main.tf', '*')])
+
     def test_changed_files_count_from_an_event(self):
         self.assertEqual(gate.changed_files_count({'pull_request': pull('', changed_files=4)}), 4)
         self.assertIsNone(gate.changed_files_count(pull('', changed_files=None)))
 
 
 class MainTest(unittest.TestCase):
-    def run_main(self, pull_text, reviews_text=None, approver=APPROVER, env=None, extra=None,
-                 args=()):
+    def run_main(self, pull_text, reviews_text=None, approver=APPROVER, env=None, api=None,
+                 repo=REPO, args=()):
         with tempfile.TemporaryDirectory() as folder:
             pull_path = Path(folder) / 'pull.json'
             pull_path.write_text(pull_text, encoding='utf-8')
@@ -265,13 +386,12 @@ class MainTest(unittest.TestCase):
                 argv += ['--reviews', str(reviews_path)]
             if approver is not None:
                 argv += ['--approver', approver]
-            for name, text in (extra or {}).items():
-                path = Path(folder) / name
-                path.write_text(text, encoding='utf-8')
-                argv += [f'--{name}', str(path)]
+            if repo is not None:
+                argv += ['--repo', repo]
             argv += list(args)
             out, err = io.StringIO(), io.StringIO()
             with mock.patch.dict('os.environ', env or {}, clear=True), \
+                    mock.patch.object(gate, 'gh_api', api or FakeApi()), \
                     redirect_stdout(out), redirect_stderr(err):
                 code = gate.main(argv)
         return code, out.getvalue() + err.getvalue()
@@ -287,7 +407,8 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_combined_object_is_read(self):
-        combined = {'body': PRODUCTION, 'head_sha': HEAD, 'reviews': [review('APPROVED')]}
+        combined = {'body': PRODUCTION, 'head_sha': HEAD, 'reviews': [review('APPROVED')],
+                    'number': 7, 'base_ref': BASE_REF, 'changed_files': 1}
         self.assertEqual(self.run_main(json.dumps(combined))[0], 0)
 
     def test_approver_from_the_environment(self):
@@ -310,21 +431,16 @@ class MainTest(unittest.TestCase):
 
     def test_operators_own_pull_request_in_a_combined_object_passes_with_operator_prs_pass(self):
         combined = {'body': PRODUCTION, 'head_sha': HEAD, 'reviews': [],
-                    'author_id': int(APPROVER), 'head_ref': 'fix/dns'}
+                    'author_id': int(APPROVER), 'head_ref': 'fix/dns',
+                    'number': 7, 'base_ref': BASE_REF, 'changed_files': 1}
         self.assertEqual(self.run_main(json.dumps(combined),
                                        args=['--operator-prs', 'pass'])[0], 0)
 
     def test_operators_own_pull_request_with_operator_prs_gate_fails(self):
-        with tempfile.TemporaryDirectory() as folder:
-            pull_path = Path(folder) / 'pull.json'
-            pull_path.write_text(json.dumps(pull(PRODUCTION, author_id=int(APPROVER),
-                                                 head_ref='fix/dns')), encoding='utf-8')
-            reviews_path = Path(folder) / 'reviews.json'
-            reviews_path.write_text(json.dumps([]), encoding='utf-8')
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                code = gate.main(['--pull', str(pull_path), '--reviews', str(reviews_path),
-                                  '--approver', APPROVER, '--operator-prs', 'gate'])
-        self.assertEqual(code, 1)
+        own = pull(PRODUCTION, author_id=int(APPROVER), head_ref='fix/dns')
+        code, output = self.run_main(json.dumps(own), json.dumps([]),
+                                     args=['--operator-prs', 'gate'])
+        self.assertEqual(code, 1, output)
 
     def test_agent_branch_from_an_event_is_gated(self):
         event = {'pull_request': pull(PRODUCTION, author_id=int(APPROVER),
@@ -333,38 +449,20 @@ class MainTest(unittest.TestCase):
                                        args=['--operator-prs', 'pass'])[0], 1)
 
     def test_event_head_sha_differing_from_the_read_head_fails(self):
-        with tempfile.TemporaryDirectory() as folder:
-            pull_path = Path(folder) / 'pull.json'
-            pull_path.write_text(json.dumps(pull(PRODUCTION, head=HEAD)), encoding='utf-8')
-            reviews_path = Path(folder) / 'reviews.json'
-            reviews_path.write_text(json.dumps([review('APPROVED', commit=HEAD)]), encoding='utf-8')
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                code = gate.main(['--pull', str(pull_path), '--reviews', str(reviews_path),
-                                  '--approver', APPROVER, '--head-sha', OLDER])
-        self.assertEqual(code, 1)
-
-    def test_production_paths_from_files(self):
-        files = json.dumps([{'filename': '.github/workflows/ci.yml'}])
-        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
-                                     extra={'production-paths': '.github/workflows/\n',
-                                            'files': files})
+        code, output = self.run_main(json.dumps(pull(PRODUCTION, head=HEAD)),
+                                     json.dumps([review('APPROVED', commit=HEAD)]),
+                                     args=['--head-sha', OLDER])
         self.assertEqual(code, 1, output)
 
     def test_file_count_differing_from_changed_files_fails_closed(self):
-        files = json.dumps([{'filename': 'docs/overview.md'}])
         code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION, changed_files=3001)),
-                                     json.dumps([]),
-                                     extra={'production-paths': '.github/workflows/\n',
-                                            'files': files})
+                                     json.dumps([]))
         self.assertEqual(code, 2)
         self.assertIn('3000', output)
 
     def test_files_without_a_changed_files_count_fail_closed(self):
-        files = json.dumps([{'filename': 'docs/overview.md'}])
         code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION, changed_files=None)),
-                                json.dumps([]),
-                                extra={'production-paths': '.github/workflows/\n',
-                                       'files': files})
+                                json.dumps([]))
         self.assertEqual(code, 2)
 
     def test_null_body_is_not_production(self):
@@ -396,17 +494,190 @@ class MainTest(unittest.TestCase):
 
     def test_unreadable_files_fail_closed(self):
         code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
-                                extra={'production-paths': 'renovate/\n', 'files': '[{"x": 1}]'})
+                                api=FakeApi(files_text='[{"x": 1}]'))
         self.assertEqual(code, 2)
 
-    def test_production_without_reviews_fails_closed(self):
-        self.assertEqual(self.run_main(json.dumps(pull(PRODUCTION)))[0], 2)
+    def test_production_without_reviews_reads_every_page_through_the_api(self):
+        pages = (json.dumps([review('APPROVED')]) + '\n'
+                 + json.dumps([review('CHANGES_REQUESTED')]))
+        api = FakeApi(reviews_text=pages)
+        code, output = self.run_main(json.dumps(pull(PRODUCTION)), api=api)
+        self.assertEqual(code, 1, output)  # the request for changes is on the second page
+        self.assertIn('requested changes', output)
+        self.assertIn((f'repos/{REPO}/pulls/7/reviews?per_page=100', True), api.calls)
+
+    def test_reviews_read_through_the_api_can_pass(self):
+        api = FakeApi(reviews_text=json.dumps([review('APPROVED')]))
+        self.assertEqual(self.run_main(json.dumps(pull(PRODUCTION)), api=api)[0], 0)
+
+    def test_a_failed_reviews_read_fails_closed(self):
+        code, output = self.run_main(json.dumps(pull(PRODUCTION)),
+                                     api=FakeApi(reviews_text=None))
+        self.assertEqual(code, 2, output)
+
+    def test_reviews_are_not_read_when_not_needed(self):
+        api = FakeApi(reviews_text=None)
+        self.assertEqual(self.run_main(json.dumps(pull(NOT_PRODUCTION)), api=api)[0], 0)
+        self.assertFalse([path for path, _ in api.calls if '/reviews' in path])
+
+    def test_reviews_given_are_not_read_again(self):
+        api = FakeApi(reviews_text=None)
+        code, _ = self.run_main(json.dumps(pull(PRODUCTION)), json.dumps([review('APPROVED')]),
+                                api=api)
+        self.assertEqual(code, 0)
+        self.assertFalse([path for path, _ in api.calls if '/reviews' in path])
 
     def test_missing_pull_file_fails_closed(self):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             code = gate.main(['--pull', '/nonexistent/pull.json', '--approver', APPROVER])
         self.assertEqual(code, 2)
+
+
+class BasePathsListTest(unittest.TestCase):
+    """Merge-gate decision 6, option A: the list from the base branch through the API, the
+    changed files with pagination, and the body able only to add."""
+
+    run_main = MainTest.run_main
+
+    def files(self, *names):
+        return FakeApi(files_text=json.dumps([{'filename': name} for name in names]))
+
+    def test_a_matching_path_is_production(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                     api=self.files('tools/claude_guard_hook.py'))
+        self.assertEqual(code, 1, output)
+        self.assertIn('tools/claude_guard_hook.py matches the production path tools/', output)
+
+    def test_a_matching_path_approved_at_the_head_passes(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)),
+                                     json.dumps([review('APPROVED')]),
+                                     api=self.files('renovate/default.json'))
+        self.assertEqual(code, 0, output)
+
+    def test_no_matching_path_with_a_not_production_body_passes(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                     api=self.files('docs/overview.md'))
+        self.assertEqual(code, 0, output)
+        self.assertIn('not a production change', output)
+
+    def test_the_body_adds_production_when_no_path_matches(self):
+        code, output = self.run_main(json.dumps(pull(PRODUCTION)), json.dumps([]),
+                                     api=self.files('docs/overview.md'))
+        self.assertEqual(code, 1, output)
+        self.assertIn('the Change section is filled', output)
+
+    def test_the_body_cannot_remove_production(self):
+        for body in (NOT_PRODUCTION, '## Summary\n\nTidy.\n', ''):
+            with self.subTest(body=body):
+                code, _ = self.run_main(json.dumps(pull(body)), json.dumps([]),
+                                        api=self.files('.github/workflows/ci.yml'))
+                self.assertEqual(code, 1)
+
+    def test_the_list_itself_is_on_the_list(self):
+        code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                api=self.files(gate.PATHS_FILE))
+        self.assertEqual(code, 1)
+
+    def test_a_missing_list_fails_closed(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                     api=FakeApi(lists={}))
+        self.assertEqual(code, 2)
+        self.assertIn('fail closed', output)
+
+    def test_an_unreadable_list_fails_closed(self):
+        for reply in ('{not json', json.dumps({'type': 'dir'}),
+                      json.dumps({'type': 'file', 'encoding': 'none', 'content': ''}),
+                      contents_reply('# only a comment\n\n'),
+                      json.dumps({'type': 'file', 'encoding': 'base64', 'content': '//4A'})):
+            with self.subTest(reply=reply):
+                code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                        api=FakeApi(lists={BASE_REF: reply}))
+                self.assertEqual(code, 2)
+
+    def test_the_list_is_read_from_the_base_not_the_head(self):
+        # The head branch carries a list that would let the change through; the base's is used.
+        api = FakeApi(lists={BASE_REF: contents_reply(BASE_LIST),
+                             'agent/weaken': contents_reply('nothing-here/\n'),
+                             HEAD: contents_reply('nothing-here/\n')},
+                      files_text=json.dumps([{'filename': gate.PATHS_FILE},
+                                             {'filename': 'tools/check_merge_gate.py'}]))
+        code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION, changed_files=2,
+                                                head_ref='agent/weaken')),
+                                json.dumps([]), api=api)
+        self.assertEqual(code, 1)
+        list_reads = [path for path, _ in api.calls if gate.PATHS_FILE in path]
+        self.assertEqual(list_reads,
+                         [f'repos/{REPO}/contents/{gate.PATHS_FILE}?ref={BASE_REF}'])
+
+    def test_the_base_ref_is_quoted_in_the_path(self):
+        api = FakeApi(lists={'release%2F1.0': contents_reply(BASE_LIST)})
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION, base_ref='release/1.0')),
+                                     json.dumps([]), api=api)
+        self.assertEqual(code, 0, output)
+
+    def test_no_base_branch_fails_closed(self):
+        code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION, base_ref=None)), json.dumps([]))
+        self.assertEqual(code, 2)
+
+    def test_no_number_fails_closed(self):
+        value = pull(NOT_PRODUCTION)
+        del value['number']
+        self.assertEqual(self.run_main(json.dumps(value), json.dumps([]))[0], 2)
+
+    def test_no_repository_fails_closed(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]), repo=None)
+        self.assertEqual(code, 2)
+        self.assertIn('no repository', output)
+
+    def test_repository_from_the_environment(self):
+        code, output = self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]), repo=None,
+                                     env={'GITHUB_REPOSITORY': REPO})
+        self.assertEqual(code, 0, output)
+
+    def test_the_changed_files_are_read_with_pagination(self):
+        pages = (json.dumps([{'filename': 'docs/a.md'}]) + '\n'
+                 + json.dumps([{'filename': 'tools/x.py'}]))
+        api = FakeApi(files_text=pages)
+        code, _ = self.run_main(json.dumps(pull(NOT_PRODUCTION, changed_files=2)),
+                                json.dumps([]), api=api)
+        self.assertEqual(code, 1)  # the match is on the second page
+        self.assertIn((f'repos/{REPO}/pulls/7/files?per_page=100', True), api.calls)
+
+    def test_a_failed_files_read_fails_closed(self):
+        api = FakeApi()
+
+        def failing(path, paginate=False):
+            if '/files' in path:
+                raise gate.Unreadable('the API read failed (HTTP 502)')
+            return api(path, paginate)
+        self.assertEqual(self.run_main(json.dumps(pull(NOT_PRODUCTION)), json.dumps([]),
+                                       api=failing)[0], 2)
+
+
+class GhApiTest(unittest.TestCase):
+    """gh_api runs `gh api` without a shell and fails closed; nothing is run for real."""
+
+    def test_paginated_read_passes_the_flag(self):
+        done = subprocess.CompletedProcess([], 0, stdout='[]', stderr='')
+        with mock.patch.object(gate.subprocess, 'run', return_value=done) as run:
+            self.assertEqual(gate.gh_api('repos/o/r/pulls/1/files', paginate=True), '[]')
+        command = run.call_args.args[0]
+        self.assertEqual(command[:2], ['gh', 'api'])
+        self.assertIn('--paginate', command)
+        self.assertEqual(command[-1], 'repos/o/r/pulls/1/files')
+
+    def test_a_failed_read_is_unreadable(self):
+        failed = subprocess.CompletedProcess([], 1, stdout='', stderr='HTTP 404: Not Found\n')
+        with mock.patch.object(gate.subprocess, 'run', return_value=failed):
+            with self.assertRaises(gate.Unreadable) as raised:
+                gate.gh_api('repos/o/r/contents/x')
+        self.assertIn('404', str(raised.exception))
+
+    def test_gh_missing_is_unreadable(self):
+        with mock.patch.object(gate.subprocess, 'run', side_effect=FileNotFoundError('gh')):
+            with self.assertRaises(gate.Unreadable):
+                gate.gh_api('repos/o/r/contents/x')
 
 
 if __name__ == '__main__':

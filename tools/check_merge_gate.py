@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # This program is licensed under the terms of the GNU General Public License v3.0.
-"""Merge gate: a production change needs the operator's approving review of its last commit.
+r"""Merge gate: a production change needs the operator's approving review of its last commit.
 
 A required check (decision brief 259, option D, part (b)): it fails while a pull request is a
 production change under ADR 1063 and no approving review by the configured approver covers the
@@ -9,32 +9,33 @@ between agents' merges and the operator's no longer rests only on the guard hook
 agent's own command (OWASP LLM06, prevention 7: "Implement authorization in downstream
 systems").
 
-Production is decided in two ways:
+Production is decided in two ways (merge-gate decision 6, option A, answered by the operator
+2026-12-30; docs/specs/phase-1/agent-merge-gate.md):
+  - the paths: any changed file, or a rename's old path, matching a pattern of the repository's
+    `.github/merge-gate-paths.txt` counts as production whatever the body says. The list is read
+    through the GitHub API from the pull request's BASE branch (`base.ref`), never from the pull
+    request's head or a checkout, so a pull request cannot change the list that judges it, as
+    GitHub reads CODEOWNERS. The changed files are listed through the API with pagination. A
+    missing or unreadable list, or a list with no patterns, fails closed;
   - the body: a filled Change section, by the guard hook's own function,
     `change_section_filled()` in tools/claude_guard_hook.py, imported here so the two never
-    disagree;
-  - the paths (optional, `--production-paths`): any changed file matching one of the patterns
-    counts as production whatever the body says. The body can only add production, never take
-    it away.
+    disagree. The body can only add production, never take it away.
 
-KNOWN GAP (PENDING merge-gate decision 6): the body is written by whoever opens the pull
-request, which may be the agent the gate is meant to hold. An agent that writes "Not a production
-change", or deletes the Change heading, makes the body test pass, and without
-`--production-paths` the gate then passes with no approval. `--production-paths` closes the gap
-only for the paths it lists. How production is classified is decision 6 of the agent merge gate
-spec (docs/specs/phase-1/agent-merge-gate.md), pending the operator.
+A production change in a path the list misses still passes on the body's word; the lists are
+kept in step with ADR 1063 and are themselves on the lists, so changing one needs the approval.
 
-The approver (PENDING merge-gate decision 7) is one numeric GitHub user ID, the spec's
-recommended option A; a CODEOWNERS file or any admin's approval (options B and C) is not built.
+The approver (merge-gate decision 7, answered A 2026-12-30) is one numeric GitHub user ID; a
+CODEOWNERS file or any admin's approval (options B and C) is not built.
 
-The operator's own pull requests (PENDING merge-gate decision 8): GitHub does not let an author
-approve their own pull request, so without a way through, the operator's production changes
-would fail the gate forever. The default is `--operator-prs gate` (fail closed): until decision 8
-is answered, the operator's pull requests go through the gate like any other and need an
-approval (options B and C let the operator through with a ruleset bypass instead). With
-`--operator-prs pass` (PENDING merge-gate decision 8, the spec's recommended option A, never the
-default), a pull request whose author's ID is the approver's and whose head branch does not
-start with `agent/` passes as the operator's own change: the agent push App is held to `agent/`
+The operator's own pull requests (merge-gate decision 8, answered A 2026-12-30): GitHub does not
+let an author approve their own pull request, so without a way through, the operator's
+production changes would fail the gate forever. Decision 8 A is conditional: the pass for the
+operator's own pull requests stays off until the `rl-operator` account (decision 2 A) and the
+`agent-branches` ruleset are in force. So the default is `--operator-prs gate` (fail closed): the
+operator's pull requests go through the gate like any other and need an approval. With
+`--operator-prs pass` (merge-gate decision 8, answered A, turned on only once those two hold;
+never the default), a pull request whose author's ID is the approver's and whose head branch
+does not start with `agent/` passes as the operator's own change: the agent push App is held to `agent/`
 branches by the `agent-branches` ruleset, so it cannot add commits to such a branch. A pull
 request read without its author's ID or head branch is gated.
 
@@ -51,71 +52,113 @@ The check passes when:
   - the pull request is not a production change by either test; or
   - with `--operator-prs pass` (not the default), the approver authored it from a branch outside
     `agent/`; or
-  - the approver's latest review that approves, requests changes or was dismissed is an
-    approval whose commit is the head commit of the event that started the run. A comment-only
-    or pending review changes nothing; a later push, a request for changes or a dismissal ends
-    the approval.
+  - the approver's latest decisive review (state APPROVED, CHANGES_REQUESTED or DISMISSED) is
+    an approval whose commit is the head commit of the event that started the run. COMMENTED
+    and PENDING reviews are skipped, so a comment-only review after an approval leaves the
+    approval standing, as GitHub's own required reviews count only the latest approving or
+    change-requesting review of each reviewer; a later push, a request for changes or a
+    dismissal ends the approval.
 
 Input, as JSON:
   --pull FILE     the pull request: `gh api repos/<owner>/<repo>/pulls/<n>`, or a GitHub event
                   payload holding it under "pull_request"; "-" (the default) reads stdin. Its
                   author's ID ("user"."id") and head branch ("head"."ref") are read for
-                  --operator-prs. An object with "body", "head_sha" and "reviews" (and
-                  optionally "author_id" and "head_ref") is read as all of them at once.
+                  --operator-prs. An object with "body", "head_sha", "reviews", "number",
+                  "base_ref" and "changed_files" (and optionally "author_id" and "head_ref") is
+                  read as all of them at once.
   --head-sha SHA  the head commit from the event (`github.event.pull_request.head.sha`). An
                   approval counts only for this commit, and the run fails when the pull request
                   read has a different head (a push came after the event; its own run judges it).
                   Default: the head commit in --pull.
-  --reviews FILE  the reviews: `gh api --paginate repos/<owner>/<repo>/pulls/<n>/reviews` (its
-                  pages, one JSON array after another, are joined).
-  --approver ID   PENDING merge-gate decision 7. The approver's numeric GitHub user ID (a login
+  --reviews FILE  the reviews as saved JSON (pages, one JSON array after another, are joined),
+                  for a test or an offline run. Without it (and without "reviews" in a combined
+                  object), the tool reads every page of the reviews itself, when a production
+                  change needs them (read 3 below), so no caller has to remember pagination.
+  --approver ID   Merge-gate decision 7, answered A. The approver's numeric GitHub user ID (a login
                   is refused, since logins can be renamed and reused); default: the environment
                   variable MERGE_GATE_APPROVER. Nothing is hard-coded.
   --operator-prs gate|pass
                   "gate" (the default, fail closed): the operator's pull request needs an
-                  approval like any other (also options B and C, where a ruleset bypass lets the
-                  operator through). "pass" (PENDING merge-gate decision 8, option A; see the
+                  approval like any other. "pass" (merge-gate decision 8, answered A, on only
+                  once `rl-operator` and the `agent-branches` ruleset are in force; see the
                   WEAKNESS above): a pull request the approver authored from a branch outside
                   `agent/` passes.
-  --production-paths FILE
-                  PENDING merge-gate decision 6. Patterns, one per
-                  line (blank lines and `#` comments skipped), read from the base branch: `*`
-                  matches within one path segment, `**` across segments, `?` one character, and
-                  a pattern ending in `/` matches everything under that folder.
-  --files FILE    the changed files: `gh api --paginate repos/<owner>/<repo>/pulls/<n>/files`
-                  (each file's "filename" and, for a rename, "previous_filename"); required with
-                  --production-paths. GitHub's endpoint lists at most 3000 files, so the number
-                  read must equal the pull request's "changed_files", or the gate fails closed.
+  --repo OWNER/NAME
+                  the repository, for the API reads (default: the environment variable
+                  GITHUB_REPOSITORY); required. The pull request's number ("number") and base
+                  branch ("base"."ref"; "base_ref" in a combined object) come from --pull.
+                  1. `gh api repos/<repo>/contents/.github/merge-gate-paths.txt?ref=<base ref>`:
+                     the production paths, one pattern per line, in the subset of .gitignore
+                     form set out under "The paths list" below.
+                  2. `gh api --paginate repos/<repo>/pulls/<n>/files?per_page=100`: the changed
+                     files (each file's "filename" and, for a rename, "previous_filename").
+                     GitHub's endpoint lists at most 3000 files, so the number read must equal
+                     the pull request's "changed_files", or the gate fails closed.
+                  3. `gh api --paginate repos/<repo>/pulls/<n>/reviews?per_page=100`: the
+                     reviews, oldest first, every page joined; read only for a production change
+                     the operator's pass does not let through, and only without --reviews.
+                  The token needs `contents: read` and `pull-requests: read` only.
+
+The paths list (a subset of .gitignore form; gitignore(5),
+https://git-scm.com/docs/gitignore):
+  - blank lines and lines starting with `#` are skipped; `\#` and `\!` start a pattern with a
+    literal `#` or `!`; spaces around a line are dropped;
+  - a pattern with no slash, other than a trailing one, matches a file or folder of that name at
+    any depth (`*.md` matches `docs/a.md`);
+  - a pattern with a slash at its start or in its middle is anchored to the repository's root
+    (`/tools/` matches `tools/x.py`, not `docs/tools/x.md`);
+  - a trailing `/` matches only a folder, and so every file under it;
+  - a pattern that matches a folder matches every file under it;
+  - `*` matches anything but `/`, `?` one character but `/`; a leading `**/` matches in any
+    folder, a trailing `/**` everything inside, a `/**/` zero or more folders, and any other
+    `**` is a `*`; `[...]` ranges are not supported (a `[` is literal);
+  - `!` negates: a path matching it is not production. The last pattern that matches a path
+    decides. Unlike git, which cannot re-include a file under an excluded folder, a negation
+    here applies to every path whatever its folders, so the list for russetleaf-infra and
+    russetleaf-gitops (decision 6 A: every path except docs/ and Markdown files) is `*`,
+    `!docs/` and `!*.md`.
+A list with no pattern that is not a negation is unreadable (fail closed).
 
 Exit 0: the gate passes. Exit 1: a production change without the approval, or a head commit that
 differs from the event's. Exit 2: input or configuration that cannot be read (fail closed):
-unreadable JSON, a missing body or head commit, reviews or files that are not a list, a number of
-changed files read that differs from (or has no) the pull request's "changed_files", a pattern
-file with no patterns, an approver that is not a numeric ID, or no approver set for a production
+unreadable JSON, a missing body, head commit, number or base branch, no repository, an API read
+that fails, a missing or unreadable paths list or one with no patterns, reviews or files that are
+not a list, a number of changed files read that differs from (or has no) the pull request's
+"changed_files", an approver that is not a numeric ID, or no approver set for a production
 change.
 
-Usage: tools/check_merge_gate.py [--approver <user-id>] [--pull <file>] [--head-sha <sha>]
-                                 [--reviews <file>] [--operator-prs gate|pass]
-                                 [--production-paths <file> --files <file>]
+Usage: tools/check_merge_gate.py --repo <owner>/<name> [--approver <user-id>] [--pull <file>]
+                                 [--head-sha <sha>] [--reviews <file>] [--operator-prs gate|pass]
 """
 import argparse
+import base64
+import binascii
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from claude_guard_hook import change_section_filled  # noqa: E402  (after the path is set)
 
-# PENDING merge-gate decision 7: the approver is one numeric user ID (option A).
+# Merge-gate decision 7, answered A: the approver is one numeric user ID.
 APPROVER_ENV = 'MERGE_GATE_APPROVER'
-# The operator's pull requests are gated by default (fail closed); "pass" is PENDING merge-gate
-# decision 8 (option A), and weak until decision 2 A and the agent-branches ruleset hold.
+# The operator's pull requests are gated by default (fail closed); "pass" is merge-gate
+# decision 8, answered A on the condition that it stays off until rl-operator (decision 2 A) and
+# the agent-branches ruleset are in force, since it is weak until then.
 OPERATOR_PRS_PASS = 'pass'
 OPERATOR_PRS_GATE = 'gate'
 OPERATOR_PRS_DEFAULT = OPERATOR_PRS_GATE
 AGENT_BRANCH_PREFIX = 'agent/'
+REPO_ENV = 'GITHUB_REPOSITORY'
+# Merge-gate decision 6, option A: the production paths, read from the base branch only.
+PATHS_FILE = '.github/merge-gate-paths.txt'
+REPO = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+')
+API_TIMEOUT_SECONDS = 120
 SHA = re.compile(r'[0-9a-f]{40}')
 USER_ID = re.compile(r'[1-9][0-9]*')
 # Review states that decide the approver's position; COMMENTED and PENDING do not.
@@ -235,48 +278,168 @@ def read_files(values, expected=None):
     return paths
 
 
-def pattern_regex(pattern):
-    """Translate a path pattern (`*`, `**`, `?`, a trailing `/` for a folder) into a regex."""
-    folder = pattern.endswith('/')
-    pattern = pattern.strip('/')
+def gh_api(path, paginate=False):
+    """Return the text of a GitHub API read through `gh api`; a failed read is unreadable."""
+    command = ['gh', 'api', '-H', 'Accept: application/vnd.github+json']
+    if paginate:
+        command.append('--paginate')
+    command.append(path)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False,
+                                stdin=subprocess.DEVNULL, timeout=API_TIMEOUT_SECONDS)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Unreadable(f'the API read of {path} could not run ({error})') from None
+    if result.returncode != 0:
+        detail = result.stderr.strip().splitlines()[-1:] or ['no message']
+        raise Unreadable(f'the API read of {path} failed ({detail[0][:200]})')
+    return result.stdout
+
+
+def read_base(value):
+    """Return (number, base_ref) from a pull request, an event or a combined object."""
+    if not isinstance(value, dict):
+        raise Unreadable('the pull request is not a JSON object')
+    if 'head_sha' in value:
+        number, base_ref = value.get('number'), value.get('base_ref')
+    else:
+        pull = value.get('pull_request', value)
+        pull = pull if isinstance(pull, dict) else {}
+        base = pull.get('base')
+        number = pull.get('number')
+        base_ref = base.get('ref') if isinstance(base, dict) else None
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise Unreadable('the pull request has no number')
+    if not isinstance(base_ref, str) or not base_ref:
+        raise Unreadable('the pull request has no base branch')
+    return number, base_ref
+
+
+def read_base_patterns(repo, base_ref):
+    """Return the production patterns of PATHS_FILE on the base branch, read through the API.
+
+    Merge-gate decision 6, option A: never from the pull request's head or a checkout. A missing
+    file, a reply that is not one base64 file, or a file with no patterns is unreadable."""
+    values = load_json_values(gh_api(f'repos/{repo}/contents/{PATHS_FILE}'
+                                     f'?ref={quote(base_ref, safe="")}'))
+    value = values[0] if len(values) == 1 else None
+    if (not isinstance(value, dict) or value.get('type') != 'file'
+            or value.get('encoding') != 'base64' or not isinstance(value.get('content'), str)):
+        raise Unreadable(f'{PATHS_FILE} on {base_ref} is not a readable file')
+    try:
+        text = base64.b64decode(value['content']).decode('utf-8')
+    except (binascii.Error, ValueError):
+        raise Unreadable(f'{PATHS_FILE} on {base_ref} could not be decoded') from None
+    return read_patterns(text)
+
+
+def fetch_files(repo, number, expected):
+    """Return the changed files of pull request `number`, every page read."""
+    text = gh_api(f'repos/{repo}/pulls/{number}/files?per_page=100', paginate=True)
+    return read_files(load_json_values(text), expected)
+
+
+def fetch_reviews(repo, number):
+    """Return the reviews of pull request `number`, oldest first, every page read."""
+    text = gh_api(f'repos/{repo}/pulls/{number}/reviews?per_page=100', paginate=True)
+    return read_reviews(load_json_values(text))
+
+
+class Pattern(NamedTuple):
+    """One compiled line of the paths list (see "The paths list" in the module docstring)."""
+    line: str        # the line as written, for messages
+    negate: bool     # a `!` line: a path it matches is not production
+    regex: re.Pattern
+    anchored: bool   # a slash at the start or in the middle: matched from the root
+    folder: bool     # a trailing slash: matches folders only
+
+
+def glob_regex(glob):
+    """Translate a pattern's glob (`*`, `?`, `**`, `\\` escapes) into a regex source."""
     out, index = [], 0
-    while index < len(pattern):
-        if pattern.startswith('**/', index):
-            out.append('(?:.*/)?')
+    while index < len(glob):
+        at_segment_start = index == 0 or glob[index - 1] == '/'
+        if at_segment_start and glob.startswith('**/', index):
+            out.append('(?:[^/]+/)*')  # a leading `**/` or a `/**/`: zero or more folders
             index += 3
-        elif pattern.startswith('**', index):
-            out.append('.*')
+        elif at_segment_start and index > 0 and glob[index:] == '**':
+            out.append('.+')  # a trailing `/**`: everything inside
             index += 2
-        elif pattern[index] == '*':
+        elif glob[index] == '*':
+            while index < len(glob) and glob[index] == '*':  # any other `**` is a `*`
+                index += 1
             out.append('[^/]*')
-            index += 1
-        elif pattern[index] == '?':
+        elif glob[index] == '?':
             out.append('[^/]')
             index += 1
+        elif glob[index] == '\\' and index + 1 < len(glob):
+            out.append(re.escape(glob[index + 1]))
+            index += 2
         else:
-            out.append(re.escape(pattern[index]))
+            out.append(re.escape(glob[index]))
             index += 1
-    return re.compile(''.join(out) + ('/.*' if folder else ''))
+    return ''.join(out)
+
+
+def compile_pattern(line):
+    """Compile one line of the paths list into a Pattern; a line that names nothing is
+    unreadable."""
+    negate = line.startswith('!')
+    glob = line[1:] if negate else line
+    if glob.startswith(('\\!', '\\#')):
+        glob = glob[1:]
+    folder = glob.endswith('/')
+    glob = glob.rstrip('/')
+    anchored = '/' in glob
+    glob = glob.lstrip('/')
+    if not glob:
+        raise Unreadable(f'the pattern {line!r} in {PATHS_FILE} names no path')
+    return Pattern(line, negate, re.compile(glob_regex(glob)), anchored, folder)
+
+
+def pattern_matches(pattern, path):
+    """Return True if `pattern` matches the file `path` or one of the folders above it.
+
+    A folder pattern matches only the folders; a pattern without an inner slash is tried
+    against each name in the path, an anchored one against each leading part of it."""
+    parts = path.split('/')
+    last = len(parts) - 1 if pattern.folder else len(parts)
+    for count in range(1, last + 1):
+        candidate = '/'.join(parts[:count]) if pattern.anchored else parts[count - 1]
+        if pattern.regex.fullmatch(candidate):
+            return True
+    return False
 
 
 def read_patterns(text):
-    """Return the compiled patterns of a production-paths file; none at all is unreadable."""
-    patterns = [line.strip() for line in text.splitlines()]
-    patterns = [line for line in patterns if line and not line.startswith('#')]
-    if not patterns:
-        raise Unreadable('the production-paths file has no patterns')
-    return [(line, pattern_regex(line)) for line in patterns]
+    """Return the compiled patterns of a production paths list; a list with no pattern that is
+    not a negation is unreadable, since it could make nothing production."""
+    lines = [line.strip() for line in text.splitlines()]
+    patterns = [compile_pattern(line) for line in lines if line and not line.startswith('#')]
+    if not any(not pattern.negate for pattern in patterns):
+        raise Unreadable(f'{PATHS_FILE} has no patterns')
+    return patterns
+
+
+def deciding_pattern(path, patterns):
+    """Return the line that makes `path` production, or None: the last matching pattern
+    decides, and a negation makes the path not production."""
+    deciding = None
+    for pattern in patterns:
+        if pattern_matches(pattern, path):
+            deciding = None if pattern.negate else pattern.line
+    return deciding
 
 
 def production_paths(files, patterns):
-    """Return the changed files that match a production pattern, each with its pattern."""
-    return [(path, line) for path in files for line, regex in patterns if regex.fullmatch(path)]
+    """Return the changed files that are production paths, each with the deciding pattern."""
+    return [(path, line) for path in files
+            if (line := deciding_pattern(path, patterns)) is not None]
 
 
 def by_approver(review, approver):
     """Return True if the review's author is the approver, by numeric user ID.
 
-    PENDING merge-gate decision 7: the approver is matched by one numeric user ID (option A)."""
+    Merge-gate decision 7, answered A: the approver is matched by one numeric user ID."""
     user_id = (review.get('user') or {}).get('id')
     return isinstance(user_id, int) and not isinstance(user_id, bool) and str(user_id) == approver
 
@@ -284,8 +447,11 @@ def by_approver(review, approver):
 def approved(reviews, head, approver):
     """Return (passes, reason): whether the approver's standing review approves the head commit.
 
-    Reviews are taken in the order GitHub lists them (oldest first); the approver's last decisive
-    review (approved, changes requested or dismissed) is the standing one."""
+    Reviews are taken in the order GitHub lists them (oldest first). The approver's latest
+    decisive review (state APPROVED, CHANGES_REQUESTED or DISMISSED) is the standing one;
+    COMMENTED and PENDING reviews are skipped, so a comment after an approval does not end it.
+    This is how GitHub's own required reviews count a reviewer: by their latest review that
+    approves or requests changes, a comment-only review changing nothing."""
     standing = None
     for review in reviews:
         if by_approver(review, approver) and review.get('state') in DECISIVE:
@@ -308,7 +474,7 @@ def production_reasons(body, files=None, patterns=None):
     reasons = []
     if patterns is not None:
         if files is None:
-            raise Unreadable('--production-paths needs the changed files (--files)')
+            raise Unreadable('the production paths need the changed files')
         for path, line in production_paths(files, patterns):
             reasons.append(f'{path} matches the production path {line}')
     if change_section_filled(body):
@@ -319,7 +485,7 @@ def production_reasons(body, files=None, patterns=None):
 def operators_own(author_id, head_ref, approver):
     """Return True if the approver authored the pull request from a branch outside `agent/`.
 
-    PENDING merge-gate decision 8, option A, used only with `--operator-prs pass`. The agent push
+    Merge-gate decision 8, answered A, used only with `--operator-prs pass`. The agent push
     App is held to `agent/` branches by the `agent-branches` ruleset, so it cannot add commits to
     such a pull request. Weak until merge-gate decision 2 A and that ruleset hold: agents author
     as the operator and choose the branch name, and who pushed the head is not checked. An
@@ -331,7 +497,9 @@ def operators_own(author_id, head_ref, approver):
 
 def gate(body, head, reviews, approver, files=None, patterns=None, read_head=None,
          author_id=None, head_ref=None, operator_prs=OPERATOR_PRS_DEFAULT):
-    """Return (exit code, message) for a pull request's body, head commit, reviews and approver."""
+    """Return (exit code, message) for a pull request's body, head commit, reviews and approver.
+
+    `reviews` is a list, or a function that reads them, called only when they are needed."""
     if read_head is not None and read_head != head:
         return 1, (f"Merge gate failed: the pull request's head is now {read_head[:12]}, not the "
                    f"event's {head[:12]}; a push came after the event, and its own run judges it.")
@@ -350,8 +518,10 @@ def gate(body, head, reviews, approver, files=None, patterns=None, read_head=Non
         return 0, (f'Merge gate passed: a production change ({why}) authored by user {approver} '
                    f'from the branch {head_ref}, outside {AGENT_BRANCH_PREFIX}, so the '
                    "operator's own change (merge-gate decision 8, option A).")
+    if callable(reviews):
+        reviews = reviews()
     if reviews is None:
-        raise Unreadable('no reviews were given (--reviews)')
+        raise Unreadable('no reviews were given')
     passes, reason = approved(reviews, head, approver)
     if passes:
         return 0, f'Merge gate passed: a production change ({why}), {reason}.'
@@ -373,16 +543,18 @@ def main(argv=None):
                         help=f"the approver's numeric user ID (default: ${APPROVER_ENV})")
     parser.add_argument('--pull', default='-', help='the pull request or event JSON ("-": stdin)')
     parser.add_argument('--head-sha', help='the head commit from the event')
-    parser.add_argument('--reviews', help='the reviews JSON, from gh api --paginate')
+    parser.add_argument('--reviews', help='saved reviews JSON (default: every page read through '
+                                          'the API)')
     parser.add_argument('--operator-prs', default=OPERATOR_PRS_DEFAULT,
                         choices=(OPERATOR_PRS_GATE, OPERATOR_PRS_PASS),
                         help='gate (default, fail closed): the operator\'s pull requests need an '
-                             'approval; pass (PENDING merge-gate decision 8): one the approver '
+                             'approval; pass (merge-gate decision 8, answered A; off until '
+                             'rl-operator and agent-branches are in force): one the approver '
                              'authored from a branch outside agent/ passes')
-    parser.add_argument('--production-paths',
-                        help='PENDING merge-gate decision 6: production path patterns, one per '
-                             'line')
-    parser.add_argument('--files', help='the changed files JSON, from gh api --paginate')
+    parser.add_argument('--repo', default=os.environ.get(REPO_ENV, ''),
+                        help=f'the repository, OWNER/NAME, for the API reads of {PATHS_FILE} '
+                             f'from the base branch and of the changed files (default: '
+                             f'${REPO_ENV})')
     args = parser.parse_args(argv)
     try:
         values = load_json_values(read_file(args.pull))
@@ -398,12 +570,17 @@ def main(argv=None):
             reviews = read_reviews(load_json_values(read_file(args.reviews)))
         elif reviews is not None:
             reviews = read_reviews([reviews])
-        patterns = files = None
-        if args.production_paths:
-            patterns = read_patterns(read_file(args.production_paths))
-        if args.files:
-            files = read_files(load_json_values(read_file(args.files)),
-                               changed_files_count(values[0]))
+        # Merge-gate decision 6, option A: the list from the base branch and every changed file,
+        # both through the API; a missing list or repository fails closed.
+        repo = args.repo.strip()
+        if not REPO.fullmatch(repo):
+            raise Unreadable(f'no repository (OWNER/NAME) is set (--repo or {REPO_ENV}), so '
+                             f'{PATHS_FILE} cannot be read from the base branch')
+        number, base_ref = read_base(values[0])
+        patterns = read_base_patterns(repo, base_ref)
+        files = fetch_files(repo, number, changed_files_count(values[0]))
+        if reviews is None:  # every page read by the tool itself, and only when needed
+            reviews = lambda: fetch_reviews(repo, number)  # noqa: E731
         code, message = gate(body, head, reviews, args.approver.strip(), files, patterns,
                              read_head, author_id, head_ref, args.operator_prs)
     except Unreadable as error:
