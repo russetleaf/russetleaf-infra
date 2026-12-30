@@ -88,9 +88,10 @@ locals {
     # (minio-go) lists objects, puts, gets, stats and removes only (pkg/minio/minio.go),
     # and a failed multipart upload is aborted, or removed by the bucket's 7-day rule.
     # The key also allows it GenerateDataKey and Decrypt (kms.tf).
-    # PENDING the operator: step 4.5's decision 3, Security Hub's IAM.22 for this key,
-    # which a recovery-only template can leave unused for more than 45 days (options: a
-    # monthly run of the template, a suppression, or the key kept inactive).
+    # PENDING the operator: step 4.5 pending decision 3 of 3 (2026-12-28 section of the
+    # step 4.5 spec), Security Hub's IAM.22 for this key, which a recovery-only template
+    # can leave unused for more than 45 days (options: a monthly run of the template, a
+    # suppression, or the key kept inactive).
     "db-physical-backup" = {
       ListPhysicalBackups = {
         actions    = ["s3:ListBucket"]
