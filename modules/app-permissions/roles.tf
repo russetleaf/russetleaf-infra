@@ -53,9 +53,12 @@ locals {
 # aws:RequestTag/eks-cluster-name, kubernetes-namespace and kubernetes-service-account,
 # as step 1.4 decision 6 (decided A) set for the step 1.4 and 1.5 roles (step 1.7
 # spec, pending decision of 2026-12-29, recommendation A; russetleaf-docs #725). That
-# brief names the WordPress and seed-job roles; the db-setup role (I1-205) has no
-# answer in the spec either, so it shares the same pending trust. As built:
-# aws:SourceOrgId only.
+# brief names the WordPress and seed-job roles. The db-setup role (I1-205) has its
+# own briefs in the step 1.7 spec, "Pending decisions 2026-12-29: the db-setup
+# role's service account and trust" (russetleaf-docs #776): decision 1 of 2, which
+# service account it trusts (built as option A, wordpress/db-setup), and decision 2
+# of 2, whether its trust requires the session tags (recommendation A). Until those
+# are answered it shares this pending trust. As built: aws:SourceOrgId only.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
