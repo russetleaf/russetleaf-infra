@@ -42,6 +42,11 @@ locals {
   # and carries the label russetleaf.dev/gvisor=true that the RuntimeClass gvisor
   # selects (russetleaf-gitops platform/runtime-classes). Option A moves the sysctl and
   # the label to every node; option C removes both.
+  #
+  # PENDING (step 6.5 decision 3, the operator's): its option B, the recommendation,
+  # may add the same user.max_user_namespaces = 11255 to rl-onprem-cp01's and
+  # rl-onprem-cp03's sysctls for step 5.2's WordPress pods (hostUsers: false), in place
+  # of russetleaf-infra #121's common SysctlConfig document.
   nodes = {
     "rl-onprem-cp01" = {
       address   = "10.10.0.11"
