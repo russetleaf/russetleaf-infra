@@ -47,3 +47,13 @@ variable "merge_gate_agent_app_merges" {
   default     = false
   nullable    = false
 }
+
+# Merge-gate decision 8, answered A on 2026-12-30: the check's pass for the operator's own
+# pull requests stays off until its two prerequisites are in force, and without that pass
+# the ruleset `merge-gate` blocks every production pull request the operator opens.
+variable "merge_gate_operator_path_ready" {
+  description = "Merge-gate decision 8, answer A: true only once the `rl-operator` account (merge-gate decision 2, answer A) and the `agent-branches` ruleset are in force, so the check's pass for the operator's own pull requests can be turned on. The precondition on the ruleset `merge-gate` (rulesets.tf) refuses to create it while this is false (the default)."
+  type        = bool
+  default     = false
+  nullable    = false
+}
