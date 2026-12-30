@@ -1,0 +1,24 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+#
+# The merge gate's production paths for russetleaf-infra (merge-gate decision 6, option A,
+# answered by the operator 2026-12-30; docs/specs/phase-1/agent-merge-gate.md in
+# russetleaf-docs).
+#
+# tools/check_merge_gate.py reads this file from the pull request's base branch through the
+# GitHub API, never from the pull request itself. A pull request that changes any file matching
+# a pattern below is a production change (ADR 1063), whatever its body says; a filled Change
+# section can add production, never remove it. The patterns are a subset of .gitignore form,
+# set out in the tool's docstring ("The paths list"): a leading `/` anchors a pattern to the
+# root, a trailing `/` matches a folder, `*`, `?` and `**` work, and `!` negates, the last
+# matching pattern deciding; a negation applies to every path whatever its folders.
+# The file is on its own list, so a change to it needs the operator's approval.
+
+# This list itself.
+/.github/merge-gate-paths.txt
+
+# Every path is production (decision 6 A) ...
+*
+
+# ... except the documentation folder and Markdown files anywhere.
+!/docs/
+!*.md
