@@ -14,9 +14,10 @@
 #
 # Whether the node role carries AmazonSSMManagedInstanceCore is
 # var.node_role_ssm_managed_instance_core, with no default; the root module sets it.
-# Pending: whether step 1.5 decision 3 (answered A, record pending, docs branch
-# agent/p3-1.5-d3-ssm-decided) also covers the managed node group is an open question
-# to the operator.
+# PENDING P3 1.4 decision 11 (whether the managed node group's role carries
+# AmazonSSMManagedInstanceCore); decision 3 of the step 1.5 spec (answered A, record
+# pending (docs branch agent/p3-1.5-d3-ssm-decided)) covers Karpenter's node role
+# only.
 
 locals {
   node_group_name = "${local.name}-sys"
@@ -80,9 +81,9 @@ locals {
     [
       "",
       # Bottlerocket's control container runs the SSM agent: on only when the node
-      # role carries the SSM policy (pending: whether step 1.5 decision 3, answered A,
-      # record pending (docs branch agent/p3-1.5-d3-ssm-decided), also covers the
-      # managed node group is an open question to the operator)
+      # role carries the SSM policy. PENDING P3 1.4 decision 11 for this node group;
+      # step 1.5 decision 3 (answered A, record pending (docs branch
+      # agent/p3-1.5-d3-ssm-decided)) covers Karpenter's node role only
       "[settings.host-containers.control]",
       "enabled = ${var.node_role_ssm_managed_instance_core}",
       "",
