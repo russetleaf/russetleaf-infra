@@ -91,7 +91,7 @@ check "permission_sets_open_us_east_1" {
 }
 
 resource "aws_ssoadmin_managed_policy_attachment" "this" {
-  # checkov:skip=CKV_AWS_274:Requirement: break-glass needs AdministratorAccess to repair a broken admin permission set, and admin's AdministratorAccess is pending the operator (step 2.0 spec, pending decision of 2026-12-29); used only for the admin and break-glass permission sets (step 2.0 spec, decisions of 2026-12-03), break-glass only when admin cannot be used; limited by MFA on every sign-in, sessions of 4 hours (admin) and 1 hour (break-glass), and an alert on each break-glass sign-in (step 2.1b spec, decision 8)
+  # checkov:skip=CKV_AWS_274:PENDING the operator (step 2.0 spec, decision 1 on AdministratorAccess) for admin's AdministratorAccess, whose requirement no record states. Requirement for break-glass: it needs AdministratorAccess to repair a broken admin permission set; used only for the admin and break-glass permission sets (step 2.0 spec, decisions of 2026-12-03), break-glass only when admin cannot be used; limited by MFA on every sign-in, sessions of 4 hours (admin) and 1 hour (break-glass), and an alert on each break-glass sign-in (step 2.1b spec, decision 8)
   for_each = local.permission_sets
 
   instance_arn       = local.instance_arn

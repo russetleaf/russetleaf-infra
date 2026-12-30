@@ -75,7 +75,7 @@ resource "aws_kms_alias" "config" {
 # --- The bucket ---
 
 resource "aws_s3_bucket" "config" {
-  # checkov:skip=CKV_AWS_144:Not justified by the records: the bucket is in neither step 2.5's scope nor the disaster recovery plan, pending the operator (step 2.5 spec, pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list); used only for rl-org-config-<suffix>; limited by Log Archive's separation from every workload account, versioning and the ProtectLogArchiveBuckets SCP, and SSE-KMS under alias/rl-org-config
+  # checkov:skip=CKV_AWS_144:PENDING the operator (step 2.5 spec, decision 7): not justified by the records, since the bucket is in neither step 2.5's scope nor the disaster recovery plan; used only for rl-org-config-<suffix>; limited by Log Archive's separation from every workload account, versioning and the ProtectLogArchiveBuckets SCP, and SSE-KMS under alias/rl-org-config
   # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without S3 event notifications (see brief 290 for the trail bucket and step 4.6 decision 12). As built: none; used only for rl-org-config-<suffix>; limited by its server access logs, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-config
   provider = aws.logs
 
