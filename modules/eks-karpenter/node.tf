@@ -6,8 +6,8 @@
 # - AmazonEKS_CNI_Policy is left off, since the VPC CNI's aws-node has its own Pod
 #   Identity role (modules/eks-cluster; step 0.2 decision 2, A);
 # - AmazonSSMManagedInstanceCore is var.node_role_ssm_managed_instance_core, false by
-#   default: step 1.5 decision 3, answered A 2026-12-29 (record pending the operator's
-#   PR, docs branch agent/p3-1.5-d3-ssm-decided).
+#   default: step 1.5 decision 3, answered A; record pending in russetleaf-docs
+#   agent/p3-1.5-d3-ssm-decided.
 #
 # The nodes' operating system is Bottlerocket (step 0.2 decision 5, answered B,
 # pending the step 1.4 spike, AL2023 the fallback): var.node_ami_family, output for

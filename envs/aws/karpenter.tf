@@ -2,12 +2,12 @@
 # access entry and interruption queue through the module eks-karpenter, and the
 # Karpenter Helm release (I1-167). The NodePools and EC2NodeClass are GitOps-side
 # (step 2.3), as is WordPress's dedicated NodePool (step 1.4 decision 2,
-# answered C 2026-12-29, record pending (docs branch agent/p3-1.4-d2-record)).
+# answered C; record pending in russetleaf-docs agent/p3-1.4-d2-record).
 #
 # Decisions the module's defaults carry: step 1.5 decision 2 (A, decided), the
 # interruption rules for Karpenter's documented events with no rebalance rule, and
-# step 1.5 decision 3, answered A 2026-12-29 (record pending the operator's PR, docs
-# branch agent/p3-1.5-d3-ssm-decided), AmazonSSMManagedInstanceCore off the node role,
+# step 1.5 decision 3 (answered A; record pending in russetleaf-docs
+# agent/p3-1.5-d3-ssm-decided), AmazonSSMManagedInstanceCore off the node role,
 # and step 1.4 decision 6 (A, decided 2026-12-29), the session-tag conditions in the
 # controller role's trust, with no input. Pending the operator, a module input defaulting
 # to the recommendation: step 1.5 decision 4 (controller_instance_profile_write, off,

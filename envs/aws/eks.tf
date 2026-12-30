@@ -7,8 +7,8 @@
 # Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2, answered C 2026-12-29, record pending (docs branch
-#   agent/p3-1.4-d2-record): a dedicated node pool for WordPress (host pinning,
+# - step 1.4 decision 2, answered C; record pending in russetleaf-docs
+#   agent/p3-1.4-d2-record: a dedicated node pool for WordPress (host pinning,
 #   NIST SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only
 #   WordPress tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing
 #   is built for it here, and there are no isolated (Nitro Sandbox) pods;
