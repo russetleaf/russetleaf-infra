@@ -258,6 +258,42 @@ run "secret_ses_and_rds_key" {
     condition     = local.rds_via_service == "rds.us-east-1.amazonaws.com"
     error_message = "The RDS key must be usable only through RDS in the stack's Region."
   }
+
+  # Step 1.6 spec decision 6 (decided 2026-12-29: B): the key also encrypts Valkey at
+  # rest, through ElastiCache only, which names both ViaService endpoints
+  assert {
+    condition     = local.elasticache_via_services == ["elasticache.us-east-1.amazonaws.com", "dax.us-east-1.amazonaws.com"]
+    error_message = "ElastiCache's use of the RDS key must name both its ViaService endpoints in the stack's Region."
+  }
+
+  assert {
+    condition = length([
+      for s in data.aws_iam_policy_document.rds_key.statement : s
+      if contains(["ElastiCacheUses", "ElastiCacheCreatesGrants"], s.sid) && anytrue([for c in s.condition : c.variable == "kms:ViaService" && toset(c.values) == toset(local.elasticache_via_services)])
+    ]) == 2
+    error_message = "The RDS key's policy must let ElastiCache use the key and create its grants, each limited by kms:ViaService to both ElastiCache endpoints."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.rds_key.statement : anytrue([for c in s.condition : c.variable == "kms:CallerAccount" && toset(c.values) == toset(["111111111111"])])
+      if s.sid == "ElastiCacheUses"
+    ])
+    error_message = "ElastiCache's use of the key must be limited to callers in this account."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in data.aws_iam_policy_document.rds_key.statement : anytrue([for c in s.condition : c.variable == "kms:GrantIsForAWSResource" && toset(c.values) == toset(["true"])])
+      if s.sid == "ElastiCacheCreatesGrants"
+    ])
+    error_message = "ElastiCache may create grants on the key only for AWS resources."
+  }
+
+  assert {
+    condition     = strcontains(aws_kms_key.rds.description, "Valkey")
+    error_message = "The RDS key's description must name both its uses."
+  }
 }
 
 run "origin_certificate_other_region" {

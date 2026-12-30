@@ -1,0 +1,26 @@
+# Copy to aws-edge.auto.tfvars (ignored by Git; OpenTofu loads it without -var-file) and
+# fill in. The account ID is in the AWS access portal, or:
+# aws sts get-caller-identity --profile rl-aws-admin --query Account
+aws_account_id = "000000000000" # russetleaf-aws
+
+# The russetleaf.dev zone's ID, the Zone ID field of the Cloudflare API token's
+# Bitwarden item (envs/onprem README, Part 1)
+cloudflare_zone_id = "00000000000000000000000000000000"
+
+# The key custodians, who administer the DNSSEC, RDS, backup and secrets keys: IAM roles or
+# users, never the account root. KMS refuses a new key whose policy would not let the
+# principal creating it change the policy later, so the role that applies this root
+# module must be among them. PENDING the operator: step 1.2 decision 7 (README,
+# "Pending"); the spec recommends B, the apply role rl-aws-github-edge-apply and the
+# operator's IAM Identity Center admin role
+key_administrator_arns = [
+  "arn:aws:iam::000000000000:role/<custodian-role>",
+]
+
+# Optional: roles beyond the demo apply role that write the demo stack's secrets
+# under alias/rl-aws-secrets. PENDING: whether the IAM Identity Center role that
+# sets the hand-set values becomes one is step 1.6's RDS IAM spike decision 2,
+# pending the operator; leave this unset until it is answered
+# secrets_key_extra_writer_arns = [
+#   "arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/<permission-set-role>",
+# ]

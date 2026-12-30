@@ -54,7 +54,7 @@ output "offline_bucket_policy_json" {
 }
 
 output "rds_kms_key_arn" {
-  description = "The RDS customer-managed key's ARN, for envs/aws's DB instance (storage_encrypted)."
+  description = "The RDS customer-managed key's ARN, for envs/aws's DB instance (storage_encrypted) and Valkey replication group (kms_key_id)."
   value       = aws_kms_key.rds.arn
 }
 
