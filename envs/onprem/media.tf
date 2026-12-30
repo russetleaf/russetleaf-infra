@@ -12,9 +12,9 @@
 # WAF logs (CloudWatch metrics on every rule: WAF.10, WAF.12). The media hostname serves
 # only images from S3, so the WordPress rules (the login rate limit and the xmlrpc
 # block) are off. Pending the operator (step 5.2 spec, decisions proposed in
-# russetleaf-docs #527, pending): the rule set (decision 12, built as option A), the
-# name rl-onprem-media (decision 15) and the lower-case metric names
-# rl-onprem-media-<rule> (decision 16).
+# russetleaf-docs #527, pending): the rule set (decision 13, built as option A), the
+# name rl-onprem-media (decision 16) and the lower-case metric names
+# rl-onprem-media-<rule> (decision 17).
 module "media_web_acl" {
   source = "../../modules/waf-web-acl"
 

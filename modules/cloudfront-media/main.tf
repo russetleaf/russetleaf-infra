@@ -34,7 +34,7 @@ resource "aws_acm_certificate" "this" {
   }
 
   # The Name tag waits for the naming standard's row for ACM certificates, proposed in
-  # the step 5.2 spec as rl-<scope>-<purpose> (decision 14, proposed in
+  # the step 5.2 spec as rl-<scope>-<purpose> (decision 15, proposed in
   # russetleaf-docs #527, pending)
   tags = {
     Name = var.name
@@ -121,7 +121,8 @@ resource "aws_cloudfront_distribution" "this" {
 
   # No prevent_destroy: while the pricing plan subscription covers it, CloudFront
   # refuses to delete it or to remove or replace its web ACL, and the module's tests
-  # apply against mocked providers and must clean up
+  # apply against mocked providers and must clean up (step 5.2 spec, decision 19,
+  # proposed in russetleaf-docs #527, pending)
 }
 
 # The flat-rate plan for exactly one distribution and exactly one web ACL; destroying
