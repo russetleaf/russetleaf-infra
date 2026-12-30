@@ -37,7 +37,7 @@ variable "node_role_ssm_managed_instance_core" {
 }
 
 variable "pod_identity_trust_session_tags" {
-  description = "Decision 6 of the step 1.4 spec, decided 2026-12-29: A, the default. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
+  description = "Decision 6 of the step 1.4 spec, decided 2026-12-29: A, the default, built in russetleaf-infra #151, which removes this input, since the spec builds the conditions with no input to turn them off; until that stack is merged, this branch's input still accepts false. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
   type        = bool
   default     = true
 }
