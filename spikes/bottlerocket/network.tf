@@ -30,7 +30,7 @@ locals {
 }
 
 resource "aws_vpc" "this" {
-  # checkov:skip=CKV2_AWS_11:A throwaway VPC that lives for the spike's sitting only; flow logs are step 1.3's, in modules/vpc-network
+  # checkov:skip=CKV2_AWS_11:PENDING the operator: step 1.4 spec, spike decision 4 (VPC flow logs on the spike VPC), built as option A: a throwaway VPC that lives for the spike's sitting only; the demo VPC's flow logs are step 1.3's, in modules/vpc-network
   cidr_block           = "10.30.0.0/16"
   enable_dns_support   = true
   enable_dns_hostnames = true

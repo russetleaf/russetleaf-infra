@@ -20,8 +20,9 @@ Pending the operator, in the step 1.4 spec's [pending decisions on the spike's s
 - **Decision 1, audit logging:** none (option B would send the audit log to CloudWatch for a day).
 - **Decision 2, the Secrets key:** EKS's default AWS owned key, no customer-managed key.
 - **Decision 3, the VPC Block Public Access exclusion:** egress only, on the whole spike VPC, in russetleaf-aws (option B would put it on the NAT gateway's public subnet only).
+- **Decision 4, VPC flow logs:** none on the spike VPC (option B would send a flow log of all traffic to a CloudWatch log group for a day).
 
-The SSM policy on the node role is a spike-only exception under step 1.5 decision 3 (answered A, record pending the operator's PR), recorded on docs branch `agent/p3-1.5-d3-ssm-decided`: that decision keeps the SSM policy off Karpenter's node role, and its record says that "the step 1.4 spike's node role (`russetleaf-infra` pull request #140) keeps the SSM policy as a spike-only exception for its AVML check, destroyed with the spike."
+The SSM policy on the node role is a spike-only exception, decided A (step 1.5 decision 3), recorded on docs branch `agent/p3-1.5-d3-ssm-decided`: that decision keeps the SSM policy off Karpenter's node role, and its record says that "the step 1.4 spike's node role (`russetleaf-infra` pull request #140) keeps the SSM policy as a spike-only exception for its AVML check, destroyed with the spike."
 
 ## State
 
