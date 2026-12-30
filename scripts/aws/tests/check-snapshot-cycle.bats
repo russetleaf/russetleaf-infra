@@ -31,6 +31,8 @@ function setup() {
   export STUB_SNAPSHOTS="rl-aws-wordpress-final-20261227t150000z rl-aws-other-final-20261228t150000z
 rl-aws-wordpress-final-20261215t150000z rl-aws-wordpress-final-20261227t150000z-copy
 rl-aws-wordpress-final-20261220t150000z"
+  # The stub's body is single-quoted so that $* and ${LOG} expand when the stub runs,
+  # not here; only JSON_ANSWER is spliced in now.
   # shellcheck disable=SC2016
   stub_script aws '
 echo "$*" >>"${LOG}"
@@ -100,7 +102,6 @@ rl-aws-wordpress-final-20261220t150000z rl-aws-wordpress-final-20261227t150000z"
 }
 
 @test "a failed AWS call stops the script with its code" {
-  # shellcheck disable=SC2016
   stub_script aws 'exit 7'
   run_isolated "${SCRIPT}" --no-color
   [ "${status}" -eq 7 ]
