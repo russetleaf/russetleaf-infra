@@ -20,18 +20,6 @@
       "matchStrings": ["talos_version += \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""],
       "depNameTemplate": "siderolabs/talos",
       "datasourceTemplate": "github-releases"
-    },
-    {
-      "description": "The argo-cd chart's two pins, envs/onprem's argocd_chart_version and modules/eks-argocd's chart_version default, so the on-premises and AWS sites run the same Argo CD (Phase 3 step 1.8). PENDING step 1.8 decision 2 (Renovate for the argo-cd chart pins): not the operator's answer; held until it is given",
-      "customType": "regex",
-      "managerFilePatterns": ["/^envs/onprem/locals\\.tf$/", "/^modules/eks-argocd/variables\\.tf$/"],
-      "matchStrings": [
-        "argocd_chart_version += \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
-        "variable \"chart_version\" \\{[^}]*?default += \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
-      ],
-      "depNameTemplate": "argo-cd",
-      "registryUrlTemplate": "https://argoproj.github.io/argo-helm",
-      "datasourceTemplate": "helm"
     }
   ],
   "packageRules": [
@@ -39,12 +27,6 @@
       "description": "Talos updates wait for the operator: never merged automatically (project review finding 4c)",
       "matchDepNames": ["siderolabs/talos"],
       "automerge": false
-    },
-    {
-      "description": "Every argo-cd chart pin in the repo moves in one pull request, so the on-premises and AWS roots never run different Argo CD versions (Phase 3 step 1.8); russetleaf-gitops's bootstrap/onprem/argocd.yaml is updated in its own repo to the same version. PENDING step 1.8 decision 2 (Renovate for the argo-cd chart pins): not the operator's answer; held until it is given",
-      "matchDatasources": ["helm"],
-      "matchPackageNames": ["argo-cd"],
-      "groupName": "argo-cd chart"
     }
   ]
 }
