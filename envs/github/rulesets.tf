@@ -146,11 +146,12 @@ resource "github_repository_ruleset" "main" {
 # The operator cannot approve their own pull request ("Pull request authors cannot
 # approve their own pull requests"). Under merge-gate decision 8, answered A by the
 # operator on 2026-12-30, this ruleset keeps no bypass actor, and the check's pass for
-# the operator's own pull requests is off (`--operator-prs gate`, the check's default)
-# until the `rl-operator` account (merge-gate decision 2, answer A; its name by
-# decision 17, answered A on 2026-12-30) and the `agent-branches` ruleset are in force. Until then every production pull request the
-# operator opens fails the check, so this ruleset is applied only after those two:
-# while var.merge_gate_operator_path_ready is false, its for_each is empty.
+# the operator's own pull requests is on (`--operator-prs pass`), since the
+# `rl-operator` account (merge-gate decision 2, answer A; its name by decision 17,
+# answered A on 2026-12-30) and the `agent-branches` ruleset are in force. Without that
+# pass every production pull request the operator opens would fail the check, so this
+# ruleset exists only while var.merge_gate_operator_path_ready is true (its default);
+# set to false, its for_each is empty.
 # `main`'s checks, signatures, squash merges
 # and its protection from deletion and force pushes keep no bypass either. GitHub
 # applies the most restrictive version of a rule across rulesets, so `merge-gate` adds
@@ -171,14 +172,14 @@ resource "github_repository_ruleset" "main" {
 # 7, answered A on 2026-12-30).
 
 resource "github_repository_ruleset" "merge_gate" {
-  # Created only once both prerequisites of decision 8 A's pass are in force: the
+  # Created because both prerequisites of decision 8 A's pass are in force: the
   # `rl-operator` account (merge-gate decision 2, answer A; its name by decision 17,
   # answered A on 2026-12-30), which moves the operator's
   # `gh` sign-in out of agents' reach, and the `agent-branches` ruleset, which holds the
-  # agents' App to `agent/` branches. Before then every production pull request the
-  # operator opens would be blocked, so while var.merge_gate_operator_path_ready is
-  # false the set is empty and no merge-gate ruleset exists; the rest of the root plans
-  # and applies as before.
+  # agents' App to `agent/` branches. Without them every production pull request the
+  # operator opens would be blocked, so with var.merge_gate_operator_path_ready set to
+  # false (the rollback) the set is empty and no merge-gate ruleset exists; the rest of
+  # the root plans and applies as before.
   for_each = var.merge_gate_operator_path_ready ? local.main_ruleset_repos : toset([])
 
   repository  = each.key
@@ -188,7 +189,7 @@ resource "github_repository_ruleset" "merge_gate" {
 
   # No bypass actors (merge-gate decision 8, answered A on 2026-12-30). The check's
   # pass for the operator's own pull requests (authored by the operator's ID, from a
-  # branch outside `agent/`) is off (`--operator-prs gate`) until the `rl-operator`
+  # branch outside `agent/`) is on (`--operator-prs pass`), since the `rl-operator`
   # account (its name by merge-gate decision 17, answered A on 2026-12-30) and the
   # `agent-branches` ruleset are in force
 
