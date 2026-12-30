@@ -13,9 +13,9 @@
 # its own, since the launch template names no AMI.
 #
 # Whether the node role carries AmazonSSMManagedInstanceCore is
-# var.node_role_ssm_managed_instance_core, with no default: decision 3 of the step 1.5
-# spec (the same choice as for Karpenter's nodes), answered 2026-12-29, recording
-# pending; the root module sets it.
+# var.node_role_ssm_managed_instance_core, with no default; the root module sets it.
+# Decision 3 of the step 1.5 spec is answered A for Karpenter's nodes; pending: whether
+# 1.5 D3's answer (A) covers the managed node group is an open question to the operator.
 
 locals {
   node_group_name = "${local.name}-sys"
@@ -79,7 +79,8 @@ locals {
     [
       "",
       # Bottlerocket's control container runs the SSM agent: on only when the node
-      # role carries the SSM policy (step 1.5 decision 3, pending)
+      # role carries the SSM policy (step 1.5 decision 3: answered A for Karpenter's
+      # nodes; pending for this node group, an open question to the operator)
       "[settings.host-containers.control]",
       "enabled = ${var.node_role_ssm_managed_instance_core}",
       "",
