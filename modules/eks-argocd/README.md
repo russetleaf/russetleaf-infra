@@ -46,7 +46,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_chart_version"></a> [chart\_version](#input\_chart\_version) | The argo-cd chart's version: the one envs/onprem pins (argocd\_chart\_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. Renovate's argo-cd chart group moves this default and envs/onprem's pin in one pull request (renovate.json). | `string` | `"10.20.12"` | no |
+| <a name="input_chart_version"></a> [chart\_version](#input\_chart\_version) | The argo-cd chart's version: the one envs/onprem pins (argocd\_chart\_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. | `string` | `"10.20.12"` | no |
 | <a name="input_gitops_path"></a> [gitops\_path](#input\_gitops\_path) | The folder of gitops\_repo\_url the root Application syncs. | `string` | `"bootstrap/aws"` | no |
 | <a name="input_gitops_repo_url"></a> [gitops\_repo\_url](#input\_gitops\_repo\_url) | The repository the root Application syncs. | `string` | `"https://github.com/russetleaf/russetleaf-gitops.git"` | no |
 | <a name="input_gitops_revision"></a> [gitops\_revision](#input\_gitops\_revision) | The branch, tag or commit of gitops\_repo\_url the root Application syncs. | `string` | `"main"` | no |

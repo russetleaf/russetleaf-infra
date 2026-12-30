@@ -14,9 +14,12 @@
 # (step 1.3 decision 5, answered C), so a known-malicious name is blocked even under
 # the allow-list's wildcards (*.us-east-1.amazonaws.com, *.s3.amazonaws.com). AWS
 # Security Reference Architecture: "DNS Firewall SHOULD block known-malicious domains
-# (for example, AWS managed domain lists)"; CIS Controls v8 safeguard 9.2. They take
-# the catch-all rule's mode, since AWS advises testing a managed list "with the rule
-# action set to Alert" first (Route 53 Developer Guide, "Managed domain lists").
+# (for example, AWS managed domain lists)"; CIS Controls v8 safeguard 9.2. Whether
+# they block from the first demo or alert in it first is pending the operator (the
+# step 1.3 spec's pending decision 1 of 10 of 2026-12-29, recommended B): until it is
+# answered they take the catch-all rule's mode (option B), since AWS advises testing
+# a managed list "with the rule action set to Alert" first (Route 53 Developer Guide,
+# "Managed domain lists"); option A would set their action to BLOCK always.
 #
 # The AWS provider reads a domain list only by its ID, so the root module passes the
 # managed lists' IDs in the Region (aws route53resolver list-firewall-domain-lists),
@@ -68,6 +71,8 @@ resource "aws_route53_resolver_firewall_rule_group" "this" {
 resource "aws_route53_resolver_firewall_rule" "managed" {
   for_each = data.aws_route53_resolver_firewall_domain_list.managed
 
+  # The action is pending the operator: the catch-all rule's mode (option B) until
+  # the step 1.3 spec's pending decision 1 of 10 of 2026-12-29 is answered
   name                    = "${local.site_prefix}-dns-block-${local.managed_threat_lists[each.key].name}"
   action                  = var.dns_firewall_mode
   block_response          = var.dns_firewall_mode == "BLOCK" ? var.dns_firewall_block_response : null

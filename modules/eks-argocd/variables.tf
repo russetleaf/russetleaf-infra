@@ -1,5 +1,5 @@
 variable "chart_version" {
-  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. Renovate's argo-cd chart group moves this default and envs/onprem's pin in one pull request (renovate.json)."
+  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD."
   type        = string
   default     = "10.20.12"
 

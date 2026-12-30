@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# This program is licensed under the terms of the GNU General Public License v3.0.
 """Check bash scripts against the RussetLeaf bash script standard (docs/standards/bash.md).
 
 Checks what shellcheck (correctness) and shfmt (layout) do not:
