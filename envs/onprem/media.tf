@@ -11,9 +11,10 @@
 # The Free plan requires a web ACL in the CLOUDFRONT scope and allows 5 rules and no
 # WAF logs (CloudWatch metrics on every rule: WAF.10, WAF.12). The media hostname serves
 # only images from S3, so the WordPress rules (the login rate limit and the xmlrpc
-# block) are off. Pending the operator (spec 5.2, pending decisions of 2026-12-29): the
-# rule set (decision 1, built as option A), the name rl-onprem-media (decision 4) and
-# the lower-case metric names rl-onprem-media-<rule> (decision 5).
+# block) are off. Pending the operator (step 5.2 spec, decisions proposed in
+# russetleaf-docs #527, pending): the rule set (decision 12, built as option A), the
+# name rl-onprem-media (decision 15) and the lower-case metric names
+# rl-onprem-media-<rule> (decision 16).
 module "media_web_acl" {
   source = "../../modules/waf-web-acl"
 

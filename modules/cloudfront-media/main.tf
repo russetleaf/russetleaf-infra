@@ -34,7 +34,8 @@ resource "aws_acm_certificate" "this" {
   }
 
   # The Name tag waits for the naming standard's row for ACM certificates, proposed in
-  # the step 5.2 spec as rl-<scope>-<purpose> (pending decision 3 of 2026-12-29)
+  # the step 5.2 spec as rl-<scope>-<purpose> (decision 14, proposed in
+  # russetleaf-docs #527, pending)
   tags = {
     Name = var.name
   }
