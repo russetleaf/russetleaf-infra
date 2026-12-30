@@ -6,8 +6,9 @@
 # add-ons, Cilium, the access entries and the audit pipeline are in their own files.
 #
 # Not in this module (step 1.4 spec, Decisions):
-# - decision 2 (isolated pods for WordPress), answered 2026-12-29, recording pending:
-#   no isolated or dedicated node pool here; any node pool for WordPress is GitOps-side;
+# - decision 2 (isolated pods for WordPress), answered C 2026-12-29 (record pending the
+#   operator's PR): WordPress on a dedicated node pool, which is GitOps-side, so no
+#   isolated or dedicated node pool here;
 # - decision 3 (GuardDuty EKS Protection, decided 2026-12-29: A) and decision 4
 #   (Runtime Monitoring, pending the operator): nothing here, since GuardDuty's plans
 #   are set in envs/security's GuardDuty policy.
