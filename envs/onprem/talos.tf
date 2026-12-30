@@ -189,6 +189,20 @@ locals {
       # Cilium guide).
       hostDNS = { forwardKubeDNSToHost = false }
     }),
+    # Talos's own service logs (machined, the kubelet, etcd and the others) as JSON
+    # lines to Alloy's host port on the same node (step 4.6, decision 7; Alloy in
+    # russetleaf-gitops, platform/logging-host). A v1alpha1 patch: the v1.14 reference
+    # documents machine.logging, with no multi-document form.
+    yamlencode({
+      machine = {
+        logging = {
+          destinations = [{
+            endpoint = "tcp://127.0.0.1:5170/"
+            format   = "json_lines"
+          }]
+        }
+      }
+    }),
     yamlencode({
       apiVersion = "v1alpha1"
       kind       = "KubeAuditPolicyConfig"
