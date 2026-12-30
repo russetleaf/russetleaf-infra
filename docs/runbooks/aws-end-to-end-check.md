@@ -10,7 +10,7 @@
 
 ## Summary
 
-An ordered list of checks across the whole AWS stack, each with its expected result, from the offline page through `demo-up`, tracing, progressive delivery, admission policy, runtime security and cost, to `demo-down` and the offline page again. Run after bringing the stack up for verification, and after significant changes to it. Every check passes within an hour of stack time, which at about $0.70 an hour keeps a full run near $1; each run is filed as a dated verification record.
+An ordered list of checks across the whole AWS stack, each with its expected result, from the offline page through `demo-up`, tracing, progressive delivery, admission policy, runtime security and cost, to `demo-down` and the offline page again. Run after bringing the stack up for verification, and after significant changes to it. Every check passes within an hour of stack time, which at about $0.80 an hour keeps a full run near $1; each run is filed as a dated verification record.
 
 ## Symptoms
 

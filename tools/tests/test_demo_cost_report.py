@@ -18,7 +18,7 @@ COST = json.loads((FIXTURES / "ce-cost.json").read_text())
 USAGE = json.loads((FIXTURES / "ce-usage.json").read_text())
 
 EXPECTED = ("Last demo: $3.95 for 5.5 hours ($0.72/hour), 2026-12-26 to 2026-12-27 UTC; "
-            "estimate $0.70/hour (+3%). Always-on edge on the same days: $0.24. "
+            "estimate $0.80/hour (-10%). Always-on edge on the same days: $0.24. "
             "Tagged Stack=demo on days without the cluster: $0.05 (a final snapshot's storage, "
             "or a leftover: run tools/demo_stack.py leftovers). "
             "Cost Explorer marks some of these figures as estimated.")
@@ -116,9 +116,9 @@ class Main(unittest.TestCase):
         self.assertEqual(json.loads(out), {"text": EXPECTED})
 
     def test_estimate_changes_the_comparison(self):
-        code, out, _ = run_main(["--today", "2026-12-30", "--estimate", "0.80"])
+        code, out, _ = run_main(["--today", "2026-12-30", "--estimate", "0.70"])
         self.assertEqual(code, 0)
-        self.assertIn("estimate $0.80/hour (-10%)", out)
+        self.assertIn("estimate $0.70/hour (+3%)", out)
 
     def test_nothing_to_report_prints_nothing(self):
         code, out, err = run_main(["--today", "2026-12-31"])

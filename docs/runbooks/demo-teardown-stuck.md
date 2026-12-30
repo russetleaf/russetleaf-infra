@@ -10,7 +10,7 @@
 
 ## Summary
 
-`demo-down` removes the demo stack in order: it suspends Argo CD's auto-sync, deletes the Applications in reverse order, waits (with timeouts) until the ALB, the `origin.aws.russetleaf.dev` record and the Karpenter nodes are gone, runs `tofu destroy` in `envs/aws`, and finally lists anything still tagged `Stack=demo`. Resources that controllers in the cluster created, rather than OpenTofu, are the usual cause of a hang: once the cluster is gone, nothing deletes them, and they hold the subnets, security groups and VPC that `tofu destroy` must remove. The stack costs about $0.70 an hour while any of it runs, so a stuck teardown is fixed the same day.
+`demo-down` removes the demo stack in order: it suspends Argo CD's auto-sync, deletes the Applications in reverse order, waits (with timeouts) until the ALB, the `origin.aws.russetleaf.dev` record and the Karpenter nodes are gone, runs `tofu destroy` in `envs/aws`, and finally lists anything still tagged `Stack=demo`. Resources that controllers in the cluster created, rather than OpenTofu, are the usual cause of a hang: once the cluster is gone, nothing deletes them, and they hold the subnets, security groups and VPC that `tofu destroy` must remove. The stack costs about $0.80 an hour while any of it runs, so a stuck teardown is fixed the same day.
 
 ## Symptoms
 
