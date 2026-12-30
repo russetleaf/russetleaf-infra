@@ -240,8 +240,12 @@ module "security_events_policytest" {
 # Alloy holds the same value through rl/onprem/logging-aws/firehose-access-key
 # (envs/onprem). Until the value is set, Alloy refuses every delivery and Firehose keeps
 # the records in the failed-records bucket.
+#
+# PENDING the operator: the secret's key is decision 7 of the step 7.15 spec
+# (cryptography), built as option A, the AWS managed key aws/secretsmanager; under B it
+# takes decision 5's key, alias/rl-org-security-events, and the skip below goes.
 resource "aws_secretsmanager_secret" "firehose_access_key" {
-  # checkov:skip=CKV_AWS_149:Encrypted with KMS (ADR 1050) by the AWS managed key aws/secretsmanager; reads are limited by IAM to Firehose's role and the account's administrators
+  # checkov:skip=CKV_AWS_149:PENDING the operator, step 7.15 spec decision 7 (cryptography), built as option A, the AWS managed key aws/secretsmanager. Requirement: Firehose reads its HTTP endpoint access key only from Secrets Manager; the secret holds only that key. Controls: IAM limits reads to Firehose's role and the account's administrators, the managed key is used only through Secrets Manager in this account, the resource control policies, CloudTrail
   # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value in both copies, not by a rotation Lambda
   provider = aws.security
 
