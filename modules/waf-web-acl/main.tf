@@ -179,7 +179,8 @@ resource "aws_wafv2_web_acl" "this" {
       visibility_config {
         cloudwatch_metrics_enabled = true
         # Lower case, rl-<scope>-<purpose>-<rule key> (rl-onprem-media-core-rule-set),
-        # like every project name (step 5.2 spec, pending decision 5 of 2026-12-29)
+        # like every project name (step 5.2 spec, decision 16, proposed in
+        # russetleaf-docs #527, pending)
         metric_name              = "${var.name}-${replace(rule.key, "_", "-")}"
         sampled_requests_enabled = true
       }
