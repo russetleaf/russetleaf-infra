@@ -1,5 +1,5 @@
 variable "chart_version" {
-  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. Moved by hand with envs/onprem's pin until Renovate tracks both (russetleaf-docs improvements list, I1-192)."
+  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. Moved by hand with envs/onprem's pin until Renovate tracks both (russetleaf-docs improvements list, I1-196, proposed in russetleaf-docs #541)."
   type        = string
   default     = "10.20.12"
 
