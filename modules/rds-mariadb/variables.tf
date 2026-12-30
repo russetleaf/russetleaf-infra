@@ -38,12 +38,13 @@ variable "proxy_auth_scheme" {
   }
 }
 
-# Pending the operator, decision 3. The setting itself is the organization policy
+# Step 1.6 decision 3, decided 2026-12-29: A (RDS Protection's login monitoring on,
+# organization-wide, in us-east-1 and us-west-2). The setting itself is the organization policy
 # GuardDutyProtectionPlans (envs/security/policies/guardduty-protection-plans.json,
 # key rds_login_events); the module only refuses an engine version that RDS
 # Protection's login monitoring does not cover when it is on
 variable "guardduty_rds_login_monitoring" {
-  description = "Whether GuardDuty RDS Protection monitors the instance's logins, as set in `envs/security`. When true, the engine version must be 11.4.10 or later, the first 11.4 release GuardDuty supports. Pending the operator: step 1.6 spec decision 3."
+  description = "Whether GuardDuty RDS Protection monitors the instance's logins, as set in `envs/security`. When true, the engine version must be 11.4.10 or later, the first 11.4 release GuardDuty supports. Step 1.6 spec decision 3, decided 2026-12-29: A (login monitoring on)."
   type        = bool
 }
 
@@ -137,7 +138,7 @@ variable "client_security_group_ids" {
 }
 
 variable "secrets_manager_endpoint_security_group_id" {
-  description = "Under `SECRETS`, the security group of the Secrets Manager interface endpoint (`modules/network` output `endpoint_security_group_id`), which the proxy reaches on 443 to read the `wordpress` secret; that group must admit 443 from the proxy's security group (`proxy_security_group_id`). Not used under `IAM_AUTH`."
+  description = "Under `SECRETS`, the security group of the Secrets Manager interface endpoint (`modules/vpc-network` output `endpoint_security_group_id`), which the proxy reaches on 443 to read the `wordpress` secret; that group must admit 443 from the proxy (`modules/vpc-network`'s group admits 443 from the whole VPC range, so no rule from `proxy_security_group_id` is needed with it). Not used under `IAM_AUTH`."
   type        = string
   default     = null
 }

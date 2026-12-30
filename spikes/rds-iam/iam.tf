@@ -31,6 +31,9 @@ locals {
 # pending decision 3 of 3 on the RDS IAM spike's access to the secrets key (the
 # spike roles' trust), raised with decision 1 of 3 there (the reuse of the production
 # name rl-aws-db-setup-secrets). Built as its option A until the operator answers.
+# Also pending with it: the condition is aws:SourceAccount, where step 0.2's decision
+# 2 (A, decided) gives the cluster's Pod Identity roles aws:SourceOrgId; the spike's
+# trust is changed once decision 3 is answered.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
