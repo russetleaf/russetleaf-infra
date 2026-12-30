@@ -52,7 +52,7 @@ variable "merge_gate_agent_app_merges" {
 # pull requests stays off until its two prerequisites are in force, and without that pass
 # the ruleset `merge-gate` blocks every production pull request the operator opens.
 variable "merge_gate_operator_path_ready" {
-  description = "Merge-gate decision 8, answer A: true only once the `rl-operator` account (merge-gate decision 2, answer A) and the `agent-branches` ruleset are in force, so the check's pass for the operator's own pull requests can be turned on. The precondition on the ruleset `merge-gate` (rulesets.tf) refuses to create it while this is false (the default)."
+  description = "Merge-gate decision 8, answer A: true only once the `rl-operator` account (merge-gate decision 2, answer A) and the `agent-branches` ruleset are in force, so the check's pass for the operator's own pull requests can be turned on. While this is false (the default), the ruleset `merge-gate` (rulesets.tf) has an empty for_each, so it is not created and the rest of the root is unaffected."
   type        = bool
   default     = false
   nullable    = false

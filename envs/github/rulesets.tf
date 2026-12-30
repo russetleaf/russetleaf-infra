@@ -117,7 +117,7 @@ resource "github_repository_ruleset" "main" {
 # until the `rl-operator` account (merge-gate decision 2, answer A) and the
 # `agent-branches` ruleset are in force. Until then every production pull request the
 # operator opens fails the check, so this ruleset is applied only after those two:
-# var.merge_gate_operator_path_ready, checked by the precondition below.
+# while var.merge_gate_operator_path_ready is false, its for_each is empty.
 # `main`'s checks, signatures, squash merges
 # and its protection from deletion and force pushes keep no bypass either. GitHub
 # applies the most restrictive version of a rule across rulesets, so `merge-gate` adds
@@ -148,7 +148,14 @@ locals {
 }
 
 resource "github_repository_ruleset" "merge_gate" {
-  for_each = local.merge_gate_repos
+  # Created only once both prerequisites of decision 8 A's pass are in force: the
+  # `rl-operator` account (merge-gate decision 2, answer A), which moves the operator's
+  # `gh` sign-in out of agents' reach, and the `agent-branches` ruleset, which holds the
+  # agents' App to `agent/` branches. Before then every production pull request the
+  # operator opens would be blocked, so while var.merge_gate_operator_path_ready is
+  # false the set is empty and no merge-gate ruleset exists; the rest of the root plans
+  # and applies as before.
+  for_each = var.merge_gate_operator_path_ready ? local.merge_gate_repos : toset([])
 
   repository  = each.key
   name        = "merge-gate"
@@ -180,17 +187,9 @@ resource "github_repository_ruleset" "merge_gate" {
   }
 
   # No bypass actor at all (decision 8, answer A), so neither the operator nor the
-  # agents' App holds a bypass here (brief 259, option D)
+  # agents' App holds a bypass here (brief 259, option D); checked on every instance
+  # whenever the ruleset is created
   lifecycle {
-    # Created only once both prerequisites of decision 8 A's pass are in force: the
-    # `rl-operator` account (merge-gate decision 2, answer A), which moves the operator's
-    # `gh` sign-in out of agents' reach, and the `agent-branches` ruleset, which holds the
-    # agents' App to `agent/` branches. Before then every production pull request the
-    # operator opens would be blocked.
-    precondition {
-      condition     = var.merge_gate_operator_path_ready
-      error_message = "The ruleset merge-gate is created only once the rl-operator account (merge-gate decision 2, answer A) and the agent-branches ruleset are in force; until then every production pull request the operator opens would be blocked. Set merge_gate_operator_path_ready to true only then."
-    }
     postcondition {
       condition     = length(self.bypass_actors) == 0
       error_message = "The ruleset merge-gate keeps no bypass actor (merge-gate decision 8, answer A), so the agents' App holds no bypass (brief 259, option D)."
