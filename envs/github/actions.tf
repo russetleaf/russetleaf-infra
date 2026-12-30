@@ -51,8 +51,10 @@ resource "github_actions_organization_workflow_permissions" "this" {
 # the head commit. The same ID as the environments' required reviewer, never a second
 # copy; only an organization owner can change an organization variable. Not a secret.
 # A new resource without an `import` block.
-# The resource needs the organization permission Variables on this root's GitHub App,
-# pending brief 297.
+# The resource needs the organization permission Variables on this root's GitHub Apps
+# (the agent merge gate's decision 13, answered A by the operator on 2026-12-30):
+# read-only on russetleaf-opentofu-read for plans, read and write on russetleaf-opentofu
+# for applies, granted by the agent merge gate setup guide before this is applied.
 resource "github_actions_organization_variable" "merge_gate_approver" {
   variable_name = "MERGE_GATE_APPROVER"
   visibility    = "all"
