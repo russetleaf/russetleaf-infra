@@ -47,7 +47,7 @@ variable "merge_gate_agent_app_id" {
 }
 
 variable "merge_gate_include_summarizer" {
-  description = "PENDING agent-merge-gate brief: whether the summarizer gets the full main ruleset (signatures, no deletion or force push, PR required) as well as merge-gate. While false (the default), russetleaf-llm-summarizer gets no `merge-gate` ruleset and nothing changes there; set to true only once the operator has answered that brief."
+  description = "PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset (signatures, no deletion or force push, PR required) as well as merge-gate. While false (the default), russetleaf-llm-summarizer gets no `merge-gate` ruleset and nothing changes there; set to true only once the operator has answered that brief."
   type        = bool
   default     = false
   nullable    = false
@@ -67,8 +67,12 @@ variable "merge_gate_operator_bypass" {
   nullable    = false
 }
 
+# Reserved, not yet used by any resource (PENDING merge-gate decision 7): the spec's
+# recommended option A sets the organization Actions variable OPERATOR_GITHUB_USER_ID
+# from this root, which the `merge-gate` check reads; the resource is added once the
+# operator answers. If decision 7 is answered otherwise, this variable is removed.
 variable "merge_gate_approver_id" {
-  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
+  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): reserved for option A's organization Actions variable OPERATOR_GITHUB_USER_ID, the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. Unused until then. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
   type        = number
   nullable    = false
 

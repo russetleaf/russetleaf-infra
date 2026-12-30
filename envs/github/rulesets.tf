@@ -95,23 +95,31 @@ resource "github_repository_ruleset" "main" {
 # and on edits to its body, fails while the pull request's Change section is filled
 # (a production change, ADR 1063) and no approving review by the operator covers the
 # last push. The App holds no bypass, so GitHub refuses an agent's merge of a
-# production change however it is attempted.
+# production change the check classifies as one, within the spec's known gaps: while
+# agents can use the operator's `gh` sign-in they can approve as the operator (PENDING
+# merge-gate decision 2); the check reads the Change section the agent writes (PENDING
+# merge-gate decision 6); and on `pull_request` GitHub runs the workflow from the pull
+# request's own merge ref, so a pull request that edits the check's workflow or tool
+# can weaken the check that judges it.
 #
-# The check is required here, in a ruleset of its own, and not in the ruleset `main`:
-# the operator cannot approve their own pull request ("Pull request authors cannot
-# approve their own pull requests"), so the operator's own production changes merge
-# through a bypass. GitHub's documentation says only that a bypass list lets actors
-# "bypass the rules in the ruleset" and does not say a bypass can be limited to one
-# rule; that a bypass covers the whole ruleset it is granted in is the agent merge gate
-# spec's inference (decision 1), not a GitHub statement. On that reading, kept apart, a
-# bypass covers only `merge-gate`; `main`'s checks, signatures, squash merges and its
-# protection from deletion and force pushes keep no bypass. GitHub applies the most
-# restrictive version of a rule across rulesets, so `merge-gate` adds to `main`'s
-# required checks.
+# The check is required here, in a ruleset of its own, and not in the ruleset `main`.
+# The operator cannot approve their own pull request ("Pull request authors cannot
+# approve their own pull requests"). By default (merge-gate decision 8, option A, the
+# spec's recommendation, pending), this ruleset keeps no bypass actor, and the check
+# itself passes the operator's own pull requests. The alternative, option B behind
+# var.merge_gate_operator_bypass, gives the operator a bypass here. GitHub's
+# documentation says only that a bypass list lets actors "bypass the rules in the
+# ruleset" and does not say a bypass can be limited to one rule; that a bypass covers
+# the whole ruleset it is granted in is the agent merge gate spec's inference
+# (decision 1), not a GitHub statement. On that reading, a separate ruleset limits a
+# bypass under option B to `merge-gate`, and in either option `main`'s checks,
+# signatures, squash merges and its protection from deletion and force pushes keep no
+# bypass. GitHub applies the most restrictive version of a rule across rulesets, so
+# `merge-gate` adds to `main`'s required checks.
 #
 # In the four repositories with a ruleset `main`. russetleaf-llm-summarizer stays in the
 # list but behind var.merge_gate_include_summarizer, false by default, so nothing changes
-# there until the operator answers: PENDING agent-merge-gate brief: whether the
+# there until the operator answers: PENDING merge-gate decision 9: whether the
 # summarizer gets the full main ruleset (signatures, no deletion or force push, PR
 # required) as well as merge-gate. Its `main` has no other ruleset, so the gate alone
 # would be a control and a scope change made without that answer. New resources without
@@ -121,10 +129,11 @@ resource "github_repository_ruleset" "main" {
 # PENDING brief 259 sub-decisions (agent-merge-gate spec): the App's identity and its
 # ID (var.merge_gate_agent_app_id, decision 3), the App's merges past `main-updates`
 # (var.merge_gate_agent_app_merges, decision 5), the approver's ID
-# (var.merge_gate_approver_id, decision 7), and the bypass design (decision 8, below).
+# (var.merge_gate_approver_id, reserved for decision 7), and the bypass design
+# (decision 8, below).
 
 locals {
-  # PENDING agent-merge-gate brief: whether the summarizer gets the full main ruleset
+  # PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset
   # (signatures, no deletion or force push, PR required) as well as merge-gate
   merge_gate_repos = toset(concat(
     keys(local.ruleset_ids),
