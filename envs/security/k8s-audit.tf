@@ -13,7 +13,7 @@ locals {
 
 resource "aws_s3_bucket" "k8s_audit" {
   # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new deliveries until step 7.15
+  # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without event notifications or states the requirement, scope and controls (Phase 1 step 7.15 is to consume the deliveries). As built: none; used only for the on-premises cluster's Kubernetes API server audit log; limited by the bucket policy admitting only rl-onprem-k8s-audit-archive's PutObject under rl-onprem/, Block Public Access, Object Lock in governance mode, server access logging and the ProtectLogArchiveBuckets SCP
   # checkov:skip=CKV_AWS_145:SSE-S3, so the cross-account writer needs no KMS permission (step 4.6 spec)
   provider = aws.logs
 

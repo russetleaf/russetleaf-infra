@@ -138,7 +138,7 @@ resource "aws_kms_alias" "trail" {
 
 resource "aws_s3_bucket" "trail" {
   # checkov:skip=CKV_AWS_144:Cross-Region replication is step 2.5's copy to the Backup account
-  # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new deliveries until step 7.15
+  # checkov:skip=CKV2_AWS_62:PENDING the operator: no decision records this bucket without event notifications or states the requirement, scope and controls (Phase 1 step 7.15 is to consume the deliveries). As built: none; used only for the organization trail's log files; limited by the bucket policy admitting CloudTrail writes for the organization trail only and reads from Security Tooling only, Block Public Access, SSE-KMS, Object Lock in governance mode, server access logging and the ProtectLogArchiveBuckets SCP
   provider = aws.logs
 
   bucket              = local.trail_bucket_name
