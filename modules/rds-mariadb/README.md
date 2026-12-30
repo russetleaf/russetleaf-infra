@@ -15,6 +15,8 @@ How the proxy logs in to the database follows the step 1.6 spec's decision 2, de
 
 The secrets follow the step 1.6 spec's decision 7, decided 2026-12-29: B: `secrets_kms_key_arn` takes the demo stack's secrets key `alias/rl-aws-secrets` from `envs/aws-edge` (its output `secrets_kms_key_arn`) for the master user's secret that RDS manages (`master_user_secret_kms_key_id`, which RDS cannot change once it manages the secret) and the `wordpress` secret. Under `SECRETS`, the proxy's role gets `kms:Decrypt` on the key through Secrets Manager, for its own secret only (the `kms:EncryptionContext:SecretARN` condition); the key's policy names it, External Secrets and `db-setup` as its only readers. The input has no default and refuses null, which would fall back to `aws/secretsmanager`.
 
+The error and slow query log groups, kept 7 days, use CloudWatch Logs' own encryption, with no customer managed key. This is pending the operator, as a cryptography choice: the step 1.6 spec's pending decision of 2026-12-29 on the RDS log groups' key. Step 1.4's decision 8 covers only the EKS audit log. The groups are built as that brief's option A, and under B they would take `alias/rl-aws-rds`.
+
 ## Inputs with no default
 
 Each input below has no default, so a root sets it (the decisions are in the step 1.6 spec):

@@ -70,8 +70,12 @@ resource "aws_db_parameter_group" "this" {
   }
 }
 
+# PENDING the operator: the log groups' key is the step 1.6 spec's pending decision of
+# 2026-12-29 on the RDS log groups' key (cryptography). Step 1.4's decision 8 covers
+# only the EKS audit log; these are built as option A, CloudWatch Logs' own encryption.
+# Under B they take alias/rl-aws-rds through a kms_key_arn input, and the skip goes.
 resource "aws_cloudwatch_log_group" "db" {
-  # checkov:skip=CKV_AWS_158:Encrypted by CloudWatch Logs' own key, as the EKS audit log group (step 1.4 spec decision 8); kept 7 days and destroyed with the demo stack; access is limited by IAM to the account's roles
+  # checkov:skip=CKV_AWS_158:PENDING the operator, step 1.6 spec pending decision 2026-12-29 on the RDS log groups' key (cryptography), built as option A, CloudWatch Logs' own AES-GCM encryption. Requirement: the instance's error and slow query logs for the demo session and its load tests; used only for that. Controls: IAM in russetleaf-aws, 7-day retention, destroyed with the demo stack
   # checkov:skip=CKV_AWS_338:Kept 7 days on purpose: the error and slow query logs serve the demo session and its load tests only
   for_each = toset(["error", "slowquery"])
 
