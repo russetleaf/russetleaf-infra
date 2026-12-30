@@ -19,8 +19,8 @@
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
 # - AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
-#   node role; pending: whether step 1.5 decision 3's answer (A) also covers the
-#   managed node group is an open question to the operator.
+#   node role; PENDING P3 1.4 decision 11 (whether step 1.5 decision 3's answer (A)
+#   also covers the managed node group).
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
 # - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
@@ -65,8 +65,8 @@ locals {
   eks_cluster_creator_arns = [local.demo_apply_role_arn]
 
   # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
-  # pending: whether step 1.5 decision 3's answer (A) also covers the managed node
-  # group is an open question to the operator
+  # PENDING P3 1.4 decision 11 (whether step 1.5 decision 3's answer (A) also covers
+  # the managed node group)
   eks_node_role_ssm_managed_instance_core = false
 }
 
