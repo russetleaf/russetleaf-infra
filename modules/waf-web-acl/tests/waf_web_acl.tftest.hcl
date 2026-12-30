@@ -60,7 +60,7 @@ run "edge_five_rules" {
       "rl-aws-xmlrpc-block", "rl-aws-wp-login-rate", "rl-aws-edge-ip-reputation",
       "rl-aws-edge-known-bad-inputs", "rl-aws-edge-core-rule-set",
     ])
-    error_message = "Metric names must be lower case, rl-<scope>-<purpose>-<rule key> (step 5.2 spec, pending decision 5)."
+    error_message = "Metric names must be lower case, rl-<scope>-<purpose>-<rule key> (step 5.2 spec, pending decision 17)."
   }
 }
 
