@@ -1,0 +1,5 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+# modules/eks-argocd sets each value from its gitops_* inputs.
+repoURL: https://github.com/russetleaf/russetleaf-gitops.git
+targetRevision: main
+path: bootstrap/aws
