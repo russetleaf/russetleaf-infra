@@ -296,7 +296,7 @@ Each admin hostname's route sets the origin parameter `access` (`required`, the 
 
 ### The tunnel token in the cluster
 
-cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`. The apply also writes the token to the Secrets Manager entry `rl/onprem/cloudflared/tunnel-token` (`secrets.tf`), but nothing in the cluster reads that entry yet: the `ExternalSecret` that will ([`russetleaf-gitops` pull request #87](https://github.com/russetleaf/russetleaf-gitops/pull/87), improvement I1-106) is not merged. Until it is merged and synced, the operator writes the Secret by hand. After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
+cloudflared reads the tunnel's token from the Secret `cloudflared-tunnel-token` in `cloudflared`. The apply also writes the token to the Secrets Manager entry `rl/onprem/cloudflared/tunnel-token` (`secrets.tf`), but nothing in the cluster reads that entry yet: the `ExternalSecret` that reads it ([`russetleaf-gitops` pull request #87](https://github.com/russetleaf/russetleaf-gitops/pull/87), improvement I1-106) is not merged. Until it is merged and synced, the operator writes the Secret by hand. After the apply, in the same terminal and before Part 6 clears the passphrase (`tofu output` reads the encrypted state), with the operator's kubeconfig, pipe it from the state into the cluster, so it never reaches a file or the screen:
 
 ```bash
 kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
