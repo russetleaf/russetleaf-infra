@@ -6,8 +6,8 @@
 # add-ons, Cilium, the access entries and the audit pipeline are in their own files.
 #
 # Not in this module (step 1.4 spec, Decisions):
-# - decision 2 (isolated pods for WordPress), answered (record pending the operator's PR):
-#   no isolated or dedicated node pool here; any node pool for WordPress is GitOps-side;
+# - decision 2 (isolated pods for WordPress), answered C, record pending (docs branch agent/p3-1.4-d2-record):
+#   a dedicated node pool for WordPress, which is GitOps-side; none here;
 # - decision 3 (GuardDuty EKS Protection, decided 2026-12-29: A) and decision 4
 #   (Runtime Monitoring, decided 2026-12-29: B): nothing here, since GuardDuty's plans
 #   are set in envs/security's GuardDuty policy.
@@ -52,8 +52,8 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 }
 
 resource "aws_cloudwatch_log_group" "cluster" {
-  # checkov:skip=CKV_AWS_338:The log group keeps the audit log 1 day only (step 1.4 spec, "Audit logs"); the subscription filter copies every event to the Log Archive account's Object Lock bucket, which keeps it 1 year
-  # checkov:skip=CKV_AWS_158:Accepted deviation, step 1.4 spec decision 8 (decided 2026-12-29: A). Requirement: the log group is a transit copy kept 1 day at most, and the record is the year-long copy in Log Archive under that bucket's KMS encryption and Object Lock; used only for this 1-day copy. Limits: CloudWatch Logs encrypts it at rest with AES-256-GCM, reads need IAM in the demo account, the subscription filter ships every event to Log Archive, and the group is destroyed with the stack
+  # checkov:skip=CKV_AWS_338:Requirement: the log group is a transit copy (step 1.4 spec, "Audit logs"), and the year-long record is the copy in the Log Archive bucket under SSE-S3 (AES256) and Object Lock for 365 days, so a second year-long copy in the demo account would only add CloudWatch storage cost; used only for this log group, the cluster's /aws/eks/.../cluster group. Limits: the subscription filter ships every event to Log Archive through Firehose, reads need IAM in the demo account, and the group is destroyed with the stack
+  # checkov:skip=CKV_AWS_158:Accepted deviation, step 1.4 spec decision 8 (decided 2026-12-29: A). Requirement: the log group is a transit copy kept 1 day at most, and the record is the year-long copy in Log Archive under that bucket's SSE-S3 encryption (AES256, envs/security/k8s-audit.tf) and Object Lock; used only for this 1-day copy. Limits: CloudWatch Logs encrypts it at rest with AES-256-GCM, reads need IAM in the demo account, the subscription filter ships every event to Log Archive, and the group is destroyed with the stack
   # Step 1.4 decision 8, decided 2026-12-29: A. CloudWatch Logs' own keys encrypt the
   # 1-day copy; no customer-managed key, and no input to choose one
   name              = local.cluster_log_group
@@ -62,10 +62,10 @@ resource "aws_cloudwatch_log_group" "cluster" {
 }
 
 resource "aws_eks_cluster" "this" {
-  # checkov:skip=CKV_AWS_38:The public endpoint admits only var.public_access_cidrs, whose validation refuses 0.0.0.0/0 and which holds the main network's /32 (step 1.4 spec, "Endpoint"); Checkov cannot see a variable's value
-  # checkov:skip=CKV_AWS_39:The plan keeps the public endpoint for the on-premises runners and the workstation (ADR 1030), limited to the main network's /32, with private access on for the nodes and every caller authenticated by IAM and authorized by access entries (ADR 1033)
-  # checkov:skip=CKV_AWS_37:Audit logging only, as the plan and ADR 1033 set: the audit log is the record of every API call and is archived 1 year in Log Archive; the API server, authenticator, controller-manager and scheduler logs are operational and cost CloudWatch ingestion in every demo
-  # checkov:skip=CKV_AWS_339:Checkov 3.4.14's version list predates Kubernetes 1.37, which AWS lists in standard support until December 1, 2027 (read 2026-12-29); the STANDARD upgrade policy and the version-age workflow keep the cluster in standard support
+  # checkov:skip=CKV_AWS_38:Requirement: the on-premises runners and the workstation reach the API over the internet (ADR 1030; step 1.4 spec, "Endpoint"), and Checkov cannot see a variable's value; used only for the main network's /32 in var.public_access_cidrs. Limits: the variable's validation refuses 0.0.0.0/0, every caller is authenticated by IAM and authorized by access entries (ADR 1033), and the audit log records every call
+  # checkov:skip=CKV_AWS_39:Requirement: the plan keeps the public endpoint for the on-premises runners and the workstation, which reach the API over the internet (ADR 1030); used only for callers from the main network's /32 (var.public_access_cidrs). Limits: private access is on for the nodes, the variable's validation refuses 0.0.0.0/0, every caller is authenticated by IAM and authorized by access entries (ADR 1033), and the audit log records every call
+  # checkov:skip=CKV_AWS_37:Requirement: the plan and ADR 1033 require the audit log, the record of every API call, archived 1 year in Log Archive; the API server, authenticator, controller-manager and scheduler logs are operational and add CloudWatch ingestion cost in every demo; used only for this cluster's control-plane log types. Limits: the audit log type is always on (enabled_cluster_log_types = ["audit"]), and its subscription filter ships every event to Log Archive under Object Lock
+  # checkov:skip=CKV_AWS_339:Requirement: Checkov 3.4.14's version list predates Kubernetes 1.37, which AWS lists in standard support until December 1, 2027 (read 2026-12-29), so the check misreads a supported version; used only for var.kubernetes_version on this cluster. Limits: the STANDARD upgrade policy and the version-age workflow keep the cluster in standard support
   name     = local.name
   version  = var.kubernetes_version
   role_arn = aws_iam_role.cluster.arn

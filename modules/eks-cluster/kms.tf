@@ -56,9 +56,9 @@ locals {
 }
 
 data "aws_iam_policy_document" "secrets_key" {
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and conditions
+  # checkov:skip=CKV_AWS_109:Requirement: a KMS key policy must name Resource "*", which in a key policy means the key it is attached to and no other; used only for the key policy of the Secrets key alias/rl-<site>-eks-secrets. Limits: each statement names its principals (the custodians in var.key_administrator_arns with administration actions only, no use of the key; the cluster role with Encrypt, Decrypt, DescribeKey and ListGrants; var.cluster_creator_arns with CreateGrant and DescribeKey only, under kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), and the key is deleted with the demo stack
+  # checkov:skip=CKV_AWS_111:Requirement: a KMS key policy must name Resource "*", which in a key policy means the key it is attached to and no other; used only for the key policy of the Secrets key alias/rl-<site>-eks-secrets. Limits: each statement names its principals (the custodians in var.key_administrator_arns with administration actions only, no use of the key; the cluster role with Encrypt, Decrypt, DescribeKey and ListGrants; var.cluster_creator_arns with CreateGrant and DescribeKey only, under kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), and the key is deleted with the demo stack
+  # checkov:skip=CKV_AWS_356:Requirement: a KMS key policy must name Resource "*", which in a key policy means the key it is attached to and no other; used only for the key policy of the Secrets key alias/rl-<site>-eks-secrets. Limits: each statement names its principals (the custodians in var.key_administrator_arns with administration actions only, no use of the key; the cluster role with Encrypt, Decrypt, DescribeKey and ListGrants; var.cluster_creator_arns with CreateGrant and DescribeKey only, under kms:CallerAccount and kms:ViaService eks.<region>.amazonaws.com), and the key is deleted with the demo stack
   statement {
     sid       = "CustodiansAdminister"
     actions   = local.key_admin_actions
