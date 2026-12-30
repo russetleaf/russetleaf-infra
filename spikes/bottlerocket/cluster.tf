@@ -90,6 +90,14 @@ resource "aws_eks_access_policy_association" "operator" {
 
 # The VPC CNI's aws-node on EKS Pod Identity (decision 2 of the step 0.2 spec, A), so
 # the node role does not carry the CNI's permissions
+#
+# PENDING the operator: this trust checks aws:SourceOrgId only, which is option B of
+# step 1.4 decision 6; that decision was answered A (the session tags eks-cluster-name,
+# kubernetes-namespace and kubernetes-service-account required too) for the cluster's
+# own Pod Identity roles, and named those roles only. Whether a spike role's trust
+# follows it is a choice about a credential, the same question as the step 1.6 spec's
+# "Pending decisions 2026-12-29: the RDS IAM spike's access to the secrets key",
+# decision 3 of 3, for spikes/rds-iam; not recorded as accepted.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
