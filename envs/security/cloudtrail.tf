@@ -138,7 +138,7 @@ resource "aws_kms_alias" "trail" {
 
 resource "aws_s3_bucket" "trail" {
   # checkov:skip=CKV_AWS_144:Requirement: the disaster recovery plan holds the organization trail's logs as already isolated, in Log Archive, separate from every workload account, under Object Lock, with a us-west-2 copy optional (disaster recovery plan; ADR 1018, Update of 2026-11-01), so step 2.5 does not copy them; used only for rl-org-cloudtrail-<suffix>; limited by Object Lock (governance mode, 365 days), log file validation, the ProtectLogArchiveBuckets SCP and SSE-KMS under alias/rl-org-cloudtrail
-  # checkov:skip=CKV2_AWS_62:Requirement: no step consumes object events from the trail's bucket: the sign-in alerts use EventBridge (step 2.1b spec, decision 8), and step 7.15 forwards security events through EventBridge and Firehose, not bucket notifications (step 7.15 spec, decision 1); used only for rl-org-cloudtrail-<suffix>; limited by its server access logs, Object Lock and the ProtectLogArchiveBuckets SCP
+  # checkov:skip=CKV2_AWS_62:PENDING the operator (brief 290): Phase 1 step 7.15 decision 1 (A) covers only CloudTrail management events and GuardDuty findings forwarded through EventBridge and Firehose, not object events on this bucket, and no decision records this bucket without event notifications or states the requirement, scope and controls. As built: none; used only for rl-org-cloudtrail-<suffix>; limited by the bucket policy admitting CloudTrail writes for the organization trail only, Block Public Access, SSE-KMS, Object Lock in governance mode, server access logging and the ProtectLogArchiveBuckets SCP
   provider = aws.logs
 
   bucket              = local.trail_bucket_name
