@@ -91,7 +91,7 @@ variable "cluster_creator_arns" {
 }
 
 variable "ebs_csi_driver_policy" {
-  description = "PENDING the operator, decision 7 of the step 1.4 spec; the default is the recommendation, A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
+  description = "Decision 7 of the step 1.4 spec was decided 2026-12-29: C (AmazonEBSCSIDriverEKSClusterScopedPolicy), which #156 builds and which removes this input; until then the default stays A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
   type        = string
   default     = "AmazonEBSCSIDriverPolicyV2"
 

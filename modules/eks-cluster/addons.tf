@@ -12,9 +12,11 @@
 # spec, decided 2026-12-29: A): the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the
 # EBS CSI controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
 #
-# Pending the operator, an input whose default is the spec's recommendation:
-# - decision 7 of the step 1.4 spec (the EBS CSI driver's managed policy):
-#   var.ebs_csi_driver_policy, AmazonEBSCSIDriverPolicyV2 (A).
+# Decided, not yet built on this branch: decision 7 of the step 1.4 spec (the EBS CSI
+# driver's managed policy) was decided 2026-12-29: C, AmazonEBSCSIDriverEKSClusterScopedPolicy
+# only, with the add-on at v1.58.0 or later. #156 builds it and removes
+# var.ebs_csi_driver_policy; until that change reaches this branch, the input and its
+# default AmazonEBSCSIDriverPolicyV2 (option A) remain here.
 
 locals {
   # Add-on name => the service account and the AWS managed policy of its Pod
