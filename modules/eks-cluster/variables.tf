@@ -113,7 +113,7 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default: decision 3 of the step 1.5 spec (the same answer applies to Karpenter's node role), answered (record pending the operator's PR); the root module sets it."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default; pending: whether step 1.5 decision 3's answer (A) also covers the managed node group is an open question to the operator; the root module sets it."
   type        = bool
 }
 
