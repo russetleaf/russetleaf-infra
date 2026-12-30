@@ -11,6 +11,16 @@ locals {
     "rl/onprem/cloudflared/tunnel-token" = "The Cloudflare tunnel rl-onprem's token"
     # Argo CD Notifications' Slack bot token, set by hand
     "rl/onprem/argocd/slack-bot-token" = "Slack russetleaf-bot's token for Argo CD Notifications (set by hand)"
+    # Monitoring's Secrets (step 4.4), set by hand, synced into the monitoring namespace
+    # by External Secrets (improvement I1-106): Alertmanager's copy of the bot token, the
+    # heartbeat's ping URL, and Grafana's admin account as JSON with the fields
+    # admin-user and admin-password. PENDING the operator: the step 4.4 spec's pending
+    # decision of 2026-12-29 on the store's scope (how far each namespace that uses
+    # the ClusterSecretStore external-secrets-aws may read) gates the gitops change
+    # these entries serve
+    "rl/onprem/monitoring/slack-bot-token" = "Slack russetleaf-bot's token for Alertmanager (set by hand)"
+    "rl/onprem/monitoring/heartbeat-url"   = "The healthchecks.io check rl-onprem alertmanager's ping URL (set by hand)"
+    "rl/onprem/monitoring/grafana-admin"   = "Grafana's admin account until Dex, JSON admin-user and admin-password (set by hand)"
     # MariaDB Operator's backup and restore Jobs' keys (step 4.5), synced into the
     # wordpress namespace by External Secrets
     "rl/onprem/wordpress/db-backup-access-key"  = "MariaDB backups' scoped IAM access key (rl-onprem-db-backup)"
