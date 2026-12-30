@@ -97,7 +97,9 @@ resource "aws_eks_access_policy_association" "operator" {
 # own Pod Identity roles, and named those roles only. Whether a spike role's trust
 # follows it is a choice about a credential, the same question as the step 1.6 spec's
 # "Pending decisions 2026-12-29: the RDS IAM spike's access to the secrets key",
-# decision 3 of 3, for spikes/rds-iam; not recorded as accepted.
+# decision 3 of 3, for spikes/rds-iam; not recorded as accepted. Briefed for this
+# role as decision 5 of 5 of the step 1.4 spec's pending decisions on the spike's
+# security settings (russetleaf-docs #1079), recommended B.
 data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
