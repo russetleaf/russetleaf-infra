@@ -19,9 +19,9 @@ locals {
 }
 
 resource "aws_s3_bucket" "this" {
-  # checkov:skip=CKV_AWS_144:Cross-Region replication is Phase 1 step 2.5's copy to the Backup account, as for the other Log Archive buckets
+  # checkov:skip=CKV_AWS_144:PENDING the operator: not justified by the records; the bucket is in neither Phase 1 step 2.5's scope nor the disaster recovery plan, the same question as the step 2.5 spec's pending decision of 2026-12-29 on the buckets the disaster recovery plan does not list. As built: no copy; used only for the demo VPC's flow and Resolver query logs; limited by Log Archive's separation from russetleaf-aws, versioning, Object Lock in governance mode and prevent_destroy (whether the ProtectLogArchiveBuckets SCP covers it is also pending)
   # checkov:skip=CKV2_AWS_62:No event notifications: nothing reads new deliveries until Phase 1 step 7.15
-  # checkov:skip=CKV_AWS_145:SSE-S3, so the log delivery service needs no KMS permission (as the Kubernetes audit bucket, Phase 1 step 4.6 spec)
+  # checkov:skip=CKV_AWS_145:PENDING the operator: no decision records SSE-S3 for this bucket (the Phase 1 step 4.6 spec's decision 4 covers only the Kubernetes audit bucket). As built: SSE-S3 (AES-256), so the log delivery service writes with no KMS permission; used only for the demo VPC's flow and Resolver query logs; limited by the bucket policy admitting the delivery service for russetleaf-aws only, Block Public Access and Object Lock
   bucket              = var.bucket_name
   object_lock_enabled = true
 
