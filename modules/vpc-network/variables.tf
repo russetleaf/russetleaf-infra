@@ -43,9 +43,9 @@ variable "availability_zones" {
 }
 
 variable "interface_endpoint_services" {
-  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): EKS Auth for EKS Pod Identity, Secrets Manager, SQS and STS."
+  description = "AWS services reached through interface VPC endpoints with private DNS, by their short name (com.amazonaws.<region>.<name>): Secrets Manager, SQS and STS. EKS Auth (eks-auth), for EKS Pod Identity, is added only once the step 1.3 spec's pending decision on it is answered (a cost outside the spec; pending the operator)."
   type        = set(string)
-  default     = ["eks-auth", "secretsmanager", "sqs", "sts"]
+  default     = ["secretsmanager", "sqs", "sts"]
 }
 
 variable "log_archive_bucket_arn" {
@@ -105,7 +105,7 @@ variable "dns_firewall_mutation_protection" {
 }
 
 variable "dns_firewall_block_managed_threat_lists" {
-  description = "Whether rules above the allow-list block AWS's managed lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl, in the catch-all rule's mode. On, as the operator decided (step 1.3 spec, decision 5, answered C)."
+  description = "Whether rules above the allow-list block AWS's managed lists AWSManagedDomainsMalwareDomainList and AWSManagedDomainsBotnetCommandandControl. On by default, as the operator decided (step 1.3 spec, decision 5, answered C). The rules take the catch-all rule's mode (dns_firewall_mode) while whether they block from the first demo is pending the operator (the same spec's pending decision of 2026-12-29)."
   type        = bool
   default     = true
 }
