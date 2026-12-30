@@ -22,7 +22,7 @@ A failed check means the AWS demo does not show what the project claims for it. 
 
 ## Checks
 
-**Before starting: the session, changing nothing.** A terminal with the clones of `russetleaf-infra` and `russetleaf-gitops` on `main`, the GitHub CLI signed in, `kubectl` with the Argo Rollouts plugin, and Slack open on `#rl-aws-alerts`, `#rl-security` and `#rl-costs`. If the AWS command fails, sign in with `aws sso login --sso-session russetleaf`, in a block of its own: it opens the AWS access portal, whose address is in the Bitwarden item `AWS Identity Center russetleaf - operator login`; it asks for the IAM Identity Center user's name and then its password, both from that item, then a touch of the primary YubiKey, and its FIDO2 PIN from `YubiKeys - PINs` if the browser asks, then approval for the client whose name begins with `botocore-client-`. The profile `rl-aws-admin` is russetleaf-aws with the `admin` permission set.
+**Before starting: the session, changing nothing.** A terminal with the clones of `russetleaf-infra` and `russetleaf-gitops` on `main`, the GitHub CLI signed in, `kubectl` with the Argo Rollouts plugin, and Slack open on `#rl-aws-alerts`, `#rl-security` and `#rl-costs`. The profile `rl-aws-admin` is russetleaf-aws with the `admin` permission set.
 
 ```bash
 git -C ~/GitHub/russetleaf-infra branch --show-current
@@ -33,6 +33,14 @@ kubectl argo rollouts version --short
 ```
 
 **Expected:** `main` twice; an ARN with `AWSReservedSSO_admin_`; `Logged in to github.com`; the plugin's version. If a clone is on another branch, stop: another session may be working in it.
+
+If the AWS command fails with an expired or missing token, sign in to the AWS access portal, whose address is in the Bitwarden item `AWS Identity Center russetleaf - operator login`, with this command in a block of its own, then run the block above again:
+
+```bash
+aws sso login --sso-session russetleaf
+```
+
+The CLI opens the IAM Identity Center authorization page in the default browser. The page asks for the IAM Identity Center user's name and then its password, both from the Bitwarden item `AWS Identity Center russetleaf - operator login`, then a touch of the primary YubiKey, and its FIDO2 PIN from the Bitwarden item `YubiKeys - PINs` if the browser asks. Last, it asks for approval for the client whose name begins with `botocore-client-`. AWS's documentation does not name this screen's button; it is the button that grants the client access, and the rehearsal records its label here. **Expected:** the terminal prints `Successfully logged into Start URL: <the AWS access portal's address>`. If the browser does not open, the CLI prints an authorization URL instead; open that URL in the browser on the same workstation.
 
 Write down the UTC time (`date -u +%H:%M:%S`) at the start and end of each check: the verification record needs them.
 
