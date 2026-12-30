@@ -7,8 +7,8 @@
 # Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2, answered C 2026-12-29, record pending (docs branch
-#   agent/p3-1.4-d2-record): a dedicated node pool for WordPress (host pinning,
+# - step 1.4 decision 2, answered C; record pending in russetleaf-docs
+#   agent/p3-1.4-d2-record: a dedicated node pool for WordPress (host pinning,
 #   NIST SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only
 #   WordPress tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing
 #   is built for it here, and there are no isolated (Nitro Sandbox) pods;
@@ -41,6 +41,10 @@
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
+# Not the recommendation: decision 11 (AmazonSSMManagedInstanceCore on the managed
+# node group's role): local.eks_node_role_ssm_managed_instance_core defaults to the
+# safe off value (false, option A) pending the operator, not to the spec's
+# recommendation (B).
 
 locals {
   # The CI apply role (step 1.1), which runs demo-up and demo-down. Built from the
@@ -67,7 +71,8 @@ locals {
 
   # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
   # PENDING P3 1.4 decision 11 (whether the managed node group's role carries
-  # AmazonSSMManagedInstanceCore)
+  # AmazonSSMManagedInstanceCore): the safe off value (option A) until the operator
+  # answers, not the spec's recommendation (B)
   eks_node_role_ssm_managed_instance_core = false
 }
 
