@@ -74,9 +74,9 @@ resource "aws_cloudfront_origin_access_control" "this" {
 }
 
 resource "aws_cloudfront_distribution" "this" {
-  # checkov:skip=CKV_AWS_86:The flat-rate Free plan has no CloudFront access logs; CloudFront.5 is suppressed for this distribution (step 5.2 spec, decision 7A) and the bucket's S3 server access logs record every cache miss
-  # checkov:skip=CKV_AWS_310:One origin by design: origin failover is a Premium-plan feature the site's availability target does not need; CloudFront.4 is suppressed (step 5.2 spec, decision 7A)
-  # checkov:skip=CKV_AWS_374:The site's media is public worldwide; no geographic restriction
+  # checkov:skip=CKV_AWS_86:Requirement: the flat-rate Free plan this distribution must use (step 5.2 spec, decision 1A) offers no CloudFront access logs, and legacy logging needs a bucket with ACLs enabled, which the bucket module never makes. Scope: this distribution only; CloudFront.5 is suppressed for its ARN alone and stays on for every other distribution (decision 7A). Controls: the media bucket's S3 server access logs record every object the distribution fetches (each cache miss), the web ACL keeps CloudWatch metrics and sampled requests on every rule, and the organization trail records every change to the distribution
+  # checkov:skip=CKV_AWS_310:Requirement: origin failover needs an origin group, a Premium-plan feature, and the Free plan this distribution must use (step 5.2 spec, decision 1A) has none. Scope: this distribution only; CloudFront.4 is suppressed for its ARN alone and stays on for every other distribution (decision 7A). Controls: the one origin is the versioned media bucket, which keeps every image if the distribution fails, and an apply of envs/onprem recreates the distribution from code
+  # checkov:skip=CKV_AWS_374:PENDING the operator: no step 5.2 decision covers leaving geographic restriction off (the site's media is public worldwide); a decision brief is needed before this skip is recorded as accepted
   # checkov:skip=CKV2_AWS_47:The web ACL comes from module waf-web-acl, whose known bad inputs group (Log4j) the caller turns on
   enabled             = true
   comment             = var.name
