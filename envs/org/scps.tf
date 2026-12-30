@@ -75,8 +75,13 @@ locals {
     # wildcard, so no ID is in the repo. Kept on Policy Staging only, in place of RestrictRegions (rollout.tf),
     # until its test passes in russetleaf-policy-test. PENDING THE OPERATOR: how this
     # relaxing change reaches the real OUs (this policy swapped in per stage, or
-    # RestrictRegions edited in one apply after the test) is the operator's decision;
-    # nothing here moves it beyond Policy Staging.
+    # RestrictRegions edited in one apply after the test) is the operator's decision
+    # (step 1.2 spec, decision 10); nothing here moves it beyond Policy Staging.
+    # PENDING THE OPERATOR (step 1.2 spec, decision 11): as built, the swap on Policy
+    # Staging is option A, one apply that destroys the RestrictRegions attachment and
+    # creates this one, so Policy Staging may briefly have no Region SCP; the
+    # recommendation is C, two applies (attach beside, then detach). Not merged or
+    # applied until decision 11 is answered; under B or C this change is rebuilt first.
     restrict_regions_bedrock_profile = {
       name        = "RestrictRegionsBedrockProfile"
       description = "RestrictRegions, except the us.anthropic.claude-haiku-5-5 inference profile from us-east-1"
