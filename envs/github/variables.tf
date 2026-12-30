@@ -68,11 +68,11 @@ variable "merge_gate_operator_bypass" {
 }
 
 # Reserved, not yet used by any resource (PENDING merge-gate decision 7): the spec's
-# recommended option A sets the organization Actions variable OPERATOR_GITHUB_USER_ID
+# recommended option A sets the organization Actions variable MERGE_GATE_APPROVER
 # from this root, which the `merge-gate` check reads; the resource is added once the
 # operator answers. If decision 7 is answered otherwise, this variable is removed.
 variable "merge_gate_approver_id" {
-  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): reserved for option A's organization Actions variable OPERATOR_GITHUB_USER_ID, the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. Unused until then. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
+  description = "PENDING merge-gate decision 7 (agent-merge-gate spec): reserved for option A's organization Actions variable MERGE_GATE_APPROVER, the numeric GitHub user ID of the approver whose review the `merge-gate` check requires on a production change. Unused until then. The ruleset `merge-gate` never names the operator by this ID: it keeps no bypass actor (PENDING merge-gate decision 8, option A), or, with var.merge_gate_operator_bypass, names the operator as `OrganizationAdmin`. Not a secret. No default."
   type        = number
   nullable    = false
 
