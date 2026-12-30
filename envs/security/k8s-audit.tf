@@ -152,7 +152,13 @@ data "aws_iam_policy_document" "k8s_audit_bucket" {
 
   # Firehose's cross-account delivery: the same bucket-level and object-level actions
   # as the role's own policy (modules/eks-cluster/audit.tf), the objects under rl-aws/
-  # only
+  # only.
+  # PENDING the operator: which S3 actions these two statements and the role's own
+  # policy grant is the pending decision "the Firehose role's S3 actions" of the Phase 3
+  # step 1.4 spec (russetleaf-docs #807; a credential's permissions, and a departure
+  # from AWS's list of actions Firehose's cross-account delivery requires). The actions
+  # below stay as built until it is answered, and change with the answer in both
+  # places. The principal, above, is a separate pending decision.
   statement {
     sid       = "AwsFirehoseReadsBucket"
     actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
