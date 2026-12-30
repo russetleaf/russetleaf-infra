@@ -33,7 +33,7 @@ data "aws_subnet" "private" {
 }
 
 module "db" {
-  # checkov:skip=CKV_AWS_157:Single-AZ on purpose: the spike tests authentication for an hour and is destroyed in the same sitting (step 1.6 spec, approach 1); the demo stack's instance is Multi-AZ
+  # checkov:skip=CKV_AWS_157:Requirement: the spike tests IAM authentication through the proxy for about an hour, which needs no second zone (step 1.6 spec, approach 1); used only for the spike's instance rl-aws-wordpress-test, never the demo stack's, which is Multi-AZ; limited by no data (no restore, restore_from_final_snapshot = false), its destruction in the same sitting with its final snapshot deleted by the README's destroy path, encryption at rest under var.rds_kms_key_arn, no public access in the private subnets, and connections from the cluster security group only
   source = "../../modules/rds-mariadb"
 
   name                  = "rl-aws-wordpress-test"
