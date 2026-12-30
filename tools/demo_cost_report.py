@@ -53,7 +53,7 @@ EDGE_STACK = "edge"
 # (`USE1-`) depends on the Region. Checked against the first demo's bill.
 EKS_HOURS_SUFFIX = "AmazonEKS-Hours:perCluster"
 # The design's estimate for the running demo stack (Phase 3 design, step 4.2)
-DEFAULT_ESTIMATE = Decimal("0.80")
+DEFAULT_ESTIMATE = Decimal("0.90")
 METRIC_COST = "UnblendedCost"
 METRIC_USAGE = "UsageQuantity"
 ERR_AWS = 2
@@ -190,7 +190,7 @@ def parse_args(argv):
     parser.add_argument("--days", type=int, default=7,
                         help="how many days back to read (default: 7)")
     parser.add_argument("--estimate", type=Decimal, default=DEFAULT_ESTIMATE,
-                        help="the estimated cost per demo hour (default: 0.80)")
+                        help="the estimated cost per demo hour (default: 0.90)")
     parser.add_argument("--force", action="store_true",
                         help="report the latest demo whatever its date")
     parser.add_argument("--json", action="store_true",

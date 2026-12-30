@@ -18,7 +18,7 @@ COST = json.loads((FIXTURES / "ce-cost.json").read_text())
 USAGE = json.loads((FIXTURES / "ce-usage.json").read_text())
 
 EXPECTED = ("Last demo: $3.95 for 5.5 hours ($0.72/hour), 2026-12-26 to 2026-12-27 UTC; "
-            "estimate $0.80/hour (-10%). Always-on edge on the same days: $0.24. "
+            "estimate $0.90/hour (-20%). Always-on edge on the same days: $0.24. "
             "Tagged Stack=demo on days without the cluster: $0.05 (a final snapshot's storage, "
             "or a leftover: run tools/demo_stack.py leftovers). "
             "Cost Explorer marks some of these figures as estimated.")
