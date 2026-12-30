@@ -119,10 +119,12 @@ resource "github_repository_ruleset" "main" {
 # a production change when any changed file, or a rename's old path, matches the
 # repository's `.github/merge-gate-paths.txt`, read from the base branch, never from the
 # pull request (merge-gate decision 6, answered A on 2026-12-30): in russetleaf-docs
-# `.github/`, `renovate/`, `scripts/lib/`, `scripts/templates/`, `scripts/workstation/`
-# and `tools/`; in russetleaf-infra and russetleaf-gitops every path except `docs/` and
-# Markdown files; in russetleaf-wordpress its image, chart and workflow paths; each list
-# is on its own list. A filled Change section also makes it one: the body can add
+# `.github/`, `renovate/`, `scripts/lib/`, `scripts/templates/`, `scripts/workstation/`,
+# `tools/`, `/.claude/settings.json` and `/.claude/agents/` (the last two by merge-gate
+# decision 12, answered A on 2026-12-30); in russetleaf-infra and russetleaf-gitops
+# every path except `docs/` and Markdown files; in russetleaf-wordpress its image, chart
+# and workflow paths (what more it holds is merge-gate decision 15, PENDING the
+# operator); each list is on its own list. A filled Change section also makes it one: the body can add
 # production, never remove it. The App holds no bypass of `main` or `merge-gate` (its
 # `exempt` on `main-updates`, decision 5, lifts only that ruleset's update rule), so
 # GitHub refuses an agent's merge of a production change the check classifies as one,
@@ -138,7 +140,8 @@ resource "github_repository_ruleset" "main" {
 # approve their own pull requests"). Under merge-gate decision 8, answered A by the
 # operator on 2026-12-30, this ruleset keeps no bypass actor, and the check's pass for
 # the operator's own pull requests is off (`--operator-prs gate`, the check's default)
-# until the `rl-operator` account (merge-gate decision 2, answer A) and the
+# until the `rl-operator` account (merge-gate decision 2, answer A; the name is
+# PENDING the operator (naming rule for rl-operator)) and the
 # `agent-branches` ruleset are in force. Until then every production pull request the
 # operator opens fails the check, so this ruleset is applied only after those two:
 # while var.merge_gate_operator_path_ready is false, its for_each is empty.
@@ -163,7 +166,8 @@ resource "github_repository_ruleset" "main" {
 
 resource "github_repository_ruleset" "merge_gate" {
   # Created only once both prerequisites of decision 8 A's pass are in force: the
-  # `rl-operator` account (merge-gate decision 2, answer A), which moves the operator's
+  # `rl-operator` account (merge-gate decision 2, answer A; the name is PENDING the
+  # operator (naming rule for rl-operator)), which moves the operator's
   # `gh` sign-in out of agents' reach, and the `agent-branches` ruleset, which holds the
   # agents' App to `agent/` branches. Before then every production pull request the
   # operator opens would be blocked, so while var.merge_gate_operator_path_ready is
@@ -179,7 +183,8 @@ resource "github_repository_ruleset" "merge_gate" {
   # No bypass actors (merge-gate decision 8, answered A on 2026-12-30). The check's
   # pass for the operator's own pull requests (authored by the operator's ID, from a
   # branch outside `agent/`) is off (`--operator-prs gate`) until the `rl-operator`
-  # account and the `agent-branches` ruleset are in force
+  # account (PENDING the operator (naming rule for rl-operator)) and the
+  # `agent-branches` ruleset are in force
 
   conditions {
     ref_name {
