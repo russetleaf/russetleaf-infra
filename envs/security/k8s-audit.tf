@@ -13,11 +13,15 @@ locals {
   k8s_audit_writer      = "arn:aws:iam::${var.account_ids["onprem"]}:user/rl-onprem-cluster/rl-onprem-k8s-audit-archive"
 
   # modules/eks-cluster names the role rl-<site>-eks-audit-firehose; envs/aws's site is
-  # aws. The role exists only while the demo stack runs, so the statements below name
-  # the account as the principal and hold it to this one role with aws:PrincipalArn:
-  # S3 refuses a bucket policy whose principal is a role that does not exist, and a
-  # policy naming the role directly would stop matching once demo-down deletes it and
-  # the next demo-up creates it again under a new unique ID.
+  # aws. PENDING the operator: how the policy names this role is the pending decision
+  # "the audit bucket's principal for the Firehose role" of the Phase 3 step 1.4 spec
+  # (russetleaf-docs; recommendation A). Built as option A until it is answered: the
+  # statements below name the account as the principal and hold it to this one role
+  # with aws:PrincipalArn, because the role exists only while the demo stack runs, S3
+  # refuses a bucket policy whose principal is a role that does not exist, and a policy
+  # naming the role directly would stop matching once demo-down deletes it and the next
+  # demo-up creates it again under a new unique ID. Option B (a standing role named
+  # directly) or C (a writer in Log Archive) would replace these statements.
   k8s_audit_aws_account = "arn:aws:iam::${var.account_ids["aws"]}:root"
   k8s_audit_aws_writer  = "arn:aws:iam::${var.account_ids["aws"]}:role/rl-aws-eks-audit-firehose"
 }
@@ -148,7 +152,13 @@ data "aws_iam_policy_document" "k8s_audit_bucket" {
 
   # Firehose's cross-account delivery: the same bucket-level and object-level actions
   # as the role's own policy (modules/eks-cluster/audit.tf), the objects under rl-aws/
-  # only
+  # only.
+  # PENDING the operator: which S3 actions these two statements and the role's own
+  # policy grant is the pending decision "the Firehose role's S3 actions" of the Phase 3
+  # step 1.4 spec (russetleaf-docs #807; a credential's permissions, and a departure
+  # from AWS's list of actions Firehose's cross-account delivery requires). The actions
+  # below stay as built until it is answered, and change with the answer in both
+  # places. The principal, above, is a separate pending decision.
   statement {
     sid       = "AwsFirehoseReadsBucket"
     actions   = ["s3:GetBucketLocation", "s3:ListBucket", "s3:ListBucketMultipartUploads"]
