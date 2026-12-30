@@ -8,11 +8,12 @@
 #
 # For the AVML check only (not a pass criterion), the node role carries
 # AmazonSSMManagedInstanceCore and the control container (the SSM agent) is on, so the
-# guide can enable the admin container through apiclient and run AVML there. Decision
-# 3 of the step 1.5 spec is answered A (record pending the operator's PR), its record on
-# the branch agent/p3-1.5-d3-ssm-decided: the real Karpenter node role does not carry
-# the SSM policy, and that decision states this spike-only exception; the role is
-# destroyed with the spike.
+# guide can enable the admin container through apiclient and run AVML there.
+# pending: whether step 1.5 decision 3's answer (A) also covers the managed node group
+# is an open question to the operator. Step 1.5 decision 3, answered A 2026-12-29
+# (record pending the operator's PR, docs branch agent/p3-1.5-d3-ssm-decided), keeps
+# the SSM policy off Karpenter's node role and states this spike-only exception. The
+# role is destroyed with the spike.
 
 locals {
   node_group_name = "${local.name}-sys"
@@ -58,7 +59,10 @@ resource "aws_iam_role_policy_attachment" "node" {
   for_each = {
     worker   = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
     ecr_pull = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
-    ssm      = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+    # pending: whether step 1.5 decision 3's answer (A) also covers the managed node
+    # group is an open question to the operator (see the header); spike-only, for the
+    # AVML check
+    ssm = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   }
 
   role       = aws_iam_role.node.name
