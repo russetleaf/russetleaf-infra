@@ -8,6 +8,7 @@ account_ids = {
   logs       = "000000000000" # russetleaf-log-archive
   backup     = "000000000000" # russetleaf-backup
   policytest = "000000000000" # russetleaf-policy-test
+  aws        = "000000000000" # russetleaf-aws (Phase 3), whose demo VPC's logs the network-logs bucket receives
 }
 
 # The Slack workspace authorized for Amazon Q Developer (step 2.1b; the Slack and

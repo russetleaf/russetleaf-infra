@@ -1,0 +1,16 @@
+# Copy to aws.auto.tfvars (ignored by Git; OpenTofu loads it without -var-file) and
+# fill in. The account ID is in the AWS access portal, or:
+# aws sts get-caller-identity --profile rl-aws-admin --query Account
+aws_account_id = "000000000000" # russetleaf-aws
+
+# envs/security's output network_logs_bucket_arn:
+# tofu -chdir=../security output -raw network_logs_bucket_arn
+log_archive_bucket_arn = "arn:aws:s3:::rl-org-network-logs-00000000"
+
+# AWS's managed domain lists in us-east-1, by name:
+# aws route53resolver list-firewall-domain-lists --profile rl-aws-admin --region us-east-1 \
+#   --query "FirewallDomainLists[?starts_with(Name, 'AWSManagedDomains')].[Name,Id]" --output text
+dns_firewall_managed_threat_list_ids = {
+  AWSManagedDomainsMalwareDomainList       = "rslvr-fdl-0000000000000000"
+  AWSManagedDomainsBotnetCommandandControl = "rslvr-fdl-0000000000000000"
+}
