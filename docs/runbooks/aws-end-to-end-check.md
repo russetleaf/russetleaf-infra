@@ -63,7 +63,7 @@ Write down the UTC time (`date -u +%H:%M:%S`) at the start and end of each check
     AWS_PROFILE=rl-aws-admin python3 ~/GitHub/russetleaf-infra/tools/demo_stack.py age
     ```
 
-    **Expected:** the run `completed` with `success`; `Updated context rl-use1`, then `rl-use1`; every Application `Synced` and `Healthy`; `200`; `Demo stack up since <time>`. In Slack, "aws.russetleaf.dev demo started" in `#rl-aws-alerts` and the kube-bench counts in `#rl-security`. An Application still `Progressing` is checked again after 2 minutes; one `OutOfSync` or `Degraded` after 5 minutes fails the check.
+    **Expected:** the run `completed` with `success`; `Added new context rl-use1 to <kubeconfig path>` (or `Updated context rl-use1 in <kubeconfig path>` if an entry already exists), then `rl-use1`; every Application `Synced` and `Healthy`; `200`; `Demo stack up since <time>`. In Slack, "aws.russetleaf.dev demo started" in `#rl-aws-alerts` and the kube-bench counts in `#rl-security`. An Application still `Progressing` is checked again after 2 minutes; one `OutOfSync` or `Degraded` after 5 minutes fails the check.
 
 3. **Tracing:** a page request sent with a known trace header produces one trace in Tempo, covering WordPress, the database and the cache. The request carries a W3C `traceparent` header whose trace ID is made here and printed, so the trace found is the one this request started, not another visitor's:
 
@@ -80,7 +80,7 @@ Write down the UTC time (`date -u +%H:%M:%S`) at the start and end of each check
     kubectl -n monitoring port-forward svc/grafana 3000:80
     ```
 
-    **Expected:** `Forwarding from 127.0.0.1:3000 -> 3000`. In the browser, open [http://localhost:3000](http://localhost:3000) → **Explore** → the data source `Tempo` → **TraceQL**, enter the query below with the trace ID written down in place of `<trace ID>`, **Run query**, and open the trace:
+    **Expected:** `Forwarding from 127.0.0.1:3000 -> 3000` and `Forwarding from [::1]:3000 -> 3000`. The `-> 3000` holds only if the Grafana Service's `targetPort` is `3000`, which the rehearsal confirms; another port there is not a failure. In the browser, open [http://localhost:3000](http://localhost:3000) → **Explore** → the data source `Tempo` → **TraceQL**, enter the query below with the trace ID written down in place of `<trace ID>`, **Run query**, and open the trace:
 
     ```text
     { trace:id = "<trace ID>" }
@@ -138,7 +138,7 @@ Write down the UTC time (`date -u +%H:%M:%S`) at the start and end of each check
     The WordPress image must be signed by build.yml in russetleaf-wordpress.
     ```
 
-    Quote the full rejection in the record. `["Audit"]`, or `pod/unsigned-check created (server dry run)`, fails the check: the policy is not enforcing. A rejection naming another policy (the registry or `:latest` policy) means the image was wrong for the check.
+    The first command needs the cluster's Kyverno to serve the `ImageValidatingPolicy` kind in the API `policies.kyverno.io/v1`; an error that the server does not have that resource type means the installed Kyverno is older than the policy, which fails the check. Quote the full rejection in the record. `["Audit"]`, or `pod/unsigned-check created (server dry run)`, fails the check: the policy is not enforcing. A rejection naming another policy (the registry or `:latest` policy) means the image was wrong for the check.
 
 6. **Runtime security:** a shell in a WordPress pod raises a Falco alert in Slack:
 
@@ -151,17 +151,17 @@ Write down the UTC time (`date -u +%H:%M:%S`) at the start and end of each check
 7. **Cost:** OpenCost shows the namespaces' costs for the session. Open the port-forward in a terminal of its own that stays open until the query is done (stop it with Ctrl+C):
 
     ```bash
-    kubectl -n opencost port-forward svc/opencost 9003:9003
+    kubectl -n opencost port-forward deployment/opencost 9003
     ```
 
-    **Expected:** `Forwarding from 127.0.0.1:9003 -> 9003`. Then, in a second terminal, ask for the costs from the clock's start in check 2 until now:
+    **Expected:** `Forwarding from 127.0.0.1:9003 -> 9003` and `Forwarding from [::1]:9003 -> 9003`. Then, in a second terminal, ask OpenCost's `/allocation` API for the costs from the clock's start in check 2 until now:
 
     ```bash
     start="$(cat ~/.local/state/russetleaf/aws-e2e-start)"
-    curl -sS "http://localhost:9003/allocation/compute?window=${start},$(date -u +%s)&aggregate=namespace" | jq '.data[0] | map_values(.totalCost)'
+    curl -sS "http://localhost:9003/allocation?window=${start},$(date -u +%s)&aggregate=namespace" | jq '.data[0] | map_values(.totalCost)'
     ```
 
-    **Expected:** a cost above zero for each namespace (`wordpress`, `monitoring` and the others). Record the total, to compare with the Cost Explorer figure that the next day's `demo-cost-report` posts in `#rl-costs`.
+    The `jq` filter assumes a response shape OpenCost does not document (`data` as a list of maps keyed by namespace, each with `totalCost`): not documented; confirm at the rehearsal, and fix the filter here if it differs. **Expected:** a cost above zero for each namespace (`wordpress`, `monitoring` and the others). Record the total, to compare with the Cost Explorer figure that the next day's `demo-cost-report` posts in `#rl-costs`.
 
 8. **`demo-down`:** the stack is removed, nothing is left running, and the offline page returns. In the browser, open [https://github.com/russetleaf/russetleaf-infra/actions/workflows/demo-down.yml](https://github.com/russetleaf/russetleaf-infra/actions/workflows/demo-down.yml) → **Run workflow** → **Use workflow from:** **Branch: main** → **Run workflow**; open the new run, then **Review deployments** → tick `apply` → **Approve and deploy**. When the run ends, stop the clock and check:
 
