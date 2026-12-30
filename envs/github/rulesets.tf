@@ -122,7 +122,7 @@ resource "github_repository_ruleset" "main" {
 # is applied, or every merge there waits on a check that never reports.
 #
 # The App is russetleaf-agent-push (merge-gate decision 3, answered A on 2026-12-30);
-# its ID is var.merge_gate_agent_app_id. PENDING merge-gate decision 5: the App's
+# its ID is var.agent_push_app_id. PENDING merge-gate decision 5: the App's
 # merges past `main-updates` (var.merge_gate_agent_app_merges). The approver's ID is
 # the organization Actions variable MERGE_GATE_APPROVER, set in actions.tf (decision
 # 7, answered A on 2026-12-30).
@@ -313,7 +313,7 @@ resource "github_repository_ruleset" "main_updates" {
   # PENDING merge-gate decision 5: the agents' App, `exempt`, outside
   # russetleaf-agent-state, only once var.merge_gate_agent_app_merges is set
   dynamic "bypass_actors" {
-    for_each = var.merge_gate_agent_app_merges && each.key != "russetleaf-agent-state" ? [var.merge_gate_agent_app_id] : []
+    for_each = var.merge_gate_agent_app_merges && each.key != "russetleaf-agent-state" ? [var.agent_push_app_id] : []
     content {
       actor_id    = bypass_actors.value
       actor_type  = "Integration"

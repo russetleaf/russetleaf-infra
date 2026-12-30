@@ -31,19 +31,8 @@ variable "agent_push_app_id" {
 
 # The merge gate (brief 259, option D, chosen by the operator on 2026-12-30): agents act
 # as a GitHub App, and a required check `merge-gate` refuses a production change's merge
-# without the operator's approval. The App's ID below has no default, so no plan of
-# envs/github runs until CI sets it.
-
-variable "merge_gate_agent_app_id" {
-  description = "The App ID of the GitHub App the agents open and merge pull requests as: russetleaf-agent-push (agent-merge-gate spec, decision 3, answered A on 2026-12-30). Not a secret. The App holds no bypass on the `main` or `merge-gate` rulesets, which their postconditions check. No default."
-  type        = number
-  nullable    = false
-
-  validation {
-    condition     = var.merge_gate_agent_app_id > 0
-    error_message = "merge_gate_agent_app_id must be the App's numeric App ID."
-  }
-}
+# without the operator's approval. The App is russetleaf-agent-push (agent-merge-gate
+# spec, decision 3, answered A on 2026-12-30), so its ID is var.agent_push_app_id above.
 
 variable "merge_gate_include_summarizer" {
   description = "PENDING merge-gate decision 9: whether the summarizer gets the full main ruleset (signatures, no deletion or force push, PR required) as well as merge-gate. While false (the default), russetleaf-llm-summarizer gets no `merge-gate` ruleset and nothing changes there; set to true only once the operator has answered that brief."
@@ -53,7 +42,7 @@ variable "merge_gate_include_summarizer" {
 }
 
 variable "merge_gate_agent_app_merges" {
-  description = "PENDING merge-gate decision 5 (agent-merge-gate spec): when true, the agents' App (var.merge_gate_agent_app_id) is an `exempt` bypass actor of the ruleset `main-updates` in the four repositories with a ruleset `main`, so it can merge non-production pull requests; the ruleset `main` and the check `merge-gate` still apply to it. False (the default) until the operator answers."
+  description = "PENDING merge-gate decision 5 (agent-merge-gate spec): when true, the agents' App (var.agent_push_app_id, merge-gate decision 3, answer A) is an `exempt` bypass actor of the ruleset `main-updates` in the four repositories with a ruleset `main`, so it can merge non-production pull requests; the ruleset `main` and the check `merge-gate` still apply to it. False (the default) until the operator answers."
   type        = bool
   default     = false
   nullable    = false
