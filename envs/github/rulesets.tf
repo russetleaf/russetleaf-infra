@@ -39,6 +39,16 @@ locals {
 
   # The five repositories with a ruleset `main`
   main_ruleset_repos = toset(concat(keys(local.ruleset_ids), ["russetleaf-llm-summarizer"]))
+
+  # The name the merge gate's check run reports under. russetleaf-docs runs
+  # .github/workflows/merge-gate.yml directly on its own pull requests, so its job
+  # `merge-gate` reports as `merge-gate`; the other four call it as a reusable workflow
+  # from a job `merge-gate`, and GitHub names a called job's check run
+  # "<caller job> / <called job>", so theirs reports as `merge-gate / merge-gate`
+  merge_gate_context = {
+    for repo in local.main_ruleset_repos :
+    repo => repo == "russetleaf-docs" ? "merge-gate" : "merge-gate / merge-gate"
+  }
 }
 
 import {
@@ -102,7 +112,8 @@ resource "github_repository_ruleset" "main" {
 
 # The merge gate (russetleaf-docs brief 259, option D, chosen by the operator on
 # 2026-12-30): agents open and merge pull requests as a GitHub App, never through the
-# operator's sign-in, and the required check `merge-gate`, run on every pull request
+# operator's sign-in, and the required check `merge-gate` (reported as
+# `merge-gate / merge-gate` outside russetleaf-docs; local.merge_gate_context), run on every pull request
 # and on edits to its body, fails while the pull request is a production change (ADR
 # 1063) and no approving review by the operator covers the last push. A pull request is
 # a production change when any changed file, or a rename's old path, matches the
@@ -183,7 +194,7 @@ resource "github_repository_ruleset" "merge_gate" {
       do_not_enforce_on_create             = false
 
       required_check {
-        context        = "merge-gate"
+        context        = local.merge_gate_context[each.key]
         integration_id = local.actions_app_id
       }
     }
