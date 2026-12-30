@@ -114,7 +114,7 @@ variable "secrets_key_writer_role_names" {
 }
 
 variable "secrets_key_extra_writer_arns" {
-  description = "Other roles that write the demo stack's secrets, by full ARN, such as the IAM Identity Center role that sets the hand-set values (its path is aws-reserved/sso.amazonaws.com/); kept out of Git with the account ID."
+  description = "Other roles that write the demo stack's secrets, by full ARN, such as the IAM Identity Center role that sets the hand-set values (its path is aws-reserved/sso.amazonaws.com/; PENDING step 1.6's RDS IAM spike decision 2); kept out of Git with the account ID."
   type        = list(string)
   default     = []
 

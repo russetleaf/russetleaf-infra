@@ -18,8 +18,9 @@ key_administrator_arns = [
 ]
 
 # Optional: roles beyond the demo apply role that write the demo stack's secrets
-# under alias/rl-aws-secrets, such as the IAM Identity Center role that sets the
-# hand-set values (step 1.6 decision 7: B)
+# under alias/rl-aws-secrets. PENDING: whether the IAM Identity Center role that
+# sets the hand-set values becomes one is step 1.6's RDS IAM spike decision 2,
+# pending the operator; leave this unset until it is answered
 # secrets_key_extra_writer_arns = [
 #   "arn:aws:iam::000000000000:role/aws-reserved/sso.amazonaws.com/<permission-set-role>",
 # ]
