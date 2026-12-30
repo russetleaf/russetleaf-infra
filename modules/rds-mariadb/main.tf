@@ -75,7 +75,7 @@ resource "aws_cloudwatch_log_group" "db" {
   # Pending the operator: the step 1.6 spec's decision "the RDS log groups' key"
   # (whether these log groups keep CloudWatch Logs' own encryption, as step 1.4's
   # decision 8 chose for the EKS audit log). Built as its option A; changes once answered
-  # checkov:skip=CKV_AWS_338:Kept 7 days on purpose: the error and slow query logs serve the demo session and its load tests only
+  # checkov:skip=CKV_AWS_338:PENDING the operator (P3 1.6, decision 9); as built, kept 7 days on purpose: the error and slow query logs serve the demo session and its load tests only
   for_each = toset(["error", "slowquery"])
 
   name              = "/aws/rds/instance/${var.name}/${each.key}"
@@ -84,8 +84,8 @@ resource "aws_cloudwatch_log_group" "db" {
 }
 
 resource "aws_db_instance" "this" {
-  # checkov:skip=CKV_AWS_293:Deletion protection is off because the demo stack is destroyed after every demo (ADR 3006); the final snapshot keeps the content and the key outlives the stack
-  # checkov:skip=CKV_AWS_118:Enhanced Monitoring is not used: CloudWatch Database Insights in Standard mode gives database load and the top SQL statements (Phase 3 design), and the CloudWatch metrics feed the step 1.7 alarms
+  # checkov:skip=CKV_AWS_293:PENDING the operator (P3 1.6, decision 10); as built, deletion protection is off because the demo stack is destroyed after every demo (ADR 3006); the final snapshot keeps the content and the key outlives the stack
+  # checkov:skip=CKV_AWS_118:PENDING the operator (P3 1.6, decision 12); as built, Enhanced Monitoring is not used: CloudWatch Database Insights in Standard mode gives database load and the top SQL statements (Phase 3 design), and the CloudWatch metrics feed the step 1.7 alarms
   # checkov:skip=CKV_AWS_161:IAM database authentication on the instance follows step 1.6 decision 2 (var.proxy_auth_scheme), on under IAM_AUTH and off only under the SECRETS fallback; the security group admits the proxy, whose clients log in with IAM tokens over TLS, and, by step 1.6 decision 8 (B), the db-setup Job from the EKS pods, which logs in straight to the instance as the RDS-managed master user over TLS (require_secure_transport)
   identifier     = var.name
   engine         = "mariadb"

@@ -68,6 +68,8 @@ resource "aws_vpc_security_group_ingress_rule" "db_from_proxy" {
 # instance, with the RDS-managed secret that only its own role reads, over TLS
 # (require_secure_transport), so the proxy never holds the master credential. The
 # source is the proxy's: the pods' security group, as the VPC CNI gives it.
+# PENDING the operator (P3 1.6, decision 11): whether this rule is narrowed to the
+# db-setup Job's pod (improvement I1-182); built as the whole pods' security group.
 resource "aws_vpc_security_group_ingress_rule" "db_from_clients" {
   for_each = toset(var.client_security_group_ids)
 
