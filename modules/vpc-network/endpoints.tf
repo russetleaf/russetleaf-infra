@@ -3,8 +3,11 @@
 # (Karpenter's interruption queue) and Secrets Manager, so that traffic to them stays
 # inside the VPC and adds no NAT Gateway data charges.
 #
-# Also an interface endpoint for the EKS Auth API (eks-auth), which EKS Pod Identity
-# needs (Phase 3 step 0.2 decision 2, answer A). AWS, "Set up the Amazon EKS Pod
+# An interface endpoint for the EKS Auth API (eks-auth), for EKS Pod Identity (Phase 3
+# step 0.2 decision 2, answer A), is PENDING the operator (the step 1.3 spec's pending
+# decision 6 of 10 of 2026-12-29, the eks-auth interface endpoint, a cost outside the spec): it is built
+# only when "eks-auth" is added to interface_endpoint_services, off by default; until
+# then the Pod Identity Agent reaches the EKS Auth API through the NAT gateways. AWS, "Set up the Amazon EKS Pod
 # Identity Agent" (https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html,
 # read 2026-12-29): "The nodes where the EKS Pod Identity Agent runs must be able to
 # access the EKS Auth API. If you are using private subnets for your nodes, you must
