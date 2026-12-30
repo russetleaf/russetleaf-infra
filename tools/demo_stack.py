@@ -14,7 +14,7 @@ without knowing its resource types. Two subcommands:
               snapshot, which the next demo restores) and KMS keys in the
               `PendingDeletion` state (the EKS Secrets key, which `demo-down`
               schedules for deletion), checked with `kms describe-key`.
-              PENDING THE OPERATOR (step 5.1 spec): whether these two kinds
+              PENDING THE OPERATOR (step 5.1 decision 4): whether these two kinds
               are left out of the count, as built here, or counted.
               `--keep REGEX` keeps further ARNs. Exit 1 when anything is left.
               The Tagging API goes on listing a deleted resource for a while

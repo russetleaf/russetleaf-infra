@@ -30,7 +30,7 @@ locals {
 }
 
 data "aws_iam_policy_document" "cost_report_trust" {
-  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too. Used only for the trust of rl-aws-github-cost-report, assumed by the demo-cost-report workflow on main in the cost-report environment, whose policy allows ce:GetCostAndUsage and nothing else
   provider = aws.aws
 
   statement {
