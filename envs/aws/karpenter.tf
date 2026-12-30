@@ -2,7 +2,7 @@
 # access entry and interruption queue through the module eks-karpenter, and the
 # Karpenter Helm release (I1-167). The NodePools and EC2NodeClass are GitOps-side
 # (step 2.3), as is WordPress's dedicated NodePool (step 1.4 decision 2,
-# answered C 2026-12-29 (record pending the operator's PR)).
+# answered C 2026-12-29, record pending (docs branch agent/p3-1.4-d2-record)).
 #
 # Decisions the module's defaults carry: step 1.5 decision 2 (A, decided), the
 # interruption rules for Karpenter's documented events with no rebalance rule, and

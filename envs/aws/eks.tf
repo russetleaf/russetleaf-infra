@@ -7,11 +7,11 @@
 # Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2, answered C 2026-12-29 (record pending the operator's PR): a
-#   dedicated node pool for WordPress (host pinning, NIST SP 800-190 4.3.4), the
-#   Karpenter NodePool rl-use1-web with a taint only WordPress tolerates; it is
-#   GitOps-side (step 2.3, russetleaf-gitops), so nothing is built for it here, and
-#   there are no isolated (Nitro Sandbox) pods;
+# - step 1.4 decision 2, answered C 2026-12-29, record pending (docs branch
+#   agent/p3-1.4-d2-record): a dedicated node pool for WordPress (host pinning,
+#   NIST SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only
+#   WordPress tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing
+#   is built for it here, and there are no isolated (Nitro Sandbox) pods;
 # - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
 #   the spike at the start of step 1.4 (AL2023 the fallback);
 # - step 1.4 decision 5 (B, decided 2026-12-29): the CI apply role, which calls
