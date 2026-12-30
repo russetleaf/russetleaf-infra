@@ -42,7 +42,10 @@ locals {
       address   = "10.10.0.12"
       interface = "enp1s0"
       disk      = "/dev/sda"
-      labels    = {}
+      # The self-hosted runner pods' node (step 5.5, ADR 1026): placement only, since
+      # any node's kubelet may set an unprefixed label on itself. The value `runners` is
+      # provisional until the operator answers spec 5.5's naming brief for `role` values.
+      labels = { role = "runners" }
     }
     "rl-onprem-cp03" = {
       address   = "10.10.0.13"
