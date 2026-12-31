@@ -44,3 +44,103 @@ variable "dns_firewall_mode" {
     error_message = "The DNS Firewall mode is ALERT or BLOCK."
   }
 }
+
+# The EKS cluster (Phase 3 step 1.4), Karpenter (step 1.5) and Argo CD (step 1.8).
+# Values that hold an account ID, an Organization ID or the main network's address are
+# kept out of Git, in aws.auto.tfvars (aws.auto.tfvars.example), or in CI's variables.
+
+variable "organization_id" {
+  description = "The AWS Organization's ID (o-...), the aws:SourceOrgId condition in the Pod Identity roles' trust (modules/eks-cluster, eks-karpenter); kept out of Git."
+  type        = string
+
+  validation {
+    condition     = can(regex("^o-[a-z0-9]{10,32}$", var.organization_id))
+    error_message = "The Organization ID has the form o-<10 to 32 lowercase letters or digits>."
+  }
+}
+
+variable "eks_public_access_cidrs" {
+  description = "The addresses allowed to reach the cluster's public API endpoint: the main network's address as a /32 (step 1.4 spec, \"Endpoint\"); kept out of Git."
+  type        = list(string)
+
+  validation {
+    condition = length(var.eks_public_access_cidrs) > 0 && alltrue([
+      for c in var.eks_public_access_cidrs : can(cidrhost(c, 0)) && c != "0.0.0.0/0"
+    ])
+    error_message = "eks_public_access_cidrs lists at least one valid IPv4 CIDR and never 0.0.0.0/0."
+  }
+}
+
+variable "k8s_audit_bucket_arn" {
+  description = "The Log Archive bucket for Kubernetes audit logs: envs/security's k8s_audit bucket (arn:aws:s3:::rl-org-k8s-audit-<suffix>), which the cluster's audit log reaches through Firehose under the prefix rl-aws/."
+  type        = string
+
+  validation {
+    condition     = can(regex("^arn:aws:s3:::rl-org-k8s-audit-[a-z0-9]{8}$", var.k8s_audit_bucket_arn))
+    error_message = "k8s_audit_bucket_arn is envs/security's Kubernetes audit bucket, arn:aws:s3:::rl-org-k8s-audit-<suffix>."
+  }
+}
+
+variable "security_alarm_topic_arns" {
+  description = "The SNS topics the audit log's persistence alarms notify: the alerting module's security topic (step 1.7); kept out of Git, since the ARNs hold the account ID."
+  type        = list(string)
+
+  validation {
+    condition     = alltrue([for a in var.security_alarm_topic_arns : can(regex("^arn:aws:sns:us-east-1:[0-9]{12}:[A-Za-z0-9_-]+$", a))])
+    error_message = "security_alarm_topic_arns lists SNS topic ARNs in us-east-1."
+  }
+}
+
+variable "eks_addon_versions" {
+  description = "The EKS Pod Identity agent's and EBS CSI driver's add-on versions for Kubernetes 1.37, which AWS publishes only through `aws eks describe-addon-versions --kubernetes-version 1.37 --addon-name <name>`; the other add-ons' versions are modules/eks-cluster's defaults. No default: read with credentials and committed as a default before the first demo-up."
+  type = object({
+    pod_identity_agent = string
+    ebs_csi_driver     = string
+  })
+
+  validation {
+    condition     = can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+-eksbuild\\.[0-9]+$", var.eks_addon_versions.pod_identity_agent)) && can(regex("^v[0-9]+\\.[0-9]+\\.[0-9]+-eksbuild\\.[0-9]+$", var.eks_addon_versions.ebs_csi_driver))
+    error_message = "Each add-on version has the form v<major>.<minor>.<patch>-eksbuild.<n>."
+  }
+}
+
+variable "eks_view_principal_arns" {
+  description = "The view permission set's role in russetleaf-aws (aws-reserved/sso.amazonaws.com/AWSReservedSSO_...), mapped to AmazonEKSViewPolicy (ADR 1033); kept out of Git."
+  type        = list(string)
+  default     = []
+}
+
+variable "eks_edit_principal_arns" {
+  description = "The edit permission set's role in russetleaf-aws, mapped to AmazonEKSEditPolicy (ADR 1033); kept out of Git."
+  type        = list(string)
+  default     = []
+}
+
+variable "eks_cluster_admin_principal_arns" {
+  description = "The cluster-admin permission set's role in russetleaf-aws, mapped to AmazonEKSClusterAdminPolicy (ADR 1033) beside the CI apply role rl-aws-github-demo-apply, which the root adds itself; also the operator's session role while step 1.1 decision 2 has the build run from it. Kept out of Git."
+  type        = list(string)
+  default     = []
+}
+
+# Who administers the Secrets key is a credential's permissions, so the operator
+# decides it: no default, and the root adds no role of its own. Whether the CI apply
+# role is among them, so that demo-down's destroy can schedule the key's deletion, is
+# pending the operator (decision 10 of the step 1.4 spec).
+variable "eks_key_administrator_arns" {
+  description = "The custodians of the cluster's Secrets key, who administer it and never use it: IAM roles, never the account root. No default; whether the CI apply role rl-aws-github-demo-apply is one of them is PENDING step 1.4 decision 10. Kept out of Git."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.eks_key_administrator_arns) > 0
+    error_message = "eks_key_administrator_arns names at least one custodian of the Secrets key."
+  }
+}
+
+# Pending the operator: decision 9 of the step 1.4 spec (WireGuard between the EKS nodes
+# with Cilium in chaining mode; cryptography). The default is pending: the
+# recommendation A, subject to the spike.
+variable "eks_wireguard_enabled" {
+  description = "PENDING step 1.4 decision 9; the default is pending, recommendation A, subject to the spike. Whether Cilium encrypts traffic between the nodes with WireGuard."
+  type        = bool
+  default     = true
+}
