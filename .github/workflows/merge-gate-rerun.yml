@@ -22,4 +22,4 @@ jobs:
   merge-gate-rerun:
     permissions:
       actions: write # list the gate's runs and re-run them; nothing else
-    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate-rerun.yml@8461074e437d78c8083b3a83a07f1c07677f6683 # russetleaf-docs, I1-230
+    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate-rerun.yml@bd5316c435f39754af66ec0f4fd8560d3ea7a23d # russetleaf-docs #1119 (I1-230)

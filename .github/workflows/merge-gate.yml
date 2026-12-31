@@ -26,4 +26,4 @@ permissions:
 
 jobs:
   merge-gate:
-    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate.yml@0a1d5e6294650108b82d1e63b1d403ea7786cf4b # russetleaf-docs #1096
+    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate.yml@bd5316c435f39754af66ec0f4fd8560d3ea7a23d # russetleaf-docs #1119 (I1-230)
