@@ -1,7 +1,7 @@
 # The aws.russetleaf.dev demo stack (Phase 3 plan steps 1.3 to 1.7; ADR 3006), in
 # russetleaf-aws, created by demo-up and destroyed by demo-down after every demo. Step
-# 1.3 adds the network; the EKS cluster, Karpenter, the databases and the application's
-# resources join it in the later steps.
+# 1.3 adds the network and step 1.6 the database and the cache; the EKS cluster,
+# Karpenter and the application's resources join it in the other steps.
 # State and saved plans are encrypted (ADR 1054) with the same passphrase as envs/org
 # (Bitwarden item "OpenTofu russetleaf - state passphrase"), passed as
 # TF_VAR_state_passphrase. It is in the S3 bucket from Phase 1 step 2.1.
@@ -15,6 +15,12 @@ terraform {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 6.75"
+    }
+    # The Valkey AUTH token's ephemeral value (modules/elasticache-valkey); 3.7
+    # introduced the ephemeral random_password
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
     }
   }
 
@@ -50,6 +56,13 @@ terraform {
     plan {
       method   = method.aes_gcm.v2
       enforced = true
+    }
+
+    # envs/aws-edge's state (edge.tf), encrypted with the same passphrase
+    remote_state_data_sources {
+      default {
+        method = method.aes_gcm.v2
+      }
     }
   }
 }
