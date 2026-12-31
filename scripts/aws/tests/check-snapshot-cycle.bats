@@ -80,18 +80,21 @@ rl-aws-wordpress-final-20261220t150000z rl-aws-wordpress-final-20261227t150000z"
     run_isolated "${SCRIPT}" --no-color
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"4 final snapshot(s), more than 3"* ]]
+  [[ "${output}" != *"failed with exit code"* ]]
 }
 
 @test "fewer final snapshots than --min fail with exit 1" {
   run_isolated "${SCRIPT}" --no-color --min 4 --keep 5
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"fewer than 4"* ]]
+  [[ "${output}" != *"failed with exit code"* ]]
 }
 
 @test "no final snapshot fails by default" {
   STUB_SNAPSHOTS="" run_isolated "${SCRIPT}" --no-color
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"0 final snapshot(s)"* ]]
+  [[ "${output}" != *"failed with exit code"* ]]
 }
 
 @test "it only reads: one describe call, with the profile and Region given" {

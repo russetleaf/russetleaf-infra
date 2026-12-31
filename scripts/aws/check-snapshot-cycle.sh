@@ -198,7 +198,8 @@ function list_final_snapshots() {
 # Arguments:
 #   None
 # Returns:
-#   0 when the check passes, ERR_CHECK otherwise
+#   0 when the check passes; otherwise exits with ERR_CHECK through die, so the
+#   ERR trap does not report the failure a second time
 ########################################
 function check_snapshots() {
   local listed count
@@ -213,12 +214,10 @@ function check_snapshots() {
   count=${#finals[@]}
 
   if [[ ${count} -gt ${keep} ]]; then
-    log_error "${count} final snapshot(s), more than ${keep}: the housekeeping did not run"
-    return "${ERR_CHECK}"
+    die "${ERR_CHECK}" "${count} final snapshot(s), more than ${keep}: the housekeeping did not run"
   fi
   if [[ ${count} -lt ${min} ]]; then
-    log_error "${count} final snapshot(s), fewer than ${min}"
-    return "${ERR_CHECK}"
+    die "${ERR_CHECK}" "${count} final snapshot(s), fewer than ${min}"
   fi
   if [[ ${count} -gt 0 ]]; then
     printf 'Newest: %s\n' "${finals[count - 1]}"
