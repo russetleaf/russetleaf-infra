@@ -254,7 +254,7 @@ run "answered_decisions" {
 
   assert {
     condition     = local.eks_node_role_ssm_managed_instance_core == false
-    error_message = "AmazonSSMManagedInstanceCore stays off the managed node group's role, as off Karpenter's (PENDING P3 1.4 decision 11: whether the managed node group's role carries AmazonSSMManagedInstanceCore)."
+    error_message = "AmazonSSMManagedInstanceCore stays off the managed node group's role, as off Karpenter's (PENDING the operator: step 1.4 decision 11; step 1.5 decision 3, also pending, covers Karpenter's node role only)."
   }
 
   assert {

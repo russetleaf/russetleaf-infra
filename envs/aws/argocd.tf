@@ -4,12 +4,12 @@
 # version, and the root Application on russetleaf-gitops's bootstrap/aws.
 
 locals {
-  # The commit of russetleaf-gitops whose Argo CD values this root reads: the head of
-  # russetleaf-gitops #75 (agent/p3-1.8-argocd-aws), which adds
+  # The commit of russetleaf-gitops whose Argo CD values this root reads: fb1e97b, the
+  # head of russetleaf-gitops #75 (agent/p3-1.8-argocd-aws) on 2026-12-30, which adds
   # platform/argocd/overlays/aws/values.yaml, not yet on main. Merge order: #75 merges
   # first; then a pull request here moves this ref to #75's merge commit on main, after
   # which Renovate keeps it current as it does envs/onprem's
-  gitops_values_ref = "88aeeb26c482a92b7420c8aa36d11c0acf0a1a74" # agent/p3-1.8-argocd-aws
+  gitops_values_ref = "fb1e97be576ccb93ba2db6e99ca121a8b07f4344" # agent/p3-1.8-argocd-aws
 
   # The on-premises values, then the AWS overlay on top (modules/eks-argocd)
   argocd_values = [
