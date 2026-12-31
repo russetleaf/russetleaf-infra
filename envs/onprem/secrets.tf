@@ -19,12 +19,18 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # The access key Firehose rl-org-security-events sends to Alloy in logging-aws, the
+    # same value as rl/org/security-events/firehose-access-key in Security Tooling
+    # (envs/security; step 7.15), set by hand. PENDING the operator (decision 9): its
+    # rotation is Phase 1 step 7.15 spec decision 9 (rotation of the Firehose forwarding
+    # secret), so the CKV2_AWS_57 skip below is not accepted for this entry until then.
+    "rl/onprem/logging-aws/firehose-access-key" = "The access key Alloy in logging-aws accepts from Firehose rl-org-security-events (step 7.15; set by hand)"
   }
 }
 
 resource "aws_secretsmanager_secret" "cluster" {
-  # checkov:skip=CKV_AWS_149:Encrypted with KMS (ADR 1050) by the AWS managed key aws/secretsmanager; reads are limited by IAM to the External Secrets user
-  # checkov:skip=CKV2_AWS_57:Rotated on ADR 1061's schedule by replacing the value, not by a rotation Lambda
+  # checkov:skip=CKV_AWS_149:PENDING the operator (step 2.3 spec, decision 1): no record states the requirement for the AWS managed key aws/secretsmanager rather than a customer managed key (cryptography inventory); used only for the cluster's entries rl/onprem/*; limited by that key's AWS-set policy, which allows use only through Secrets Manager by principals of the account, IAM reads limited to External Secrets' user, and CloudTrail recording every read (ADR 1050)
+  # checkov:skip=CKV2_AWS_57:Requirement: the scoped IAM access keys are made new by OpenTofu and the Cloudflare and Slack tokens only at their providers, and ADR 1019 rejects custom rotation Lambdas for the Cloudflare, Slack and Google OAuth tokens; used only for the cluster's entries rl/onprem/*; limited by rotation by hand on ADR 1061's schedule (the scoped keys every 90 days until step 9.1, the others on its listed events), IAM reads limited to External Secrets' user, and CloudTrail recording every read (ADR 1050); for rl/onprem/logging-aws/firehose-access-key, PENDING the operator (Phase 1 step 7.15 spec, decision 9, rotation of the Firehose forwarding secret), as for its Security Tooling copy
   for_each = local.cluster_secrets
 
   name        = each.key
