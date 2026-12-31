@@ -21,7 +21,7 @@ variable "account_ids" {
 }
 
 variable "demo_apply_subject" {
-  description = "Pending the Phase 3 step 1.1 spec's decision 3 (which runners the demo workflows use): the repository whose jobs may assume rl-aws-github-demo-apply, as its OIDC subject prefix (repo:<owner>@<owner ID>/<repo>@<repo ID>), its repository ID and its GitHub environment. Null, the default, keeps russetleaf-infra's apply environment, as built (options B and C); option A sets the private repository's. Repository IDs are not secrets."
+  description = "Pending the Phase 3 step 1.1 spec's decision 3 (which runners the demo workflows use): the repository whose jobs may assume rl-aws-github-demo-apply, as its OIDC subject prefix (repo:<owner>@<owner ID>/<repo>@<repo ID>), its repository ID and its GitHub environment. Null, the default, keeps russetleaf-infra's apply environment, as built (options B and C); option A sets the private repository's. Repository IDs are not secrets. The role's permissions for steps 1.3 to 1.7 are PENDING the same spec's decision 5 (recommendation C, one policy per step)."
   type = object({
     sub_prefix    = string
     repository_id = string

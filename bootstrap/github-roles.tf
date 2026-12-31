@@ -140,7 +140,10 @@ module "roles_aws" {
   environments = {
     # envs/aws is applied only by the demo workflows (ADR 3006; plan step 1.9)
     # The trust subject is var.demo_apply_subject: pending the step 1.1 spec's
-    # decision 3 (which runners the demo workflows use)
+    # decision 3 (which runners the demo workflows use). How the role gets the
+    # permissions of steps 1.3 to 1.7, beyond its state access, the Stack guard and
+    # the snapshot-prune grant: PENDING the operator, the same spec's decision 5
+    # (recommendation C, one policy per step); no step's allows are granted here
     demo = { apply_workflows = ["demo-up", "demo-down"], subject = var.demo_apply_subject }
   }
   sub_prefix             = local.role_inputs.sub_prefix
