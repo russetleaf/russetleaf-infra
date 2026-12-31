@@ -12,11 +12,13 @@
 # nodeadm NodeConfig in MIME multipart user data; in both cases EKS merges them with
 # its own, since the launch template names no AMI.
 #
-# Whether the node role carries AmazonSSMManagedInstanceCore is
-# var.node_role_ssm_managed_instance_core, with no default; the root module sets it.
-# PENDING P3 1.4 decision 11 (whether the managed node group's role carries
-# AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also pending, recommended A)
-# covers Karpenter's node role only.
+# Step 1.4 decision 11 (answered B, 2026-12-31): the node role carries no
+# AmazonSSMManagedInstanceCore day to day (var.node_role_ssm_managed_instance_core,
+# false by default), and Bottlerocket's control container, which runs the SSM agent,
+# stays on (var.node_control_container, true by default), so step 5.1c's detached
+# policy rl-aws-node-ssm-incident, attached only in an incident through the
+# break-glass permission set, can reach a system node. The same rule as step 1.5
+# decision 3 (answered A, 2026-12-31) for Karpenter's node role.
 
 locals {
   node_group_name = "${local.name}-sys"
@@ -79,11 +81,10 @@ locals {
     [for k in sort(keys(var.eviction_hard)) : "\"${k}\" = \"${var.eviction_hard[k]}\""],
     [
       "",
-      # Bottlerocket's control container runs the SSM agent: on only when the node
-      # role carries the SSM policy. PENDING P3 1.4 decision 11 for this node group;
-      # step 1.5 decision 3 (also pending) covers Karpenter's only
+      # Bottlerocket's control container runs the SSM agent, which registers only
+      # once the node role carries an SSM policy (step 1.4 decision 11, answered B)
       "[settings.host-containers.control]",
-      "enabled = ${var.node_role_ssm_managed_instance_core}",
+      "enabled = ${var.node_control_container}",
       "",
     ],
   ))
