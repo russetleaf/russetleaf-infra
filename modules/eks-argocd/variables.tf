@@ -1,5 +1,5 @@
 variable "chart_version" {
-  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD."
+  description = "The argo-cd chart's version: the one envs/onprem pins (argocd_chart_version) and russetleaf-gitops's bootstrap/onprem/argocd.yaml names, so both sites run the same Argo CD. Moved by hand with envs/onprem's pin until Renovate tracks both (russetleaf-docs Phase 1 improvements list, row I1-196)."
   type        = string
   default     = "10.20.12"
 
@@ -20,9 +20,9 @@ variable "values" {
 }
 
 variable "slack_token_secret_name" {
-  description = "The Secrets Manager entry that holds Slack russetleaf-bot's token for Argo CD Notifications, as a plain string (Phase 3 step 1.7)."
+  description = "The Secrets Manager entry that holds Slack russetleaf-bot's token for Argo CD Notifications, as a plain string (Phase 3 step 1.7). The name is the step 1.8 spec's (Approach 3); the spec's two pending decisions, decision 1 (TLS for Argo CD's server on AWS) and decision 2 (Renovate for the argo-cd chart pins), do not change it."
   type        = string
-  default     = "rl/aws/argocd/slack-token"
+  default     = "rl/aws/argocd/slack-bot-token"
 }
 
 variable "slack_token_revision" {

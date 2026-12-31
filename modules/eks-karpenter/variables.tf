@@ -31,7 +31,7 @@ variable "karpenter_version" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, answered A; record pending in russetleaf-docs agent/p3-1.5-d3-ssm-decided; the policy stays off Karpenter's node role."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, PENDING the operator (recommendation A); the policy stays off Karpenter's node role."
   type        = bool
   default     = false
 }

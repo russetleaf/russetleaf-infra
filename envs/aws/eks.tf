@@ -7,11 +7,11 @@
 # Decisions this root follows (decided, or pending where marked):
 # - step 1.4 decision 1 (B): a managed node group with Karpenter and Cilium in
 #   chaining mode, not EKS Auto Mode (ADR 3003);
-# - step 1.4 decision 2, answered C; record pending in russetleaf-docs
-#   agent/p3-1.4-d2-record: a dedicated node pool for WordPress (host pinning,
-#   NIST SP 800-190 4.3.4), the Karpenter NodePool rl-use1-web with a taint only
-#   WordPress tolerates; it is GitOps-side (step 2.3, russetleaf-gitops), so nothing
-#   is built for it here, and there are no isolated (Nitro Sandbox) pods;
+# - step 1.4 decision 2 (C, decided 2026-12-29): a
+#   dedicated node pool for WordPress (host pinning, NIST SP 800-190 4.3.4), the
+#   Karpenter NodePool rl-use1-web with a taint only WordPress tolerates; it is
+#   GitOps-side (step 2.3, russetleaf-gitops), so nothing is built for it here, and
+#   there are no isolated (Nitro Sandbox) pods;
 # - step 0.2 decision 5 (B): Bottlerocket nodes, the module's default node_os, pending
 #   the spike at the start of step 1.4 (AL2023 the fallback);
 # - step 1.4 decision 5 (B, decided 2026-12-29): the CI apply role, which calls
@@ -19,8 +19,9 @@
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
 # - AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
-#   node role; PENDING P3 1.4 decision 11 (whether the managed node group's role
-#   carries AmazonSSMManagedInstanceCore).
+#   node role: PENDING the operator, step 1.4 decision 11 (whether the managed node
+#   group's role carries AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also
+#   pending, recommended A) covers Karpenter's node role only.
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
 # - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
@@ -69,9 +70,10 @@ locals {
   eks_cluster_creator_arns = [local.demo_apply_role_arn]
 
   # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
-  # PENDING P3 1.4 decision 11 (whether the managed node group's role carries
-  # AmazonSSMManagedInstanceCore): the safe off value (option A) until the operator
-  # answers, not the spec's recommendation (B)
+  # PENDING the operator, step 1.4 decision 11 (whether the managed node group's role
+  # carries AmazonSSMManagedInstanceCore): the safe off value (option A) until the
+  # operator answers, not the spec's recommendation (B); step 1.5 decision 3 (also
+  # pending, recommended A) covers Karpenter's node role only
   eks_node_role_ssm_managed_instance_core = false
 }
 
