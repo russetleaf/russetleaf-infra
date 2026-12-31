@@ -8,13 +8,15 @@ name: merge-gate
 # reusable workflow requires; it reads this repository's .github/merge-gate-paths.txt from the
 # base branch and checks out its tool from russetleaf-docs at the pinned commit.
 #
+# A review does not start this workflow: merge-gate-rerun.yml, on pull_request_review, re-runs
+# its pull_request runs of the reviewed head commit (I1-230, answered B on 2026-12-30), so a
+# review reports no second "merge-gate / merge-gate" on the commit.
+#
 # The reusable workflow is pinned to the merge commit of russetleaf-docs pull request #1096,
 # which switches its check to --operator-prs pass.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
-  pull_request_review:
-    types: [submitted, edited, dismissed]
 
 # Read only: the paths list from the base branch (contents), and the pull request, its files
 # and its reviews (pull-requests).
@@ -24,4 +26,4 @@ permissions:
 
 jobs:
   merge-gate:
-    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate.yml@0a1d5e6294650108b82d1e63b1d403ea7786cf4b # russetleaf-docs #1096
+    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate.yml@bd5316c435f39754af66ec0f4fd8560d3ea7a23d # russetleaf-docs #1119 (I1-230)
