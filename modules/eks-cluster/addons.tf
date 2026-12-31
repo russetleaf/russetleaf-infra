@@ -1,0 +1,173 @@
+# The EKS add-ons (step 1.4 spec, "Add-ons" and "Pod AWS access"), each version
+# pinned in var.addon_versions and watched by the version-age workflow:
+# - before the nodes: the VPC CNI (its own network policy enforcement off, since
+#   Cilium enforces policies), kube-proxy and the Pod Identity agent;
+# - after Cilium: CoreDNS and the EBS CSI driver, so their pods start under Cilium
+#   and need no restart (Cilium's chaining page: the chaining configuration "will
+#   not apply to any pod that is already running in the cluster").
+#
+# Every add-on that calls AWS uses EKS Pod Identity with its own role (decision 2 of
+# the step 0.2 spec, decided 2026-12-29: A), trusted by pods.eks.amazonaws.com with
+# aws:SourceOrgId and the session tags of its own workload (decision 6 of the step 1.4
+# spec, decided 2026-12-29: A): the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the
+# EBS CSI controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
+#
+# Decided, not yet built on this branch: decision 7 of the step 1.4 spec (the EBS CSI
+# driver's managed policy) was decided 2026-12-29: C, AmazonEBSCSIDriverEKSClusterScopedPolicy
+# only, with the add-on at v1.58.0 or later. #156 builds it and removes
+# var.ebs_csi_driver_policy; until that change reaches this branch, the input and its
+# default AmazonEBSCSIDriverPolicyV2 (option A) remain here.
+
+locals {
+  # Add-on name => the service account and the AWS managed policy of its Pod
+  # Identity role, for the add-ons that call AWS
+  pod_identity_addons = {
+    vpc-cni = {
+      role_suffix     = "vpc-cni"
+      service_account = "aws-node"
+      policy_arn      = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+    }
+    aws-ebs-csi-driver = {
+      role_suffix     = "ebs-csi"
+      service_account = "ebs-csi-controller-sa"
+      # Decision 7 of the step 1.4 spec, decided 2026-12-29: C (see the header); the
+      # input stays at A until #156 builds C
+      policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
+    }
+  }
+
+  # The two policies decision 7 chooses between, with their ARNs from AWS's managed
+  # policy reference (V2 is not under service-role/)
+  ebs_csi_driver_policy_arns = {
+    AmazonEBSCSIDriverPolicyV2 = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
+    AmazonEBSCSIDriverPolicy   = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+  }
+
+  # Decision 6 of the step 1.4 spec, decided 2026-12-29: A. Add-on name => the session
+  # tags its role's trust requires, which EKS Pod Identity sets on every session: the
+  # cluster, kube-system and its service account
+  pod_identity_trust_tags = {
+    for k, v in local.pod_identity_addons : k => tomap({
+      "aws:RequestTag/eks-cluster-name"           = local.name
+      "aws:RequestTag/kubernetes-namespace"       = "kube-system"
+      "aws:RequestTag/kubernetes-service-account" = v.service_account
+    })
+  }
+
+  addons_before_nodes = {
+    vpc-cni = {
+      version = var.addon_versions.vpc_cni
+      # Cilium enforces network policies (ADR 3003)
+      configuration_values = jsonencode({ enableNetworkPolicy = "false" })
+    }
+    kube-proxy = {
+      version              = var.addon_versions.kube_proxy
+      configuration_values = null
+    }
+    eks-pod-identity-agent = {
+      version              = var.addon_versions.pod_identity_agent
+      configuration_values = null
+    }
+  }
+
+  addons_after_cilium = {
+    coredns = {
+      version = var.addon_versions.coredns
+    }
+    aws-ebs-csi-driver = {
+      version = var.addon_versions.ebs_csi_driver
+    }
+  }
+}
+
+# Each role's trust: Pod Identity within the Organization, plus the session-tag
+# conditions of local.pod_identity_trust_tags (decision 6, decided A)
+data "aws_iam_policy_document" "pod_identity_trust" {
+  for_each = local.pod_identity_addons
+
+  statement {
+    sid     = "AllowEksAuthToAssumeRoleForPodIdentity"
+    actions = ["sts:AssumeRole", "sts:TagSession"]
+    principals {
+      type        = "Service"
+      identifiers = ["pods.eks.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceOrgId"
+      values   = [var.organization_id]
+    }
+    dynamic "condition" {
+      for_each = local.pod_identity_trust_tags[each.key]
+      content {
+        test     = "StringEquals"
+        variable = condition.key
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+resource "aws_iam_role" "addon" {
+  for_each = local.pod_identity_addons
+
+  name               = "${local.site_prefix}-eks-${each.value.role_suffix}"
+  description        = "Pod Identity role of the ${each.key} add-on's ${each.value.service_account} on ${local.name} (Phase 3 step 1.4)"
+  assume_role_policy = data.aws_iam_policy_document.pod_identity_trust[each.key].json
+  tags               = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "addon" {
+  for_each = local.pod_identity_addons
+
+  role       = aws_iam_role.addon[each.key].name
+  policy_arn = each.value.policy_arn
+}
+
+resource "aws_eks_addon" "before_nodes" {
+  for_each = local.addons_before_nodes
+
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = each.key
+  addon_version               = each.value.version
+  configuration_values        = each.value.configuration_values
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  dynamic "pod_identity_association" {
+    for_each = contains(keys(local.pod_identity_addons), each.key) ? [each.key] : []
+    content {
+      role_arn        = aws_iam_role.addon[pod_identity_association.value].arn
+      service_account = local.pod_identity_addons[pod_identity_association.value].service_account
+    }
+  }
+
+  tags = var.tags
+
+  depends_on = [aws_iam_role_policy_attachment.addon]
+}
+
+resource "aws_eks_addon" "after_cilium" {
+  for_each = local.addons_after_cilium
+
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = each.key
+  addon_version               = each.value.version
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  dynamic "pod_identity_association" {
+    for_each = contains(keys(local.pod_identity_addons), each.key) ? [each.key] : []
+    content {
+      role_arn        = aws_iam_role.addon[pod_identity_association.value].arn
+      service_account = local.pod_identity_addons[pod_identity_association.value].service_account
+    }
+  }
+
+  tags = var.tags
+
+  depends_on = [
+    aws_iam_role_policy_attachment.addon,
+    helm_release.cilium,
+  ]
+}
