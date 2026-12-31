@@ -18,10 +18,11 @@
 #   CreateCluster, is the cluster's creator; modules/eks-cluster gives it
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
-# - AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
-#   node role: PENDING the operator, step 1.4 decision 11 (whether the managed node
-#   group's role carries AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also
-#   pending, recommended A) covers Karpenter's node role only.
+# - step 1.4 decision 11 (B, answered 2026-12-31): AmazonSSMManagedInstanceCore off
+#   the managed node group's role day to day, Bottlerocket's control container on,
+#   step 5.1c's detached policy attached only in an incident through the break-glass
+#   permission set; the same rule as step 1.5 decision 3 (A, answered 2026-12-31) for
+#   Karpenter's node role.
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
 # - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
@@ -41,10 +42,6 @@
 # - decision 9 (WireGuard): var.eks_wireguard_enabled, on (A, subject to the spike);
 # - decision 10 (who administers the Secrets key): var.eks_key_administrator_arns, no
 #   default; the root adds no role.
-# Not the recommendation: decision 11 (AmazonSSMManagedInstanceCore on the managed
-# node group's role): local.eks_node_role_ssm_managed_instance_core defaults to the
-# safe off value (false, option A) pending the operator, not to the spec's
-# recommendation (B).
 
 locals {
   # The CI apply role (step 1.1), which runs demo-up and demo-down. Built from the
@@ -69,11 +66,12 @@ locals {
   # (step 1.4 decision 5, B)
   eks_cluster_creator_arns = [local.demo_apply_role_arn]
 
-  # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's;
-  # PENDING the operator, step 1.4 decision 11 (whether the managed node group's role
-  # carries AmazonSSMManagedInstanceCore): the safe off value (option A) until the
-  # operator answers, not the spec's recommendation (B); step 1.5 decision 3 (also
-  # pending, recommended A) covers Karpenter's node role only
+  # AmazonSSMManagedInstanceCore off the managed node group's role, as off Karpenter's
+  # (step 1.4 decision 11, B, and step 1.5 decision 3, A, both answered 2026-12-31).
+  # Bottlerocket's control container stays on through modules/eks-cluster's
+  # node_control_container, default true, once the module's input split
+  # (russetleaf-infra #123, #167) reaches this branch; until then this branch's copy
+  # of the module ties the container to this value
   eks_node_role_ssm_managed_instance_core = false
 }
 
