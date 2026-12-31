@@ -35,7 +35,7 @@
 # - decision 6 (session-tag conditions in the Pod Identity roles' trust, A): built
 #   into modules/eks-cluster and modules/eks-karpenter with no input;
 # - decision 7 (the EBS CSI driver's managed policy, C): built in russetleaf-infra
-#   #156, which removes modules/eks-cluster's ebs_csi_driver_policy; until that stack
+#   #167, which removes modules/eks-cluster's ebs_csi_driver_policy; until that stack
 #   is merged, this branch keeps its AmazonEBSCSIDriverPolicyV2 default;
 # - decision 8 (keys for the audit log's Firehose stream and log group, A):
 #   modules/eks-cluster's audit_log_encryption, aws-managed.

@@ -311,14 +311,14 @@ run "pod_identity_trust_session_tags" {
   }
 }
 
-# Step 1.4 decision 7, decided 2026-12-29: C, built in russetleaf-infra #156, which
+# Step 1.4 decision 7, decided 2026-12-29: C, built in russetleaf-infra #167, which
 # replaces this test; until that stack is merged, this branch keeps the V2 default
 run "ebs_csi_policy_v2_by_default" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, decided C, is built in #156; this branch keeps V2 until then)."
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, decided C, is built in #167; this branch keeps V2 until then)."
   }
 }
 

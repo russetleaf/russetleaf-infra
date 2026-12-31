@@ -14,7 +14,7 @@
 #
 # Decided, not yet built on this branch: decision 7 of the step 1.4 spec (the EBS CSI
 # driver's managed policy) was decided 2026-12-29: C, AmazonEBSCSIDriverEKSClusterScopedPolicy
-# only, with the add-on at v1.58.0 or later. #156 builds it and removes
+# only, with the add-on at v1.58.0 or later. #167 builds it and removes
 # var.ebs_csi_driver_policy; until that change reaches this branch, the input and its
 # default AmazonEBSCSIDriverPolicyV2 (option A) remain here.
 
@@ -30,7 +30,7 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # Decision 7 of the step 1.4 spec, decided C, built in #156 (see the header)
+      # Decision 7 of the step 1.4 spec, decided C, built in #167 (see the header)
       policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
     }
   }
