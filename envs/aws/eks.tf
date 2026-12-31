@@ -34,11 +34,12 @@
 #   (GuardDutyProtectionPlans), nothing in this root;
 # - decision 6 (session-tag conditions in the Pod Identity roles' trust, A): built
 #   into modules/eks-cluster and modules/eks-karpenter with no input;
-# - decision 7 (the EBS CSI driver's managed policy, C): built in russetleaf-infra
-#   #156, which removes modules/eks-cluster's ebs_csi_driver_policy; until that stack
-#   is merged, this branch keeps its AmazonEBSCSIDriverPolicyV2 default;
+# - decision 7 (the EBS CSI driver's managed policy, C): modules/eks-cluster attaches
+#   AmazonEBSCSIDriverEKSClusterScopedPolicy only, with no input, and needs the add-on
+#   at v1.58.0 or later (var.eks_addon_versions.ebs_csi_driver);
 # - decision 8 (keys for the audit log's Firehose stream and log group, A):
-#   modules/eks-cluster's audit_log_encryption, aws-managed.
+#   built into modules/eks-cluster with no input to choose a customer-managed key;
+#   the stream and the log group keep AWS-managed encryption.
 #
 # Pending the operator (step 1.4 spec, Decisions), each default the spec's
 # recommendation, labeled pending where it is set:
