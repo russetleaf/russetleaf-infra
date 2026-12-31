@@ -135,8 +135,15 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default; the root module sets it. PENDING the operator: step 1.4 decision 11 (whether the managed node group's role carries AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also pending, recommended A) covers Karpenter's node role only."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.4 decision 11 (answered B, 2026-12-31) attaches no SSM policy day to day; step 5.1c's detached policy is attached only in an incident, through the break-glass permission set."
   type        = bool
+  default     = false
+}
+
+variable "node_control_container" {
+  description = "Whether Bottlerocket's control container, which runs the SSM agent, is enabled on the managed node group's nodes (settings.host-containers.control.enabled). On by default: step 1.4 decision 11 (answered B, 2026-12-31) keeps the agent present, unregistered until an SSM policy is attached in an incident. Ignored when node_os is AL2023."
+  type        = bool
+  default     = true
 }
 
 variable "node_instance_types" {

@@ -65,7 +65,8 @@ variables {
   key_administrator_arns = ["arn:aws:iam::111111111111:role/rl-key-custodian"]
   cluster_creator_arns   = ["arn:aws:iam::111111111111:role/rl-aws-github-demo-apply"]
 
-  node_role_ssm_managed_instance_core = false
+  # node_role_ssm_managed_instance_core and node_control_container keep their
+  # defaults (false and true): step 1.4 decision 11, answered B, 2026-12-31
 
   addon_versions = {
     pod_identity_agent = "v1.3.10-eksbuild.1"
@@ -218,8 +219,13 @@ run "node_group_bottlerocket_by_default" {
   }
 
   assert {
-    condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = false")
-    error_message = "The control container (the SSM agent) is off while the node role has no SSM policy."
+    condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = true")
+    error_message = "The control container (the SSM agent) runs by default, so an SSM policy attached in an incident can reach the node (step 1.4 decision 11, B)."
+  }
+
+  assert {
+    condition     = toset(keys(aws_iam_role_policy_attachment.node)) == toset(["worker", "ecr_pull"])
+    error_message = "The node role has no SSM policy by default (step 1.4 decision 11, B)."
   }
 
   assert {
@@ -247,6 +253,26 @@ run "node_role_with_ssm" {
   assert {
     condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = true")
     error_message = "The control container (the SSM agent) runs when the node role has the SSM policy."
+  }
+}
+
+# Step 1.4 decision 11, answered B: the control container is its own input, so it can
+# be turned off without touching the node role's policies
+run "control_container_off" {
+  command = plan
+
+  variables {
+    node_control_container = false
+  }
+
+  assert {
+    condition     = strcontains(base64decode(aws_launch_template.node.user_data), "[settings.host-containers.control]\nenabled = false")
+    error_message = "node_control_container = false turns the control container off."
+  }
+
+  assert {
+    condition     = !contains(keys(aws_iam_role_policy_attachment.node), "ssm")
+    error_message = "Turning the control container off attaches no SSM policy."
   }
 }
 
