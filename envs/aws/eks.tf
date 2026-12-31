@@ -19,10 +19,14 @@
 #   kms:CreateGrant and kms:DescribeKey on the Secrets key, limited by
 #   kms:CallerAccount and kms:ViaService eks.us-east-1.amazonaws.com;
 # - step 1.4 decision 11 (B, answered 2026-12-31): AmazonSSMManagedInstanceCore off
-#   the managed node group's role day to day, Bottlerocket's control container on,
-#   step 5.1c's detached policy attached only in an incident through the break-glass
-#   permission set; the same rule as step 1.5 decision 3 (A, answered 2026-12-31) for
-#   Karpenter's node role.
+#   the managed node group's role day to day, the same rule as step 1.5 decision 3
+#   (A, answered 2026-12-31) for Karpenter's node role. B also keeps Bottlerocket's
+#   control container on, so step 5.1c's detached policy, attached only in an
+#   incident through the break-glass permission set, can reach a node; that is built
+#   in russetleaf-infra #167's split of the module. On this branch's copy of
+#   modules/eks-cluster the control container follows the SSM policy flag, so it is
+#   OFF here until that split lands. No envs/aws test covers the rendered setting,
+#   which the module does not expose.
 #
 # Decided on 2026-12-29 (step 1.4 spec, Decisions):
 # - decision 4 (GuardDuty Runtime Monitoring, B: off, Falco only) and decision 3 (EKS
