@@ -36,7 +36,7 @@ rel="$(aws ssm get-parameter --profile rl-aws-admin --region us-east-1 \
   --query Parameter.Value --output text)"
 tofu init
 tofu plan -var "bottlerocket_release_version=${rel}" -out=spike.tfplan
-tofu show -json spike.tfplan > /dev/shm/bottlerocket-spike-plan.json
+tofu show -json -plan=spike.tfplan > /dev/shm/bottlerocket-spike-plan.json
 AWS_PROFILE=rl-aws-admin python3 ../../tools/check_plan.py /dev/shm/bottlerocket-spike-plan.json; rm -f /dev/shm/bottlerocket-spike-plan.json
 ```
 
@@ -54,17 +54,16 @@ Any later change in the sitting (the guide's diagnostic retry of Falco, for exam
 In the same sitting, from `spikes/bottlerocket`, with the same variables:
 
 ```bash
-rel="$(tofu output -raw node_group_release_version)"
-tofu plan -destroy -var "bottlerocket_release_version=${rel}" -out=spike-destroy.tfplan
-tofu show -json spike-destroy.tfplan > /dev/shm/bottlerocket-spike-destroy-plan.json
+tofu plan -destroy -out=destroy.tfplan
+tofu show -json -plan=destroy.tfplan > /dev/shm/bottlerocket-spike-destroy-plan.json
 AWS_PROFILE=rl-aws-admin python3 ../../tools/check_plan.py /dev/shm/bottlerocket-spike-destroy-plan.json; rm -f /dev/shm/bottlerocket-spike-destroy-plan.json
 ```
 
-**Expected:** `0 problem(s)`. Review the destroy plan: every resource is to be destroyed and none created. Then apply that saved plan, delete it, and look for anything left with the `Spike` tag:
+The destroy plan passes no `bottlerocket_release_version`: a destroy does not use the release, the variable's default is valid, and `tofu output` can fail on a retry once the node group is gone. **Expected:** `0 problem(s)`, which holds by construction on a plan that only destroys, since `tools/check_plan.py` checks the resources a plan creates or updates; the review that counts is reading the plan: every resource is to be destroyed and none created. Then apply that saved plan, delete it, and look for anything left with the `Spike` tag:
 
 ```bash
-tofu apply spike-destroy.tfplan
-rm -f spike-destroy.tfplan
+tofu apply destroy.tfplan
+rm -f destroy.tfplan
 aws resourcegroupstaggingapi get-resources --profile rl-aws-admin --region us-east-1 \
   --tag-filters Key=Spike,Values=bottlerocket --query 'ResourceTagMappingList[].ResourceARN' --output text
 ```
