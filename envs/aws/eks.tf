@@ -39,7 +39,8 @@
 #   at v1.58.0 or later (var.eks_addon_versions.ebs_csi_driver);
 # - decision 8 (keys for the audit log's Firehose stream and log group, A):
 #   built into modules/eks-cluster with no input to choose a customer-managed key;
-#   the stream and the log group keep AWS-managed encryption.
+#   the stream and the log group keep AWS-managed encryption (the input is removed on
+#   the branch agent/p3-1.4-d8-audit-encryption-fix).
 #
 # Pending the operator (step 1.4 spec, Decisions), each default the spec's
 # recommendation, labeled pending where it is set:
