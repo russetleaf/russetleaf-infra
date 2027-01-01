@@ -90,14 +90,8 @@ variable "cluster_creator_arns" {
   }
 }
 
-variable "pod_identity_trust_session_tags" {
-  description = "Decision 6 of the step 1.4 spec, decided 2026-12-29: A, the default, built in russetleaf-infra #151, which removes this input, since the spec builds the conditions with no input to turn them off; until that stack is merged, this branch's input still accepts false. Whether each Pod Identity role's trust also requires the session tags eks-cluster-name, kubernetes-namespace and kubernetes-service-account of the workload it is for (true, A), or trusts by aws:SourceOrgId only (false, B)."
-  type        = bool
-  default     = true
-}
-
 variable "ebs_csi_driver_policy" {
-  description = "Decision 7 of the step 1.4 spec, decided 2026-12-29: C (AmazonEBSCSIDriverEKSClusterScopedPolicy), built in russetleaf-infra #156, which removes this input; until that stack is merged, this branch keeps the V2 default. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
+  description = "Decision 7 of the step 1.4 spec was decided 2026-12-29: C (AmazonEBSCSIDriverEKSClusterScopedPolicy), which #167 builds and which removes this input; until then the default stays A. The EBS CSI driver role's AWS managed policy: AmazonEBSCSIDriverPolicyV2 (A, tag-based scoping) or AmazonEBSCSIDriverPolicy (B, no tag-based restrictions)."
   type        = string
   default     = "AmazonEBSCSIDriverPolicyV2"
 
@@ -141,7 +135,7 @@ variable "node_os" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default; the root module sets it. PENDING the operator: step 1.4 decision 11 (whether the managed node group's role carries AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also pending, recommended A) covers Karpenter's node role only."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. No default; the root module sets it. Step 1.4 decision 11, answered B (2026-12-31): no SSM policy on the managed node group's role day to day, attached only in an incident through the break-glass permission set; step 1.5 decision 3 (answered A, 2026-12-31) covers Karpenter's node role only."
   type        = bool
 }
 

@@ -8,16 +8,15 @@
 #
 # Every add-on that calls AWS uses EKS Pod Identity with its own role (decision 2 of
 # the step 0.2 spec, decided 2026-12-29: A), trusted by pods.eks.amazonaws.com with
-# aws:SourceOrgId: the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the EBS CSI
-# controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
+# aws:SourceOrgId and the session tags of its own workload (decision 6 of the step 1.4
+# spec, decided 2026-12-29: A): the VPC CNI's aws-node as rl-<site>-eks-vpc-cni and the
+# EBS CSI controller as rl-<site>-eks-ebs-csi. No IAM OIDC provider is created.
 #
-# Decided by the operator on 2026-12-29 (step 1.4 spec):
-# - decision 6 (session-tag conditions in the Pod Identity roles' trust), A:
-#   var.pod_identity_trust_session_tags, true;
-# - decision 7 (the EBS CSI driver's managed policy), C,
-#   AmazonEBSCSIDriverEKSClusterScopedPolicy: built in russetleaf-infra #156, which
-#   removes var.ebs_csi_driver_policy; until that stack is merged, this branch keeps
-#   the input and its AmazonEBSCSIDriverPolicyV2 default.
+# Decided, not yet built on this branch: decision 7 of the step 1.4 spec (the EBS CSI
+# driver's managed policy) was decided 2026-12-29: C, AmazonEBSCSIDriverEKSClusterScopedPolicy
+# only, with the add-on at v1.58.0 or later. #167 builds it and removes
+# var.ebs_csi_driver_policy; until that change reaches this branch, the input and its
+# default AmazonEBSCSIDriverPolicyV2 (option A) remain here.
 
 locals {
   # Add-on name => the service account and the AWS managed policy of its Pod
@@ -31,7 +30,7 @@ locals {
     aws-ebs-csi-driver = {
       role_suffix     = "ebs-csi"
       service_account = "ebs-csi-controller-sa"
-      # Decision 7 of the step 1.4 spec, decided C, built in #156 (see the header)
+      # Decision 7 of the step 1.4 spec, decided C, built in #167 (see the header)
       policy_arn = local.ebs_csi_driver_policy_arns[var.ebs_csi_driver_policy]
     }
   }
@@ -43,15 +42,15 @@ locals {
     AmazonEBSCSIDriverPolicy   = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
   }
 
-  # Decision 6 of the step 1.4 spec, decided 2026-12-29: A (see the header). Add-on
-  # name => the session tags its role's trust requires: the cluster, kube-system and
-  # its service account (A), or none (B, aws:SourceOrgId only)
+  # Decision 6 of the step 1.4 spec, decided 2026-12-29: A. Add-on name => the session
+  # tags its role's trust requires, which EKS Pod Identity sets on every session: the
+  # cluster, kube-system and its service account
   pod_identity_trust_tags = {
-    for k, v in local.pod_identity_addons : k => var.pod_identity_trust_session_tags ? {
+    for k, v in local.pod_identity_addons : k => tomap({
       "aws:RequestTag/eks-cluster-name"           = local.name
       "aws:RequestTag/kubernetes-namespace"       = "kube-system"
       "aws:RequestTag/kubernetes-service-account" = v.service_account
-    } : {}
+    })
   }
 
   addons_before_nodes = {
@@ -81,7 +80,7 @@ locals {
 }
 
 # Each role's trust: Pod Identity within the Organization, plus the session-tag
-# conditions of local.pod_identity_trust_tags (decision 6, decided A, see the header)
+# conditions of local.pod_identity_trust_tags (decision 6, decided A)
 data "aws_iam_policy_document" "pod_identity_trust" {
   for_each = local.pod_identity_addons
 

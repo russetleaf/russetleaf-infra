@@ -281,8 +281,10 @@ run "refuses_non_role_cluster_creator" {
   expect_failures = [var.cluster_creator_arns]
 }
 
-# Step 1.4 decision 6, decided 2026-12-29: A, the default
-run "pod_identity_trust_session_tags_by_default" {
+# Step 1.4 decision 6, decided 2026-12-29: A. Every Pod Identity role's trust requires
+# the session tags of its own cluster, namespace and service account, with no input to
+# turn them off
+run "pod_identity_trust_session_tags" {
   command = plan
 
   assert {
@@ -291,36 +293,32 @@ run "pod_identity_trust_session_tags_by_default" {
       "aws:RequestTag/kubernetes-namespace"       = "kube-system"
       "aws:RequestTag/kubernetes-service-account" = "ebs-csi-controller-sa"
     })
-    error_message = "By default each Pod Identity role is limited to its cluster, namespace and service account (step 1.4 decision 6, decided 2026-12-29: A)."
+    error_message = "The EBS CSI role is limited to rl-use1, kube-system and ebs-csi-controller-sa (step 1.4 decision 6, decided A)."
   }
 
   assert {
-    condition     = local.pod_identity_trust_tags["vpc-cni"]["aws:RequestTag/kubernetes-service-account"] == "aws-node"
-    error_message = "aws-node's role is limited to aws-node."
-  }
-}
-
-run "pod_identity_trust_org_only" {
-  command = plan
-
-  variables {
-    pod_identity_trust_session_tags = false
+    condition = local.pod_identity_trust_tags["vpc-cni"] == tomap({
+      "aws:RequestTag/eks-cluster-name"           = "rl-use1"
+      "aws:RequestTag/kubernetes-namespace"       = "kube-system"
+      "aws:RequestTag/kubernetes-service-account" = "aws-node"
+    })
+    error_message = "The VPC CNI role is limited to rl-use1, kube-system and aws-node (step 1.4 decision 6, decided A)."
   }
 
   assert {
-    condition     = alltrue([for t in local.pod_identity_trust_tags : length(t) == 0])
-    error_message = "Option B trusts by aws:SourceOrgId only."
+    condition     = alltrue([for k, t in local.pod_identity_trust_tags : length(t) == 3 && contains(keys(local.pod_identity_addons), k)]) && length(local.pod_identity_trust_tags) == length(local.pod_identity_addons)
+    error_message = "Every Pod Identity role, and only those, carries the three session-tag conditions."
   }
 }
 
-# Step 1.4 decision 7, decided 2026-12-29: C, built in russetleaf-infra #156, which
+# Step 1.4 decision 7, decided 2026-12-29: C, built in russetleaf-infra #167, which
 # replaces this test; until that stack is merged, this branch keeps the V2 default
 run "ebs_csi_policy_v2_by_default" {
   command = plan
 
   assert {
     condition     = aws_iam_role_policy_attachment.addon["aws-ebs-csi-driver"].policy_arn == "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, decided C, is built in #156; this branch keeps V2 until then)."
+    error_message = "The EBS CSI driver gets AmazonEBSCSIDriverPolicyV2 by default (step 1.4 decision 7, decided C, is built in #167; this branch keeps V2 until then)."
   }
 }
 

@@ -31,15 +31,9 @@ variable "karpenter_version" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, PENDING the operator (recommendation A); the policy stays off Karpenter's node role."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, answered A (2026-12-31); the policy stays off Karpenter's node role."
   type        = bool
   default     = false
-}
-
-variable "pod_identity_trust_session_tags" {
-  description = "Decision 6 of the step 1.4 spec, decided 2026-12-29: A, the default, built in russetleaf-infra #151, which removes this input, since the spec builds the conditions with no input to turn them off; until that stack is merged, this branch's input still accepts false. Whether the controller role's trust also requires the session tags eks-cluster-name (the cluster), kubernetes-namespace (kube-system) and kubernetes-service-account (karpenter) (true, A), or trusts by aws:SourceOrgId only (false, B)."
-  type        = bool
-  default     = true
 }
 
 variable "controller_instance_profile_write" {
