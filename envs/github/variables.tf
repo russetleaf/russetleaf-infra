@@ -28,3 +28,20 @@ variable "agent_push_app_id" {
     error_message = "agent_push_app_id must be the App's numeric App ID."
   }
 }
+
+# The merge gate (brief 259, option D, chosen by the operator on 2026-12-30): agents act
+# as a GitHub App, and a required check `merge-gate` refuses a production change's merge
+# without the operator's approval. The App is russetleaf-agent-push (agent-merge-gate
+# spec, decision 3, answered A on 2026-12-30), so its ID is var.agent_push_app_id above.
+
+# Merge-gate decision 8, answered A on 2026-12-30: the check's pass for the operator's own
+# pull requests is on (`--operator-prs pass`), since its two prerequisites are in force;
+# without that pass the ruleset `merge-gate` would block every production pull request
+# the operator opens. Setting the default back to false and applying removes the ruleset
+# `merge-gate` and the App's exemption on `main-updates` (the rollback).
+variable "merge_gate_operator_path_ready" {
+  description = "Merge-gate decision 8, answer A: true, since the `rl-operator` account (merge-gate decision 2, answer A; its name by merge-gate decision 17, answered A on 2026-12-30) and the `agent-branches` ruleset are in force and the check runs with `--operator-prs pass`. While it is true (the default), the ruleset `merge-gate` (rulesets.tf) is created in the five repositories with a ruleset `main`, and the agents' App is `exempt` on `main-updates` in the four public repositories (merge-gate decision 5, answered A on 2026-12-30), applied after the ruleset `merge-gate` it rests on. Set to false only to roll back: the ruleset `merge-gate` then has an empty for_each and the App's exemption is removed; the rest of the root is unaffected."
+  type        = bool
+  default     = true
+  nullable    = false
+}

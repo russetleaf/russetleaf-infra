@@ -1,0 +1,25 @@
+name: merge-gate-rerun
+
+# I1-230, answered B by the operator on 2026-12-30 (agent merge gate spec, decisions 19 and 20):
+# a review re-runs the merge gate's pull_request runs of the reviewed head commit, so only those
+# runs report the required check "merge-gate / merge-gate", and one approval clears the failed
+# run from before it. This file only calls the reusable workflow in russetleaf-docs, with the job
+# id merge-gate-rerun, so its check run reports as "merge-gate-rerun / merge-gate-rerun", a name
+# no other workflow uses. The reusable workflow finds the gate's runs by the file name
+# merge-gate.yml in this repository.
+#
+# The reusable workflow is pinned to the merge commit of the russetleaf-docs pull request that
+# adds it.
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# Nothing at the top level; the calling job grants the one permission the reusable workflow's
+# job needs, since a called workflow can only keep or lower the caller's permissions.
+permissions: {}
+
+jobs:
+  merge-gate-rerun:
+    permissions:
+      actions: write # list the gate's runs and re-run them; nothing else
+    uses: russetleaf/russetleaf-docs/.github/workflows/merge-gate-rerun.yml@bd5316c435f39754af66ec0f4fd8560d3ea7a23d # russetleaf-docs #1119 (I1-230)
