@@ -11,6 +11,7 @@ The rules shared by every RussetLeaf repo are in [russetleaf-docs' AGENTS.md](ht
 ## Layout
 
 - **Root modules:** `bootstrap/` (the state bucket, the state passphrase and the GitHub OIDC roles; [its README](bootstrap/README.md)), `envs/github`, `envs/onprem`, `envs/org` and `envs/security`, each with its own README.
+- **Throwaway spike roots** in `spikes/<name>/`: each answers one question of a plan step, with local encrypted state, and is applied from the workstation by the operator with a saved plan and destroyed in the same sitting, never planned or applied by CI, which checks only its formatting and its Checkov scan; its README sets out the run, the destroy and the deletion of its state files, and the folder is removed once its result is recorded.
 - **Shared modules** in `modules/`, each with `tofu test` tests in `modules/<name>/tests/` and a README whose inputs and outputs section `terraform-docs` writes (the pre-commit hook fails when it is out of date).
 - **Tools are pinned in `.mise.toml`** (OpenTofu, the AWS CLI, Checkov, `gitleaks`, `terraform-docs`, `talosctl`, `kubectl`); install them with `mise install`, and change a version there only, since CI installs the same versions from it (as the file's header states).
 

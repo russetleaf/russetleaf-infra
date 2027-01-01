@@ -32,7 +32,16 @@ From `spikes/rds-iam`, with the profile `rl-aws-admin` signed in and `TF_VAR_sta
 ```bash
 export TF_VAR_aws_account_id="$(aws sts get-caller-identity --profile rl-aws-admin --query Account --output text)"
 tofu init
-tofu apply
+tofu plan -out=rds-iam.tfplan
+tofu show -json rds-iam.tfplan > /dev/shm/rds-iam-plan.json
+AWS_PROFILE=rl-aws-admin python3 ../../tools/check_plan.py /dev/shm/rds-iam-plan.json; rm -f /dev/shm/rds-iam-plan.json
+```
+
+A workstation apply uses a saved plan checked with `tools/check_plan.py` ([AGENTS.md](../../AGENTS.md#plans-and-applies)), as the [bootstrap README](../../bootstrap/README.md#running-it) sets out: the plan's JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. **Expected:** `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply counts as a problem unless its address is named with `--allow-unknown <address>`, and each one so named is checked right after the apply, as the bootstrap README describes. Review the plan, then apply that saved plan and delete it:
+
+```bash
+tofu apply rds-iam.tfplan
+rm -f rds-iam.tfplan
 ```
 
 Then the namespace, the endpoints and the setup pod, which creates the `wordpress` user with the AWS authentication plugin:
@@ -82,12 +91,19 @@ In the same sitting, from `spikes/rds-iam`:
 ```bash
 kubectl delete namespace wordpress-test
 PREFIX="$(tofu output -raw final_snapshot_prefix)"
-tofu destroy
+tofu plan -destroy -out=rds-iam-destroy.tfplan
+```
+
+Review the destroy plan: every resource is to be destroyed and none created. Then apply that saved plan, delete it, and list the final snapshot:
+
+```bash
+tofu apply rds-iam-destroy.tfplan
+rm -f rds-iam-destroy.tfplan
 aws rds describe-db-snapshots --profile rl-aws-admin --region us-east-1 --snapshot-type manual \
   --query "DBSnapshots[?starts_with(DBSnapshotIdentifier, '${PREFIX}-')].DBSnapshotIdentifier" --output text
 ```
 
-`tofu destroy` takes the module's final snapshot, `rl-aws-wordpress-test-final-<yyyymmddthhmmssz>`, which the last command lists; it never matches the demo stack's `rl-aws-wordpress-final-*`. Delete it by the name listed:
+The destroy takes the module's final snapshot, `rl-aws-wordpress-test-final-<yyyymmddthhmmssz>`, which the last command lists; it never matches the demo stack's `rl-aws-wordpress-final-*`. Delete it by the name listed:
 
 ```bash
 aws rds delete-db-snapshot --profile rl-aws-admin --region us-east-1 --db-snapshot-identifier <name listed above>
@@ -95,11 +111,20 @@ aws resourcegroupstaggingapi get-resources --profile rl-aws-admin --region us-ea
   --tag-filters Key=Spike,Values=rds-iam --query 'ResourceTagMappingList[].ResourceARN' --output text
 ```
 
-**Expected:** the last command prints nothing once the snapshot's deletion finishes (it can take a few minutes; run it again until it prints nothing). Once the result is in the decision log, this folder is deleted in a pull request of its own.
+**Expected:** the last command prints nothing once the snapshot's deletion finishes (it can take a few minutes; run it again until it prints nothing). Then delete the local state, whose backup file still holds the state from before the destroy:
+
+```bash
+rm -f terraform.tfstate terraform.tfstate.backup
+ls terraform.tfstate terraform.tfstate.backup
+```
+
+**Expected:** `ls` prints `ls: cannot access 'terraform.tfstate': No such file or directory` and the same line for `terraform.tfstate.backup`. Once the result is in the decision log, this folder is deleted in a pull request of its own.
 
 ## State
 
-Local and encrypted with the passphrase of the other roots (`TF_VAR_state_passphrase`). CI validates and tests this root with a mocked provider and never plans or applies it.
+Local (`terraform.tfstate` in this folder, ignored by Git) and encrypted with the passphrase of the other roots (`TF_VAR_state_passphrase`), as the saved plans are. Both state files are deleted at the end of [Destroying it](#destroying-it).
+
+CI checks this root's formatting (`tofu fmt -check -recursive` in the `opentofu-pr` workflow) and scans it with Checkov (`checkov -d .` in the `security` job of the `ci` workflow). CI does not validate or test it, since `opentofu-pr` validates only the root modules it lists and runs `tofu test` only in `modules/`; the tests run by hand, as [Tests](#tests) shows. CI never plans or applies it.
 
 ## Tests
 
