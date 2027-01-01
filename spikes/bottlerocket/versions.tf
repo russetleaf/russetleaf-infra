@@ -4,7 +4,8 @@
 # the AVML check run by hand (the setup guide "Bottlerocket spike" in
 # russetleaf-docs), then destroyed in the same sitting. Never applied by CI.
 #
-# State is local (terraform.tfstate here, ignored by Git) and encrypted (ADR 1054)
+# State is local (terraform.tfstate here, ignored by Git, and deleted with its backup
+# after the destroy, as the README's destroy path shows) and encrypted (ADR 1054)
 # with the passphrase of the other roots (Bitwarden item "OpenTofu russetleaf - state
 # passphrase"), passed as TF_VAR_state_passphrase. Nothing outlives the sitting, so
 # no S3 backend: if the workstation fails mid-spike, the guide's leftovers check finds

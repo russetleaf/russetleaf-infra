@@ -26,9 +26,63 @@ Also **PENDING the operator:** the VPC CNI role's Pod Identity trust (`cluster.t
 
 Step 1.5 decision 3 is answered A (no SSM policy on Karpenter's node role), and step 1.4 decision 11 is answered B (no SSM policy on the managed node group's role day to day). The spike's node role keeps `AmazonSSMManagedInstanceCore` for its memory-capture (AVML) check only, and is destroyed with the spike. That exception is **PENDING the operator** in its own decision brief ("the SSM policy on the Bottlerocket spike's node role, for its AVML check", recommended A), which [russetleaf-docs #1127](https://github.com/russetleaf/russetleaf-docs/pull/1127) records as pending a brief of its own; the brief is written and waiting among the agents' ready briefs, and is not yet in the [step 1.4 spec](https://docs.russetleaf.dev/specs/phase-3/1.4-eks-cluster/). It is not decided.
 
+## Running it
+
+The [setup guide](https://docs.russetleaf.dev/phase-3-aws-russetleaf-dev/setup/bottlerocket-spike/) is the hand-off, with every step's expected result; this section is the shape of its apply. From `spikes/bottlerocket`, with the profile `rl-aws-admin` signed in and `TF_VAR_state_passphrase`, `TF_VAR_aws_account_id`, `TF_VAR_organization_id` and `TF_VAR_public_access_cidrs` set as the guide's Part 1 sets them:
+
+```bash
+rel="$(aws ssm get-parameter --profile rl-aws-admin --region us-east-1 \
+  --name /aws/service/bottlerocket/aws-k8s-1.37/x86_64/latest/image_version \
+  --query Parameter.Value --output text)"
+tofu init
+tofu plan -var "bottlerocket_release_version=${rel}" -out=spike.tfplan
+tofu show -json spike.tfplan > /dev/shm/bottlerocket-spike-plan.json
+AWS_PROFILE=rl-aws-admin python3 ../../tools/check_plan.py /dev/shm/bottlerocket-spike-plan.json; rm -f /dev/shm/bottlerocket-spike-plan.json
+```
+
+A workstation apply uses a saved plan checked with `tools/check_plan.py` ([AGENTS.md](../../AGENTS.md#plans-and-applies)), as the [bootstrap README](../../bootstrap/README.md#running-it) sets out: the plan's JSON holds sensitive values in clear, so it is written to memory, never shown, and deleted at once. **Expected:** `0 problem(s)`; any problem is fixed before the apply. A policy unknown until the apply counts as a problem unless its address is named with `--allow-unknown <address>`, and each one so named is checked right after the apply, as the bootstrap README describes. Review the plan, then apply that saved plan and delete it:
+
+```bash
+tofu apply spike.tfplan
+rm -f spike.tfplan
+```
+
+Any later change in the sitting (the guide's diagnostic retry of Falco, for example) goes through the same saved plan, check and apply.
+
+## Destroying it
+
+In the same sitting, from `spikes/bottlerocket`, with the same variables:
+
+```bash
+rel="$(tofu output -raw node_group_release_version)"
+tofu plan -destroy -var "bottlerocket_release_version=${rel}" -out=spike-destroy.tfplan
+tofu show -json spike-destroy.tfplan > /dev/shm/bottlerocket-spike-destroy-plan.json
+AWS_PROFILE=rl-aws-admin python3 ../../tools/check_plan.py /dev/shm/bottlerocket-spike-destroy-plan.json; rm -f /dev/shm/bottlerocket-spike-destroy-plan.json
+```
+
+**Expected:** `0 problem(s)`. Review the destroy plan: every resource is to be destroyed and none created. Then apply that saved plan, delete it, and look for anything left with the `Spike` tag:
+
+```bash
+tofu apply spike-destroy.tfplan
+rm -f spike-destroy.tfplan
+aws resourcegroupstaggingapi get-resources --profile rl-aws-admin --region us-east-1 \
+  --tag-filters Key=Spike,Values=bottlerocket --query 'ResourceTagMappingList[].ResourceARN' --output text
+```
+
+**Expected:** the last command prints nothing once the NAT gateway's deletion finishes (it can take a few minutes; run it again until it prints nothing). The guide's Part 9 also checks each kind of resource and the three IAM roles by name, since the tagging API can list a deleted resource for a while. Then delete the local state, whose backup file still holds the state from before the destroy:
+
+```bash
+rm -f terraform.tfstate terraform.tfstate.backup
+ls terraform.tfstate terraform.tfstate.backup
+```
+
+**Expected:** `ls` prints `ls: cannot access 'terraform.tfstate': No such file or directory` and the same line for `terraform.tfstate.backup`.
+
 ## State
 
-Local and encrypted with the passphrase of the other roots (`TF_VAR_state_passphrase`, from the Bitwarden item `OpenTofu russetleaf - state passphrase`). CI validates and tests this root with mocked providers and never plans or applies it.
+Local (`terraform.tfstate` in this folder, ignored by Git) and encrypted with the passphrase of the other roots (`TF_VAR_state_passphrase`, from the Bitwarden item `OpenTofu russetleaf - state passphrase`), as the saved plans are. Both state files are deleted at the end of [Destroying it](#destroying-it).
+
+CI checks this root's formatting (`tofu fmt -check -recursive` in the `opentofu-pr` workflow) and scans it with Checkov (`checkov -d .` in the `security` job of the `ci` workflow). CI does not validate or test it, since `opentofu-pr` validates only the root modules it lists and runs `tofu test` only in `modules/`; the tests run by hand, as [Tests](#tests) shows. CI never plans or applies it.
 
 ## Tests
 
@@ -39,4 +93,4 @@ tofu -chdir=spikes/bottlerocket test
 
 ## Removal
 
-The guide ends with `tofu destroy` and a check that nothing tagged `Spike=bottlerocket` is left. Once the spike's result is recorded in the Phase 3 decision log, this folder is deleted in a pull request of its own.
+The spike ends with the saved destroy plan, the check that nothing tagged `Spike=bottlerocket` is left and the deletion of the local state, as [Destroying it](#destroying-it) shows. Once the spike's result is recorded in the Phase 3 decision log, this folder is deleted in a pull request of its own.
