@@ -14,9 +14,10 @@
 #
 # Whether the node role carries AmazonSSMManagedInstanceCore is
 # var.node_role_ssm_managed_instance_core, with no default; the root module sets it.
-# PENDING the operator: step 1.4 decision 11 (whether the managed node group's role
-# carries AmazonSSMManagedInstanceCore); step 1.5 decision 3 (also pending,
-# recommended A) covers Karpenter's node role only.
+# Step 1.4 decision 11, answered B (2026-12-31): no SSM policy on the managed node
+# group's role day to day, the control container on, and step 5.1c's detached policy
+# attached only in an incident through the break-glass permission set; step 1.5
+# decision 3 (answered A, 2026-12-31) covers Karpenter's node role only.
 
 locals {
   node_group_name = "${local.name}-sys"
@@ -79,9 +80,11 @@ locals {
     [for k in sort(keys(var.eviction_hard)) : "\"${k}\" = \"${var.eviction_hard[k]}\""],
     [
       "",
-      # Bottlerocket's control container runs the SSM agent: on only when the node
-      # role carries the SSM policy. PENDING the operator: step 1.4 decision 11 for
-      # this node group; step 1.5 decision 3 (also pending) covers Karpenter's only
+      # Bottlerocket's control container runs the SSM agent: in this copy of the
+      # module, on only when the node role carries the SSM policy. Step 1.4 decision
+      # 11, answered B (2026-12-31), keeps it on with no policy; that is built in
+      # russetleaf-infra #167's split of the module (step 1.5 decision 3, answered
+      # A, 2026-12-31, covers Karpenter's node role only)
       "[settings.host-containers.control]",
       "enabled = ${var.node_role_ssm_managed_instance_core}",
       "",
