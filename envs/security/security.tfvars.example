@@ -17,3 +17,7 @@ slack_channel_ids = {
   security = "C00000000" # rl-security
   critical = "C00000000" # rl-critical
 }
+
+# The on-premises media distribution's ID (step 5.2), once envs/onprem has created it:
+# tofu -chdir=envs/onprem output -raw media_distribution_id
+# onprem_media_distribution_id = "E00000000000"

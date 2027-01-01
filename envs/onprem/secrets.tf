@@ -19,6 +19,10 @@ locals {
     # (step 4.6)
     "rl/onprem/logging/loki-access-key"                   = "Loki's scoped IAM access key (rl-onprem-loki)"
     "rl/onprem/logging-host/k8s-audit-archive-access-key" = "The audit archive writer's scoped IAM access key (rl-onprem-k8s-audit-archive)"
+    # WordPress's media key and its SMTP credentials (step 5.2), synced into the
+    # wordpress namespace as wordpress-media-access-key and wordpress-ses-smtp
+    "rl/onprem/wordpress/media-access-key" = "WordPress's media bucket scoped IAM access key (rl-onprem-wordpress)"
+    "rl/onprem/wordpress/ses-smtp"         = "WordPress's SES SMTP credentials (rl-onprem-ses-smtp): the access key ID and the derived SMTP password"
   }
 }
 
@@ -71,4 +75,25 @@ resource "aws_secretsmanager_secret_version" "logging_keys" {
 resource "aws_secretsmanager_secret_version" "tunnel_token" {
   secret_id     = aws_secretsmanager_secret.cluster["rl/onprem/cloudflared/tunnel-token"].id
   secret_string = data.cloudflare_zero_trust_tunnel_cloudflared_token.this.token
+}
+
+# WordPress's media key, in the same form (step 5.2)
+resource "aws_secretsmanager_secret_version" "wordpress_media_key" {
+  secret_id = aws_secretsmanager_secret.cluster["rl/onprem/wordpress/media-access-key"].id
+  secret_string = jsonencode({
+    access_key_id     = aws_iam_access_key.cluster["wordpress"].id
+    secret_access_key = aws_iam_access_key.cluster["wordpress"].secret
+  })
+}
+
+# The SES SMTP credentials (step 5.2, decision 6A): the SMTP user name is the access key
+# ID and the password is derived from the secret key for us-east-1
+# (ses_smtp_password_v4), so both change with each rotation of the key; the endpoint is
+# email-smtp.us-east-1.amazonaws.com, STARTTLS on 587
+resource "aws_secretsmanager_secret_version" "ses_smtp" {
+  secret_id = aws_secretsmanager_secret.cluster["rl/onprem/wordpress/ses-smtp"].id
+  secret_string = jsonencode({
+    username = aws_iam_access_key.cluster["ses-smtp"].id
+    password = aws_iam_access_key.cluster["ses-smtp"].ses_smtp_password_v4
+  })
 }

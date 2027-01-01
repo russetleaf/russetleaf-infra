@@ -14,14 +14,15 @@ The on-premises cluster `rl-onprem`: three Talos control-plane nodes behind the 
 - `talos.tf`: the machine secrets, one machine config per node, the apply, the bootstrap and the admin credentials.
 - `cloudflare.tf`: the tunnel `rl-onprem` and its routes to Cilium's Gateway, with cloudflared checking the Access token on each admin hostname's route, the DNS records for the site and the admin hostnames, the Zero Trust organization (imported), the one-time PIN login, the Access policy `operator` and an Access application per admin hostname.
 - `s3.tf`: the buckets (media, database backups, Loki's logs, Tempo's traces, the access-log bucket and staging's media), built by `modules/s3-bucket` ([step 2.3 spec](https://docs.russetleaf.dev/specs/phase-1/2.3-aws-and-cloudflare-resources/)).
+- `media.tf`: the media distribution for `media.russetleaf.dev` ([step 5.2 spec](https://docs.russetleaf.dev/specs/phase-1/5.2-wordpress-deployment/), decision 1A): the web ACL `rl-onprem-media` from `modules/waf-web-acl` and the CloudFront distribution from `modules/cloudfront-media` (ACM certificate, origin access control, the Free flat-rate plan, the DNS-only record and its validation record at Cloudflare), which may read only the media bucket's `uploads/` prefix.
 - `kms.tf`: the database backups' key `alias/rl-onprem-db-backups`, which the account administers but only the backup, restore and staging users use.
 - `iam.tf`: the cluster's scoped IAM users under `/rl-onprem-cluster/`, each in a group of its own holding its policy (the backup, restore and staging users limited to the backup bucket's `mariadb/` prefix), and the access keys of the jobs that use theirs.
-- `secrets.tf`: the cluster's Secrets Manager entries, with External Secrets' key and the tunnel token written to them.
+- `secrets.tf`: the cluster's Secrets Manager entries, with the scoped users' keys (WordPress's SES SMTP credentials as the access key ID and the derived SMTP password) and the tunnel token written to them.
 - `cloudflare-zone.tf`: russetleaf.dev's settings (Always Use HTTPS, minimum TLS 1.2, TLS 1.3, SSL Full (strict), the security level), HSTS, the Free Managed Ruleset, the custom rule blocking `/xmlrpc.php`, the rate limit on `/wp-login.php`, the security headers, and DNSSEC (imported).
 - `cloudflare-records.tf`: the records made by hand before OpenTofu (the docs site, Google Workspace's and GitHub's), imported.
 - `cloudflare-access-notifications.tf`: Google as a login method for Access (Cloudflare's generic Google method; improvement I1-28), and the notifications for tunnel health, tunnel changes and HTTP DDoS attacks, through the webhook destination `rl-onprem-alerts`.
 - `ses.tf`: the SES domain identity `russetleaf.dev` in `us-east-1` with Easy DKIM, and its three DKIM records at Cloudflare.
-- `outputs.tf`: the schematic, the installer image, the rendered machine configs, and the tunnel's ID and token.
+- `outputs.tf`: the schematic, the installer image, the rendered machine configs, the tunnel's ID and token, and the media distribution's ID (for `envs/security`'s `onprem_media_distribution_id`) and domain name.
 
 ## State
 

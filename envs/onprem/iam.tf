@@ -41,14 +41,16 @@ locals {
         resources = ["${local.secret_arn}:rl/onprem/external-secrets/*"]
       }
     }
-    # WordPress's uploads (step 5.x)
+    # WordPress's uploads (step 5.2). PutObjectAcl because S3-Uploads sends an ACL with
+    # each upload: bucket-owner-full-control, the only one a bucket with ACLs disabled
+    # (BucketOwnerEnforced) accepts, set by S3_UPLOADS_OBJECT_ACL (step 5.1)
     "wordpress" = {
       ListMedia = {
         actions   = ["s3:ListBucket"]
         resources = [module.media.arn]
       }
       ReadWriteMedia = {
-        actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"]
+        actions   = ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl", "s3:DeleteObject", "s3:AbortMultipartUpload"]
         resources = ["${module.media.arn}/*"]
       }
     }
@@ -144,8 +146,9 @@ locals {
     }
   }
 
-  # The jobs whose access key exists; each later step adds its own
-  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive"])
+  # The jobs whose access key exists; each later step adds its own. WordPress's media key
+  # and the SES SMTP user's key come with step 5.2, whose Deployment uses both
+  cluster_keys = toset(["external-secrets", "db-backup", "db-restore", "loki", "k8s-audit-archive", "wordpress", "ses-smtp"])
 }
 
 resource "aws_iam_user" "cluster" {

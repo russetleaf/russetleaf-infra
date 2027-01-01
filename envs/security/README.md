@@ -7,8 +7,8 @@ The organization's security services, run from Security Tooling as the delegated
 - `versions.tf`: the OpenTofu and provider versions, the S3 backend (key `envs/security/terraform.tfstate`) and the state encryption ([ADR 1054](https://docs.russetleaf.dev/phase-1-russetleaf-dev/adr/1054-opentofu-state-and-plan-encryption/)).
 - `providers.tf`: one AWS provider per account, with the operator's `rl-<code>-admin` profile, in `us-east-1`; resources in `us-west-2` set `region`.
 - `config.tf` and `modules/config-recorder/`: Log Archive's Config bucket `rl-org-config-<suffix>` and its key `alias/rl-org-config`, and a recorder recording every supported type in every account and both Regions, the global IAM types only in `us-east-1`.
-- `securityhub.tf`: the finding aggregator into `us-east-1`; the standards are set by the Organizations policy in `policies/securityhub-cspm.json`.
-- `security.tfvars.example`: the account IDs, which are kept out of Git. Copy it to `security.tfvars`, which Git ignores, and fill it in.
+- `securityhub.tf`: the finding aggregator into `us-east-1` and the automation rules that suppress findings by decision (S3.9 for the log buckets, IAM.28 outside Security Tooling, and CloudFront.4, .5 and .17 for the on-premises media distribution, step 5.2 decision 7A, created once `onprem_media_distribution_id` is set after `envs/onprem` creates the distribution); the standards are set by the Organizations policy in `policies/securityhub-cspm.json`.
+- `security.tfvars.example`: the account IDs, and the media distribution's ID, which are kept out of Git. Copy it to `security.tfvars`, which Git ignores, and fill it in.
 
 ## State
 

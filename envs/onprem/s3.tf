@@ -22,7 +22,8 @@ locals {
   }
 }
 
-# WordPress's uploads (step 5.x): old versions kept 90 days
+# WordPress's uploads (step 5.2): old versions kept 90 days; the media distribution
+# (media.tf) may read the uploads/ prefix and nothing else
 module "media" {
   source = "../../modules/s3-bucket"
 
@@ -31,6 +32,7 @@ module "media" {
   noncurrent_expiration_days = 90
   access_logging             = true
   access_log_bucket          = module.access_logs.name
+  policy_documents           = [module.media_distribution.bucket_policy_json]
 }
 
 # MariaDB's backups: SSE-KMS under their own key (ADR 1043); 30 days; versioned for
