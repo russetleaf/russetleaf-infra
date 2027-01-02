@@ -14,7 +14,7 @@
         },
         "eks_audit_logs": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "ebs_malware_protection": {
@@ -24,7 +24,7 @@
         },
         "rds_login_events": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "lambda_network_logs": {
@@ -73,7 +73,7 @@
         },
         "eks_audit_logs": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "ebs_malware_protection": {
@@ -83,7 +83,7 @@
         },
         "rds_login_events": {
           "status": {
-            "@@assign": "disabled"
+            "@@assign": "enabled"
           }
         },
         "lambda_network_logs": {
