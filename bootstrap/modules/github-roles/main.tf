@@ -48,7 +48,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 # --- Trust policies ---
 
 data "aws_iam_policy_document" "trust_plan" {
-  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # checkov:skip=CKV_AWS_358:Requirement: Checkov's check expects a repo:owner/repo subject, but the repository's tokens use GitHub's immutable subject format repo:owner@ID/repo@ID:... (step 2.1 spec, GitHub's immutable subject format), so the check cannot pass; used only for the CI roles' GitHub OIDC trust policies; limited by the audience sts.amazonaws.com, the organization and repository IDs (repository_owner_id, repository_id) and one literal sub per statement, with no wildcard (step 2.1 spec; security policy)
   count = var.plan_and_apply ? 1 : 0
 
   # Only jobs in the plan environment, which the operator approves for each run (the
@@ -98,7 +98,7 @@ data "aws_iam_policy_document" "trust_plan" {
 }
 
 data "aws_iam_policy_document" "trust_apply" {
-  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # checkov:skip=CKV_AWS_358:Requirement: Checkov's check expects a repo:owner/repo subject, but the repository's tokens use GitHub's immutable subject format repo:owner@ID/repo@ID:... (step 2.1 spec, GitHub's immutable subject format), so the check cannot pass; used only for the CI roles' GitHub OIDC trust policies; limited by the audience sts.amazonaws.com, the organization and repository IDs (repository_owner_id, repository_id) and one literal sub per statement, with no wildcard (step 2.1 spec; security policy)
   count = var.plan_and_apply ? 1 : 0
 
   # Only jobs in the protected apply environment (a required reviewer, main only)
@@ -126,7 +126,7 @@ data "aws_iam_policy_document" "trust_apply" {
 }
 
 data "aws_iam_policy_document" "trust_audit" {
-  # checkov:skip=CKV_AWS_358:Checkov's repo pattern does not know GitHub's immutable subject format (repo:owner@ID/repo@ID:...); the sub is literal, and the organization and repository IDs are checked too
+  # checkov:skip=CKV_AWS_358:Requirement: Checkov's check expects a repo:owner/repo subject, but the repository's tokens use GitHub's immutable subject format repo:owner@ID/repo@ID:... (step 2.1 spec, GitHub's immutable subject format), so the check cannot pass; used only for the CI roles' GitHub OIDC trust policies; limited by the audience sts.amazonaws.com, the organization and repository IDs (repository_owner_id, repository_id) and one literal sub per statement, with no wildcard (step 2.1 spec; security policy)
   # Prowler on main (step 7.5), by its workflow name only
   statement {
     sid     = "ProwlerOnMain"

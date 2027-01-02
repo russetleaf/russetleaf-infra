@@ -28,9 +28,9 @@ locals {
 
 data "aws_iam_policy_document" "ci_secrets_key" {
   provider = aws.shared
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
+  # checkov:skip=CKV_AWS_109:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-ci-secrets, the key of the GitHub Apps' keys and the drift webhook (step 2.4 spec, decisions 3 and 6); limited by Decrypt for the plan and apply roles and the operator's admin sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), each secret's resource policy denying its value to all but its one reader, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_111:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-ci-secrets, the key of the GitHub Apps' keys and the drift webhook (step 2.4 spec, decisions 3 and 6); limited by Decrypt for the plan and apply roles and the operator's admin sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), each secret's resource policy denying its value to all but its one reader, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_356:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec); used only for alias/rl-org-ci-secrets, the key of the GitHub Apps' keys and the drift webhook (step 2.4 spec, decisions 3 and 6); limited by Decrypt for the plan and apply roles and the operator's admin sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), each secret's resource policy denying its value to all but its one reader, yearly rotation and a 30-day deletion window, and prevent_destroy
   statement {
     sid       = "AccountRoot"
     actions   = ["kms:*"]
@@ -101,7 +101,7 @@ resource "aws_kms_alias" "ci_secrets" {
 }
 
 resource "aws_secretsmanager_secret" "ci" {
-  # checkov:skip=CKV2_AWS_57:Rotated by hand on ADR 1061's schedule: a new app key or webhook is made on GitHub or Slack, which a rotation Lambda cannot do
+  # checkov:skip=CKV2_AWS_57:Requirement: the GitHub Apps' private keys and the Slack webhook are made new only by hand, on GitHub and in Slack, so no rotation function could replace them (ADR 1019 rejects custom rotation Lambdas for the Cloudflare, Slack and Google OAuth tokens, and does not cover these three); used only for the three CI secrets; limited by rotation by hand on ADR 1061's schedule (the Apps' keys yearly, the webhook on the events that replace a password), each secret readable by one role only, and CloudTrail recording every read (ADR 1050)
   for_each = local.ci_secrets
   provider = aws.shared
 

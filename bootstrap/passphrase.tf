@@ -17,9 +17,9 @@ locals {
 
 data "aws_iam_policy_document" "passphrase_key" {
   provider = aws.shared
-  # checkov:skip=CKV_AWS_109:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_111:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
-  # checkov:skip=CKV_AWS_356:A key policy's Resource "*" means this key only; access is limited by the principals and kms:ViaService
+  # checkov:skip=CKV_AWS_109:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also keeps the key manageable when a permission set's role gets a new suffix; used only for alias/rl-org-opentofu-passphrase, the passphrase secret's own key (step 2.1 spec, decision 1; ADR 1054); limited by Decrypt for the CI roles and the operator's admin and break-glass sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), the secret's resource policy, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_111:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also keeps the key manageable when a permission set's role gets a new suffix; used only for alias/rl-org-opentofu-passphrase, the passphrase secret's own key (step 2.1 spec, decision 1; ADR 1054); limited by Decrypt for the CI roles and the operator's admin and break-glass sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), the secret's resource policy, yearly rotation and a 30-day deletion window, and prevent_destroy
+  # checkov:skip=CKV_AWS_356:Requirement: in a key policy Resource "*" means "this KMS key" only (AWS KMS, key policy elements), and the AccountRoot statement (kms:*) is AWS's default statement that lets IAM in the account manage the key, since CreateKey refuses a policy that would leave it unmanageable (AWS KMS CreateKey, quoted in the Phase 3 step 1.2 spec), which also keeps the key manageable when a permission set's role gets a new suffix; used only for alias/rl-org-opentofu-passphrase, the passphrase secret's own key (step 2.1 spec, decision 1; ADR 1054); limited by Decrypt for the CI roles and the operator's admin and break-glass sessions only through Secrets Manager in us-east-1 (kms:ViaService, aws:PrincipalArn), the secret's resource policy, yearly rotation and a 30-day deletion window, and prevent_destroy
   # Keeps the key manageable if a permission set's role gets a new suffix
   statement {
     sid       = "AccountRoot"
@@ -94,7 +94,7 @@ resource "aws_kms_alias" "passphrase" {
 # --- The secret ---
 
 resource "aws_secretsmanager_secret" "passphrase" {
-  # checkov:skip=CKV2_AWS_57:The state passphrase is rotated by hand yearly (ADR 1061) with OpenTofu's fallback key provider (ADR 1054), since every state file must be re-encrypted, which a rotation Lambda cannot do
+  # checkov:skip=CKV2_AWS_57:Requirement: a new state passphrase means re-encrypting every state file with OpenTofu's fallback key provider (ADR 1054), which a rotation function cannot do (step 2.1b spec, decision 12: SecretsManager.1 off); used only for rl/org/opentofu/state-passphrase; limited by rotation by hand yearly and at once after a suspected leak (ADR 1061), reads only by the CI roles and the operator's admin and break-glass sessions, and its own KMS key
   provider = aws.shared
 
   name        = "rl/org/opentofu/state-passphrase"
@@ -163,7 +163,7 @@ resource "aws_secretsmanager_secret_policy" "passphrase" {
 # the passphrase. Its value is put by hand from Bitwarden, never through this module's
 # state, so it has no version resource here.
 resource "aws_secretsmanager_secret" "passphrase_previous" {
-  # checkov:skip=CKV2_AWS_57:Holds a value only during a passphrase rotation (ADR 1054), put and removed by hand
+  # checkov:skip=CKV2_AWS_57:Requirement: the secret holds the previous passphrase only while every state is re-encrypted during a rotation (ADR 1054; OpenTofu state runbook, Part 4), so it has no value of its own to rotate; used only for rl/org/opentofu/state-passphrase-previous; limited by being emptied after each rotation, and the passphrase's own key and resource policy
   provider = aws.shared
 
   name        = "rl/org/opentofu/state-passphrase-previous"
