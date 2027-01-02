@@ -1,0 +1,51 @@
+# This program is licensed under the terms of the GNU General Public License v3.0.
+#
+# Pass criterion 3 of the Bottlerocket spike: kube-bench's EKS profile on a
+# Bottlerocket node. kube-bench's own job-eks.yaml at v0.17.0 (the latest release on
+# 2026-12-29), with the image pinned by digest instead of :latest, the benchmark
+# eks-1.5.0 (the newest EKS benchmark kube-bench's platform table lists; its cfg folder
+# also holds eks-1.7.0 and eks-1.8.0, not yet in the table), and the namespace
+# kube-bench, which the guide creates and deletes. Applied by hand with kubectl, never
+# by Argo CD (ADR 3001).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: kube-bench
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      containers:
+        - name: kube-bench
+          # aquasec/kube-bench v0.17.0
+          image: docker.io/aquasec/kube-bench@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea
+          command:
+            - kube-bench
+            - run
+            - --targets
+            - node,policies,managedservices,controlplane
+            - --benchmark
+            - eks-1.5.0
+          volumeMounts:
+            - name: var-lib-kubelet
+              mountPath: /var/lib/kubelet
+              readOnly: true
+            - name: etc-systemd
+              mountPath: /etc/systemd
+              readOnly: true
+            - name: etc-kubernetes
+              mountPath: /etc/kubernetes
+              readOnly: true
+      volumes:
+        - name: var-lib-kubelet
+          hostPath:
+            path: /var/lib/kubelet
+        - name: etc-systemd
+          hostPath:
+            path: /etc/systemd
+        - name: etc-kubernetes
+          hostPath:
+            path: /etc/kubernetes

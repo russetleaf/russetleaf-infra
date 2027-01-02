@@ -1,0 +1,6 @@
+# The Bottlerocket spike's extra tool: the Cilium CLI for pass criterion 4 (cilium
+# status, cilium connectivity test, cilium encrypt status). mise installs it when the
+# operator runs `mise install` in this folder; kubectl, OpenTofu and the AWS CLI come
+# from the repo's own .mise.toml.
+[tools]
+cilium-cli = "0.20.3"
