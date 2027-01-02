@@ -30,25 +30,44 @@ locals {
   pod_subnet = "10.244.0.0/16"
 
   # One entry per node: the address its reservation gives it, and the interface and
-  # system disk recorded in Part 6 of the Talos nodes setup guide.
+  # system disk recorded in Part 6 of the Talos nodes setup guide; its node labels; and
+  # its own kernel parameters (sysctls), added to the node's config as a SysctlConfig
+  # document when there are any.
+  #
+  # PENDING (step 6.5 decision 1, the operator's): gVisor only on rl-onprem-cp02 is
+  # option B, the recommendation, built as the default. gVisor "requires unprivileged
+  # user namespace creation", with the value 11255 its Talos extension's README gives,
+  # and the README warns "This disables KSPP best practices setting"; KSPP recommends
+  # user.max_user_namespaces = 0, Talos's default. Only rl-onprem-cp02 departs from it,
+  # and carries the label russetleaf.dev/gvisor=true that the RuntimeClass gvisor
+  # selects (russetleaf-gitops platform/runtime-classes). Option A moves the sysctl and
+  # the label to every node; option C removes both.
+  #
+  # PENDING (step 6.5 decision 3, the operator's): its option B, the recommendation,
+  # may add the same user.max_user_namespaces = 11255 to rl-onprem-cp01's and
+  # rl-onprem-cp03's sysctls for step 5.2's WordPress pods (hostUsers: false), in place
+  # of russetleaf-infra #121's common SysctlConfig document.
   nodes = {
     "rl-onprem-cp01" = {
       address   = "10.10.0.11"
       interface = "enp0s31f6"
       disk      = "/dev/nvme0n1"
       labels    = { role = "secondary" }
+      sysctls   = {}
     }
     "rl-onprem-cp02" = {
       address   = "10.10.0.12"
       interface = "enp1s0"
       disk      = "/dev/sda"
-      labels    = {}
+      labels    = { "russetleaf.dev/gvisor" = "true" }
+      sysctls   = { "user.max_user_namespaces" = "11255" }
     }
     "rl-onprem-cp03" = {
       address   = "10.10.0.13"
       interface = "eno1"
       disk      = "/dev/nvme0n1"
       labels    = { role = "main" }
+      sysctls   = {}
     }
   }
 

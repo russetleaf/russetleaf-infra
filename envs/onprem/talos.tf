@@ -280,6 +280,14 @@ data "talos_machine_configuration" "node" {
       kind       = "KubeNodeConfig"
       labels     = each.value.labels
     }),
+    ], length(each.value.sysctls) == 0 ? [] : [
+    # The node's own kernel parameters (locals.tf), as Talos 1.14's SysctlConfig
+    # document, never the deprecated v1alpha1 machine.sysctls (step 6.5).
+    yamlencode({
+      apiVersion = "v1alpha1"
+      kind       = "SysctlConfig"
+      params     = each.value.sysctls
+    }),
   ])
 }
 
