@@ -60,8 +60,10 @@ data "aws_iam_policy_document" "alerts_key" {
     }
   }
 
-  # "Adding the aws:SourceAccount, aws:SourceArn, and aws:SourceOrgID to a AWS KMS
-  # policy is not supported for EventBridge-to-encrypted topics"
+  # The Amazon SNS Developer Guide: "Adding the aws:SourceAccount, aws:SourceArn,
+  # and aws:SourceOrgID to a AWS KMS policy is not supported for
+  # EventBridge-to-encrypted topics."
+  # (https://docs.aws.amazon.com/sns/latest/dg/sns-key-management.html).
   statement {
     sid       = "EventBridgePublishes"
     actions   = ["kms:Decrypt", "kms:GenerateDataKey*"]
