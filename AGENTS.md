@@ -10,7 +10,7 @@ The rules shared by every RussetLeaf repo are in [russetleaf-docs' AGENTS.md](ht
 
 ## Layout
 
-- **Root modules:** `bootstrap/` (the state bucket, the state passphrase and the GitHub OIDC roles; [its README](bootstrap/README.md)), `envs/github`, `envs/onprem`, `envs/org` and `envs/security`, each with its own README.
+- **Root modules:** `bootstrap/` (the state bucket, the state passphrase and the GitHub OIDC roles; [its README](bootstrap/README.md)), `envs/aws` (the Phase 3 demo stack), `envs/github`, `envs/onprem`, `envs/org` and `envs/security`, each with its own README.
 - **Shared modules** in `modules/`, each with `tofu test` tests in `modules/<name>/tests/` and a README whose inputs and outputs section `terraform-docs` writes (the pre-commit hook fails when it is out of date).
 - **Tools are pinned in `.mise.toml`** (OpenTofu, the AWS CLI, Checkov, `gitleaks`, `terraform-docs`, `talosctl`, `kubectl`); install them with `mise install`, and change a version there only, since CI installs the same versions from it (as the file's header states).
 
@@ -21,7 +21,7 @@ The rules shared by every RussetLeaf repo are in [russetleaf-docs' AGENTS.md](ht
 
 ## Plans and applies
 
-- **CI plans and applies only `envs/github`:** `opentofu-pr` saves its plan on every same-repository pull request, and `opentofu-apply` applies exactly that saved plan once the operator approves the `apply` environment. `bootstrap/`, `envs/onprem`, `envs/org` and `envs/security` are applied from the workstation by the operator.
+- **CI plans and applies only `envs/github`:** `opentofu-pr` saves its plan on every same-repository pull request, and `opentofu-apply` applies exactly that saved plan once the operator approves the `apply` environment. `bootstrap/`, `envs/onprem`, `envs/org` and `envs/security` are applied from the workstation by the operator. `envs/aws` is never applied on a merge: the `demo-up` and `demo-down` workflows (not yet in this repo: their minimal form is Phase 3 step 1.3's, by decision 2 of the step 1.1 spec, and the step 5.1 spec, "Demo workflows", extends them) apply and destroy it, each approved in the `apply` environment, as [its README](envs/aws/README.md#running-it) sets out; until then only its local checks run.
 - **An account gets its CI plan and apply roles only in the change that gives a workflow its root module,** since every same-repository pull request can assume a plan role and decrypt that account's state ([bootstrap README](bootstrap/README.md#files)).
 - **A workstation apply uses a saved plan,** `tofu plan -out=<name>.tfplan`, then `tofu apply <name>.tfplan`, and the plan file is deleted after the apply.
 - **Every plan is checked with `tools/check_plan.py`** (every AWS resource tagged, only the allowed Regions, each policy through IAM Access Analyzer): CI checks `envs/github`'s, and a workstation plan is checked by the same tool before its apply, as the [bootstrap README](bootstrap/README.md#running-it) shows; the apply waits for `0 problem(s)`. The tool's tests are in `tools/tests/`.
@@ -49,7 +49,7 @@ Run these, and fix anything they report:
 pre-commit run --all-files                         # gitleaks, tofu fmt, terraform-docs, Checkov, shell and doc checks
 python3 -m unittest discover -s tools/tests        # the plan-check tool's tests
 bats -r scripts </dev/null                         # the scripts' tests
-for root in bootstrap envs/github envs/onprem envs/org envs/security; do
+for root in bootstrap envs/aws envs/github envs/onprem envs/org envs/security; do
   tofu -chdir="${root}" init -backend=false -input=false -no-color >/dev/null
   tofu -chdir="${root}" validate -no-color
 done

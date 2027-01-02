@@ -424,7 +424,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
   depends_on = [aws_s3_bucket_versioning.access_logs]
 }
 
-# The logging service principal writes, for the trail and Config buckets only; TLS only
+# The logging service principal writes, for the trail, Config, Kubernetes audit and
+# network-logs buckets only; TLS only. PENDING the operator: adding the Kubernetes
+# audit and network-logs buckets widens this policy, a control, and is the Phase 3
+# step 1.3 spec's pending decision 5 of 10, the access-log bucket's policy (built as
+# its option A)
 data "aws_iam_policy_document" "access_logs" {
   provider = aws.logs
 
@@ -450,6 +454,8 @@ data "aws_iam_policy_document" "access_logs" {
     resources = [
       "${local.access_log_bucket_arn}/${local.trail_bucket_name}/*",
       "${local.access_log_bucket_arn}/${local.config_bucket_name}/*",
+      "${local.access_log_bucket_arn}/${local.k8s_audit_bucket_name}/*",
+      "${local.access_log_bucket_arn}/${module.network_logs.bucket_name}/*",
     ]
     principals {
       type        = "Service"
@@ -458,7 +464,7 @@ data "aws_iam_policy_document" "access_logs" {
     condition {
       test     = "ArnLike"
       variable = "aws:SourceArn"
-      values   = [local.trail_bucket_arn, local.config_bucket_arn]
+      values   = [local.trail_bucket_arn, local.config_bucket_arn, aws_s3_bucket.k8s_audit.arn, module.network_logs.bucket_arn]
     }
     condition {
       test     = "StringEquals"
