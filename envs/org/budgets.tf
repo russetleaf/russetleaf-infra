@@ -48,10 +48,13 @@ resource "aws_budgets_budget" "monthly" {
 
 # The project's tag keys as cost allocation tags, in the management account, where
 # they apply to the whole Organization. A tag key can be activated only once it is
-# on a resource; these four are on the OUs, policies and permission sets. Costs are
-# tagged only from activation onward.
+# on a resource; the first four are on the OUs, policies and permission sets. Stack
+# (edge or demo, Phase 3 step 1.2) is first carried by envs/aws-edge's resources, so
+# this is applied only after envs/aws-edge's first apply, and before the first demo,
+# since step 4.2's cost report groups by it. Costs are tagged only from activation
+# onward.
 resource "aws_ce_cost_allocation_tag" "this" {
-  for_each = toset(["Env", "ManagedBy", "Project", "Site"])
+  for_each = toset(["Env", "ManagedBy", "Project", "Site", "Stack"])
 
   tag_key = each.key
   status  = "Active"
