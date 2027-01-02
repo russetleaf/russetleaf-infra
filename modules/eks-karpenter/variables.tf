@@ -31,7 +31,7 @@ variable "karpenter_version" {
 }
 
 variable "node_role_ssm_managed_instance_core" {
-  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, PENDING the operator (recommendation A); the policy stays off Karpenter's node role."
+  description = "Whether the node role carries AmazonSSMManagedInstanceCore. Off by default: step 1.5 decision 3, answered A (2026-12-31); the policy stays off Karpenter's node role and is attached only during an incident, by step 5.1c's runbook."
   type        = bool
   default     = false
 }
