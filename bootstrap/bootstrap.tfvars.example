@@ -7,4 +7,5 @@ account_ids = {
   logs       = "000000000000" # russetleaf-log-archive
   backup     = "000000000000" # russetleaf-backup
   policytest = "000000000000" # russetleaf-policy-test
+  aws        = "000000000000" # russetleaf-aws
 }
