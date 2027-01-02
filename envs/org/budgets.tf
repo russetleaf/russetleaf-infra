@@ -110,10 +110,18 @@ resource "aws_ce_anomaly_subscription" "daily" {
 # of the others, with the same two alerts to the account's group address. A budget
 # in the management account filtered to a member account tracks that account's
 # costs: "a management account can create a budget that tracks a specific member
-# account's cost". The filter is a filter_expression, which needs metrics, rather
-# than cost_filter, whose API field (CostFilters) AWS marks deprecated. Forecast
-# alerts stay silent until AWS has about five weeks of an account's usage. Budgets
-# without actions are free.
+# account's cost"
+# (https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html).
+# The filter is a filter_expression, which needs metrics, rather than cost_filter,
+# whose API field (CostFilters) AWS marks deprecated: "This member has been
+# deprecated."
+# (https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_budgets_Budget.html).
+# Forecast alerts stay silent until AWS has about five weeks of an account's usage:
+# "AWS requires approximately 5 weeks of usage data to generate budget forecasts."
+# (https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html).
+# These budgets have no actions, and "You can monitor and receive notifications on
+# your budgets free of charge."
+# (https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/).
 locals {
   account_budgets = {
     "russetleaf-backup"           = { code = "backup", limit = "5.0" }
